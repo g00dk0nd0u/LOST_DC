@@ -1,5 +1,16 @@
 # Technical architecture
 
+## Local development
+
+Install Node.js 22 and run these commands from the repository root.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open `http://localhost:3000` in a WebGL-capable browser. Run the checks in the [test plan](TEST_PLAN.md) before submitting changes. The browser checks default to `/usr/bin/chromium`. Set `CHROMIUM_PATH` if Chromium is installed elsewhere. See the [GitHub Pages guide](GITHUB_PAGES.md) for deployment and troubleshooting.
+
 ## Runtime and boundaries
 
 TypeScript + Vite + Three.js/WebGL; no framework or backend. DOM overlays handle accessible text and responsive controls. Production dependency: Three.js only.
