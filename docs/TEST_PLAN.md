@@ -1,0 +1,50 @@
+# Test plan and acceptance evidence
+
+## Commands
+
+`npm run typecheck` · `npm test` · `npm run build` · `npm run test:e2e`
+
+Vitest runs six simulation tests. Playwright runs five full opening-chapter viewport sweeps plus a separate input/AI/lifecycle test. The browser runner uses installed Chromium; CI installs its own Playwright-compatible executable.
+
+## Acceptance mapping
+
+| Criterion | Evidence |
+| --- | --- |
+| TypeScript and production bundle | Typecheck and Vite production build |
+| Frame-independent resources | One 10-second update compared with 300 fixed steps; battery exhaustion disables night vision |
+| Collision | Unit tests prevent wall/furniture penetration; all six navigation destinations produce paths containing only legal points |
+| Meaningful dialogue | Browser chooses neighbor inclusion; trust becomes 2 and choice survives reload |
+| Hostile detection/pursuit | Unit simulation enters pursuit, loses sight, searches and returns; browser verifies pursuit state |
+| Night vision | Touch toggle on/off; browser observes battery decrease |
+| Restoration | Touch-only signal matching updates stage and changes Iman's dialogue |
+| Recovery | Soup interaction yields 100 HP and a reachable chapter checkpoint |
+| Saving/resuming | Reload preserves chapter completion and choice; unit round-trip compares all state fields |
+| Invalid saves | Malformed JSON, unsupported versions, invalid coordinates and out-of-range HP rejected |
+| Mobile movement | Touchscreen map routes use collision-aware navigation; separate CDP touch drag drives virtual stick |
+| Pause/inactivity | Menu stops elapsed time; document visibility event stops simulation |
+| Assets/console | Each viewport sequence collects page errors, console errors and HTTP failures; expects none |
+| Overflow | Document width stays within viewport; visual screenshots and menu interaction checks |
+
+The browser harness accelerates long walks through real fixed-step movement along computed paths. It does not teleport or grant quest stages in the five chapter tests. The separate pursuit test positions the player to isolate detection. All story actions and mini-game inputs use the DOM. The harness exists only in development with `?test=1`.
+
+## Viewports and screenshots
+
+- [390×844 portrait](gameplay-390x844.png)
+- [844×390 landscape](gameplay-844x390.png)
+- [430×932 portrait](gameplay-430x932.png)
+- [932×430 landscape](gameplay-932x430.png)
+- [1366×768 desktop](gameplay-1366x768.png)
+
+Inspect actual renders for art consistency, control overlap, legible portraits/text, clean upscaling and context cues. Browser captures validate CSS/layout and WebGL software rendering, not real iPhone hardware, Safari compatibility, thermal behavior or safe-area behavior on a physical device.
+
+## Manual follow-up before production
+
+Play without the harness on iPhone Safari in both orientations; close/reopen mid-quest; test low battery/low stamina and privacy storage restrictions; confirm multi-touch sprint plus joystick; test notch safe areas and interrupted audio; profile GPU timing and sustained frame pacing. Conduct narrative playtests for the visitor's readability and the three head-count choices. Full keyboard-free assistive-technology access needs further design.
+
+## Scope limits
+
+No tests claim the planned seven-day game, multiple rescue routes, full facility simulation, room containment, PWA installation or unimplemented GPU specifications. CI is authored but cannot be claimed as hosted/passing until repository publication succeeds.
+
+## Recorded local result
+
+The implementation has passed six Vitest tests and all six Playwright tests across the requested viewport matrix. TypeScript and the production build pass. A separate production-bundle smoke check opened the chapter, interacted with Mara and enabled night vision with zero console/page errors; all resource requests stayed on the local origin and the development test harness was absent. See PERFORMANCE.md for measured observations. Hosted CI has not run because the repository is inaccessible.
