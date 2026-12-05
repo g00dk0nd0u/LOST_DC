@@ -1,6 +1,32 @@
 # LOST_DC
 ### Seven Days in Kyushu
 
+**[GitHub Pagesでプレイする](https://g00dk0nd0u.github.io/LOST_DC/)** — 初回公開は下記の設定とPRのマージ後に有効になります。
+
+停電で外界から孤立した九州の架空のデータセンターを探索する、スマートフォン向けの短編RPGです。現在遊べるのは第1章の体験版（目安5〜12分）です。ゲーム内のUIと会話は英語です。
+
+## 日本語の遊び方
+
+1. 公開URLを開き、**Begin the last shift** を押して開始します。iPhoneは横向きがおすすめですが、縦向きでも遊べます。
+2. 左のスティックをドラッグ、または床をタップして移動します。**Map**で部屋を選ぶと、通れる経路を自動で歩きます。
+3. 人の近くで右下の **TALK** を押すと会話できます。まずReception（受付）のMaraに話しかけてください。
+4. **NIGHT VISION** は暗視です。使用中はバッテリーが減ります。**HOLD TO RUN** を押しながら移動すると走れます。
+5. Mara → Auxiliary PowerのIman → Mara → Staff LoungeのEli、と進むと章の区切りまで遊べます。NOCのRenとの会話は任意です。
+6. 自動セーブに対応しています。手動保存は右上の一時停止メニューから行えます。セーブは同じブラウザー内に保存されます。プレビューとGitHub Pagesは別サイトなので、セーブデータは自動では移りません。
+
+初回公開の手順は [GitHub Pages公開ガイド](docs/GITHUB_PAGES.md) にまとめています。
+
+![縦画面のゲームプレイ](docs/gameplay-390x844.png)
+
+## GitHub Pagesで公開する
+
+1. **Settings → Pages → Build and deployment → Source** を **GitHub Actions** に変更します。下のBranch欄ではなく、上のSource欄を操作してください。
+2. [初期実装PR #1](https://github.com/g00dk0nd0u/LOST_DC/pull/1) のチェック成功を確認し、**Merge pull request → Confirm merge** でmainに反映します。READMEもこの時点でトップページに表示されます。
+3. **Actions → Deploy to GitHub Pages** の成功を待ちます。成功すると `https://g00dk0nd0u.github.io/LOST_DC/` から遊べます。
+4. 以後はmainへの更新時に、テストと公開が自動で実行されます。
+
+公開前のURLは404になることがあります。エラー時の確認箇所と手動再実行の手順は公開ガイドを参照してください。
+
 An original, mobile-first blackout RPG. A fictional AI data center in rural Kyushu loses its connection to the world. Four colleagues, a stranger in the corridor, and one very determined kettle stand between you and a long night.
 
 ## Play the opening chapter
@@ -43,6 +69,7 @@ npm run typecheck
 npm test
 npm run build
 npm run test:e2e
+npm run test:pages # run after npm run build
 ```
 
 Browser tests use `/usr/bin/chromium` by default. Set `CHROMIUM_PATH` to another installed compatible Chromium executable. CI installs Playwright Chromium and passes its executable path. Tests capture all five requested viewports in `docs/gameplay-*.png`; Chromium screenshots are not iPhone hardware verification.

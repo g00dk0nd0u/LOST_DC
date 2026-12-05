@@ -48,3 +48,7 @@ No tests claim the planned seven-day game, multiple rescue routes, full facility
 ## Recorded local result
 
 The implementation has passed six Vitest tests and all six Playwright tests across the requested viewport matrix. TypeScript and the production build pass. A separate production-bundle smoke check opened the chapter, interacted with Mara and enabled night vision with zero console/page errors; all resource requests stayed on the local origin and the development test harness was absent. See PERFORMANCE.md for measured observations. The GitHub Actions workflow runs on pushes and pull requests; hosted results are tracked on the initial PR.
+
+## GitHub Pages production smoke check
+
+After `npm run build`, run `npm run test:pages`. This serves only `/LOST_DC/` and its production files, checks portrait and landscape, opens the story and Mara conversation, rejects console/page/HTTP errors, verifies all requested resources stay under the project prefix, and confirms the development harness is absent. The Pages workflow runs this plus the full type/unit/browser checks before deploying. A successful local smoke check does not claim the public site is already live.

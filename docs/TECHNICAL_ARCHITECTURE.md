@@ -41,3 +41,7 @@ The compiled app is static and needs no API. A service worker, install manifest,
 ## Test harness
 
 Only Vite development mode with `?test=1` exposes a simulation harness. Browser acceptance tests drive real DOM touch actions and collision-aware paths, fast-forwarding fixed steps on long walks. The production build has no harness. Unit tests exercise AI and save data. Chromium software rendering is not a substitute for Safari/iPhone performance verification.
+
+## Static hosting
+
+Vite emits relative asset URLs (`base: "./"`) so the same build works at the Cloud root and the GitHub Pages project subpath `/LOST_DC/`. `scripts/check-pages.mjs` serves the production output under that prefix without a root fallback and exercises the real UI in Chromium. `.github/workflows/pages.yml` tests/builds main, uploads only `dist`, and deploys through the GitHub Pages environment. Pages must first be enabled with Source = GitHub Actions. No backend or custom domain is required.

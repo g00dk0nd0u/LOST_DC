@@ -18,6 +18,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Browser acceptance
         run: CHROMIUM_PATH="$(node --input-type=module -e "import {chromium} from '@playwright/test'; console.log(chromium.executablePath())")" npm run test:e2e
+      - name: Production Pages path
+        run: CHROMIUM_PATH="$(node --input-type=module -e "import {chromium} from '@playwright/test'; console.log(chromium.executablePath())")" npm run test:pages
       - uses: actions/upload-artifact@v4
         if: always()
         with:
