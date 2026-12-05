@@ -1,6 +1,11 @@
-import { blocked } from "../data/world";
+import { blocked, radius, type Point, type Rect } from "../data/world";
+import { difficulty, SIM, type Difficulty } from "./tuning";
 export type State = {
-  version: 1;
+  version: 2;
+  difficulty: Difficulty;
+  checkpointTime: number;
+  relay: boolean;
+  captures: number;
   x: number;
   z: number;
   hp: number;
@@ -18,13 +23,17 @@ export type State = {
   history: string[];
   fuel: number;
 };
-export const fresh = (): State => ({
-  version: 1,
+export const fresh = (mode: Difficulty = "story"): State => ({
+  version: 2,
+  difficulty: mode,
+  checkpointTime: 0,
+  relay: false,
+  captures: 0,
   x: 5,
   z: 7,
-  hp: 68,
+  hp: difficulty[mode].hp,
   stamina: 100,
-  battery: 100,
+  battery: difficulty[mode].battery,
   night: false,
   elapsed: 0,
   stage: 0,
@@ -47,26 +56,74 @@ export function advance(
   moving: boolean,
   sprint: boolean,
 ) {
-  s.elapsed += dt;
-  s.fuel = Math.max(0, 72 - s.elapsed / 3600);
-  s.battery = Math.max(
-    0,
-    Math.min(100, s.battery + (s.night ? -1.6 : 0.18) * dt),
-  );
-  if (s.battery === 0) s.night = false;
-  if (s.night) s.nvUsed = true;
+  const settings = difficulty[s.difficulty];
+  spendTime(s, dt * SIM.gameMinutesPerSecond);
+  if (s.night) {
+    s.nvUsed = true;
+    s.battery = Math.max(0, s.battery - settings.drain * dt);
+    if (!s.battery) s.night = false;
+  }
   s.stamina = Math.max(
     0,
-    Math.min(100, s.stamina + (moving && sprint ? -14 : 8) * dt),
+    Math.min(
+      100,
+      s.stamina +
+        (moving && sprint ? -settings.runDrain : settings.recover) * dt,
+    ),
   );
 }
-export function move(s: State, dx: number, dz: number) {
-  if (!blocked(s.x + dx, s.z)) s.x += dx;
-  if (!blocked(s.x, s.z + dz)) s.z += dz;
+export function spendTime(s: State, minutes: number) {
+  s.elapsed += minutes;
+  s.fuel = Math.max(0, SIM.generatorMinutes - s.elapsed) / 60;
+}
+export function clock(s: State) {
+  const minute = Math.floor(SIM.startMinute + s.elapsed);
+  const hm = (n: number) =>
+    `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+  return {
+    day: 1 + Math.floor(minute / 1440),
+    time: hm(minute % 1440),
+    fuel: hm(Math.ceil(Math.max(0, SIM.generatorMinutes - s.elapsed) - 1e-8)),
+  };
+}
+export function move(
+  s: Point,
+  dx: number,
+  dz: number,
+  extra: readonly Rect[] = [],
+) {
+  const count = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.14));
+  for (let i = 0; i < count; i++) {
+    if (!blocked(s.x + dx / count, s.z, radius, extra)) s.x += dx / count;
+    if (!blocked(s.x, s.z + dz / count, radius, extra)) s.z += dz / count;
+  }
+}
+export function recharge(s: State) {
+  s.battery = 100;
+  s.night = false;
+  spendTime(s, SIM.rechargeMinutes);
+}
+export function failure(s: State) {
+  return s.hp <= 0 ? "captured" : s.fuel <= 0 && s.stage < 2 ? "power" : null;
+}
+export function retry(
+  s: State,
+  reason: NonNullable<ReturnType<typeof failure>>,
+) {
+  if (reason === "power" || (s.fuel <= SIM.retryMinutes / 60 && s.stage < 2))
+    s.elapsed = s.checkpointTime;
+  spendTime(s, reason === "power" ? 0 : SIM.retryMinutes);
+  s.hp = difficulty[s.difficulty].hp;
+  s.stamina = 100;
+  s.night = false;
+  s.battery = Math.max(s.battery, 22);
+  [s.x, s.z] = s.stage < 2 ? [5, 7] : [5, 16];
+  if (reason === "captured") s.captures++;
 }
 export function restore(s: State) {
-  if (s.stage === 1) {
+  if (s.stage === 1 && s.relay && s.fuel > 0) {
     s.stage = 2;
+    s.checkpointTime = s.elapsed;
     s.found.push("ups", "generator", "mmr");
     return true;
   }
@@ -79,11 +136,11 @@ export function decide(s: State, choice: string) {
 }
 export function recover(s: State) {
   s.hp = 100;
-  s.battery = 100;
   s.recovered = true;
   if (s.stage === 3) s.stage = 4;
 }
-const SAVE = "last-shift.save.v1";
+const SAVE = "last-shift.save.v2";
+const LEGACY_SAVE = "last-shift.save.v1";
 export function save(s: State) {
   try {
     localStorage.setItem(SAVE, JSON.stringify(s));
@@ -94,12 +151,30 @@ export function save(s: State) {
 }
 export function decode(raw: string): State | null {
   try {
-    const s = JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (!parsed || ![1, 2].includes(parsed.version)) return null;
+    const s =
+      parsed.version === 1
+        ? {
+            ...fresh(),
+            ...parsed,
+            version: 2,
+            elapsed: parsed.elapsed / 15,
+          }
+        : parsed;
     if (
-      s.version !== 1 ||
+      s.version !== 2 ||
+      !(s.difficulty === "story" || s.difficulty === "survival") ||
+      !Number.isFinite(s.checkpointTime) ||
+      s.checkpointTime < 0 ||
+      s.checkpointTime > s.elapsed ||
+      s.checkpointTime >= SIM.generatorMinutes ||
+      !Number.isInteger(s.captures) ||
+      s.captures < 0 ||
+      typeof s.relay !== "boolean" ||
       !Number.isFinite(s.x) ||
       !Number.isFinite(s.z) ||
-      blocked(s.x, s.z) ||
+      (parsed.version === 2 && blocked(s.x, s.z)) ||
       !Number.isInteger(s.stage) ||
       s.stage < 0 ||
       s.stage > 4
@@ -123,7 +198,9 @@ export function decode(raw: string): State | null {
       typeof s.night !== "boolean"
     )
       return null;
-    const v = { ...fresh(), ...s };
+    const v: State = { ...fresh(), ...s };
+    if (blocked(v.x, v.z)) [v.x, v.z] = [5, 7];
+    spendTime(v, 0);
     for (const k of ["hp", "stamina", "battery"] as const)
       if (!Number.isFinite(v[k]) || v[k] < 0 || v[k] > 100) return null;
     return v;
@@ -133,75 +210,9 @@ export function decode(raw: string): State | null {
 }
 export function load() {
   try {
-    const raw = localStorage.getItem(SAVE);
+    const raw = localStorage.getItem(SAVE) ?? localStorage.getItem(LEGACY_SAVE);
     return raw ? decode(raw) : null;
   } catch {
     return null;
-  }
-}
-export type Guard = {
-  x: number;
-  z: number;
-  mode:
-    | "idle"
-    | "wander"
-    | "suspicious"
-    | "alert"
-    | "pursuit"
-    | "search"
-    | "return";
-  timer: number;
-  heading: number;
-  alert: number;
-};
-export const guardStart = (): Guard => ({
-  x: 17,
-  z: 11,
-  mode: "wander",
-  timer: 0,
-  heading: Math.PI / 2,
-  alert: 0,
-});
-export function tickGuard(g: Guard, s: State, dt: number) {
-  const dist = Math.hypot(s.x - g.x, s.z - g.z),
-    dx = s.x - g.x,
-    dz = s.z - g.z;
-  const sees =
-    dist < 4.8 &&
-    Math.cos(Math.atan2(dx, dz) - g.heading) > 0.5 &&
-    Array.from(
-      { length: 12 },
-      (_, i) =>
-        !blocked(g.x + (dx * (i + 1)) / 13, g.z + (dz * (i + 1)) / 13, 0.05),
-    ).every(Boolean);
-  if (sees) {
-    g.alert = Math.min(1, g.alert + dt * 0.9);
-    g.heading = Math.atan2(dx, dz);
-    g.timer = 0;
-    g.mode =
-      g.alert > 0.85 ? "pursuit" : g.alert > 0.4 ? "alert" : "suspicious";
-  } else {
-    g.alert = Math.max(0, g.alert - dt * 0.24);
-    g.timer += dt;
-    if (g.mode === "pursuit") g.mode = "search";
-    if (g.mode === "search" && g.timer > 4) g.mode = "return";
-  }
-  if (g.mode === "pursuit") {
-    const speed = 1.65 * dt;
-    if (dist > 0.8) {
-      if (!blocked(g.x + (dx / dist) * speed, g.z)) g.x += (dx / dist) * speed;
-      if (!blocked(g.x, g.z + (dz / dist) * speed)) g.z += (dz / dist) * speed;
-    } else {
-      s.hp = Math.max(10, s.hp - dt * 5);
-    }
-  }
-  if (["wander", "return", "idle"].includes(g.mode)) {
-    const target = g.heading > 0 ? 19 : 12,
-      d = target - g.x;
-    if (Math.abs(d) < 0.15)
-      g.heading = g.heading > 0 ? -Math.PI / 2 : Math.PI / 2;
-    g.x += Math.sign(d) * dt * 0.65;
-    g.z += (11 - g.z) * Math.min(1, dt * 2);
-    g.mode = "wander";
   }
 }

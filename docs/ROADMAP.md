@@ -12,3 +12,10 @@
 M1 is an intentionally short complete dramatic beat, not seven procedural days. It does not implement containment, combat, dogs, random traitors, commercial GPU specifications, Japanese translation or additional ending routes. The ambient sound is an opt-in synthesized generator hum, not a full sound/music production.
 
 Recommended next milestone: **M2**, preceded by a focused on-device M1 playtest. Expand physical space around meaningful character tasks rather than adding counters. Carry the player's head-count choice into Day 2 before adding any new rescue endings.
+
+
+## M1.1 opening-chapter polish
+
+M1.1 adds a 20-room campus across three playable floors and five outdoor areas, connecting cut-throughs, stairs, doors, an illustrated intro, English/Japanese interface and narrative, Story and Survival tuning, five visitors including Mugi, pursuit/escape and checkpoint retry, and original synthesized audio. It retains the existing chapter's handoff to Iman, communication restoration, choice with Mara and quiet recovery with Eli.
+
+The next milestone begins with on-device performance and first-play pacing feedback. Days 2–7, larger facilities and underground areas, multi-day supply simulation, the wider rescue campaign and PWA installation remain future work.

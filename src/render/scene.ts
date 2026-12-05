@@ -1,37 +1,116 @@
 import * as T from "three";
-import { rooms, props, walls, actors, roomAt } from "../data/world";
-import { floorTexture, spriteTexture } from "./assets";
-import type { State, Guard } from "../game/state";
-const palette = {
-  floor: "#66617c",
-  wall: "#77748c",
-  edge: "#35394e",
-  amber: "#e9b77c",
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import {
+  actors,
+  center,
+  direction,
+  doors,
+  props,
+  rayDistance,
+  roomAt,
+  rooms,
+  walls,
+  type Point,
+  type Rect,
+} from "../data/world";
+import { beamPoint, cast, type Chase, type Enemy } from "../game/chase";
+import { SIM } from "../game/tuning";
+import { campusAreas, elevation, stairs } from "../data/campus";
+import type { State } from "../game/state";
+import {
+  canvas as artCanvas,
+  enemyArt,
+  floorTexture,
+  playerArt,
+  spriteAtlas,
+  texture,
+} from "./assets";
+import { furniture, sign } from "./props";
+
+export type Motion = { heading: number; speed: number; running: boolean };
+type Figure = {
+  sprite: T.Sprite;
+  shadow: T.Mesh;
+  set: (dir: number, frame: number) => void;
+  mark?: T.Sprite;
 };
+type Beam = T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>;
+const themes: Record<string, string> = {
+  reception: "#846484",
+  noc: "#607a91",
+  mmr: "#586a89",
+  hall: "#4d5c80",
+  staging: "#886a70",
+  electrical: "#747f80",
+  lounge: "#b68979",
+  corridor: "#665776",
+};
+const tileColors: Record<string, string> = {
+  reception: "#9791a1",
+  noc: "#738fa4",
+  mmr: "#78849f",
+  hall: "#435475",
+  staging: "#a28b88",
+  electrical: "#8e9690",
+  lounge: "#c08e70",
+  corridor: "#9b91a6",
+};
+const marks = ["?", "!", "…"];
+function flag(text: string) {
+  const c = artCanvas(20, 20),
+    p = c.getContext("2d")!;
+  p.fillStyle = "#2c2340";
+  p.fillRect(3, 1, 14, 15);
+  p.fillRect(8, 16, 4, 3);
+  p.fillStyle = text === "!" ? "#f0b56f" : "#e6d7ae";
+  p.fillRect(4, 2, 12, 13);
+  p.fillStyle = "#412b48";
+  p.font = "bold 13px monospace";
+  p.textAlign = "center";
+  p.fillText(text, 10, 13);
+  return new T.SpriteMaterial({
+    map: texture(c),
+    depthTest: false,
+    depthWrite: false,
+  });
+}
+
 export class View {
   renderer: T.WebGLRenderer;
   scene = new T.Scene();
   camera = new T.OrthographicCamera();
-  player: T.Sprite;
-  guard: T.Sprite;
-  guardCone: T.Mesh;
-  flash: T.Mesh;
-  night = false;
-  zoom = 1;
-  w = 0;
-  h = 0;
   target = new T.Vector3(5, 0, 7);
-  labels: { el: HTMLDivElement; pos: T.Vector3 }[] = [];
-  wallMeshes: T.Mesh[] = [];
-  private light: T.AmbientLight;
-  private materialCache = new Map<string, T.MeshLambertMaterial>();
-  private box = new T.BoxGeometry(1, 1, 1);
-  private frame = 0;
-  private contextListener: () => void;
-  constructor(
-    public canvas: HTMLCanvasElement,
-    public labelRoot: HTMLElement,
-  ) {
+  zoom = 1;
+  needsFrame = true;
+  private aspect = 1;
+  private baseSpan = 17;
+  private followZoom = 1;
+  private light = new T.AmbientLight("#e5d2e9", 1.87);
+  private sun = new T.DirectionalLight("#ffe0ad", 2.1);
+  private cubeGeometry = new T.BoxGeometry();
+  private planeGeometry = new T.PlaneGeometry();
+  private decals: { matrix: T.Matrix4; art: T.Texture }[] = [];
+  private pools: T.BufferGeometry[] = [];
+  private materials = new Map<string, T.MeshLambertMaterial>();
+  private boxes: { matrix: T.Matrix4; color: string; floor: number }[] = [];
+  private floorBatches: { mesh: T.InstancedMesh; floor: number }[] = [];
+  private activeFloor = -1;
+  private wallMaterial = new T.MeshLambertMaterial({ vertexColors: true });
+  private wallMeshes: { rect: Rect; group: T.Group; height: number }[] = [];
+  private panels = new Map<string, T.Mesh>();
+  private people: Figure[] = [];
+  private enemies: Figure[] = [];
+  private cones: Beam[] = [];
+  private player: Figure;
+  private torch: Beam;
+  private relay: T.Sprite;
+  private markMaterials = marks.map(flag);
+  private night = false;
+  private first = true;
+  private age = 0;
+  private beamAge = 0;
+
+  constructor(public canvas: HTMLCanvasElement) {
     this.renderer = new T.WebGLRenderer({
       canvas,
       antialias: false,
@@ -39,411 +118,927 @@ export class View {
       powerPreference: "low-power",
     });
     this.renderer.setPixelRatio(1);
-    this.renderer.setClearColor("#141a2c");
-    this.renderer.outputColorSpace = T.SRGBColorSpace;
-    this.scene.fog = new T.Fog("#141a2c", 60, 100);
-    this.light = new T.AmbientLight("#b5b2e4", 1.6);
-    this.scene.add(this.light);
-    const sun = new T.DirectionalLight("#e6c2ac", 2);
-    sun.position.set(-10, 30, 12);
-    this.scene.add(sun);
-    this.cube(15, -0.8, 11, 37, 1, 29, "#252b42");
-    const tex = floorTexture(),
-      tileGeometry = new T.BoxGeometry(0.985, 0.12, 0.985),
-      tiles = new T.InstancedMesh(
-        tileGeometry,
-        new T.MeshLambertMaterial({ map: tex }),
-        660,
-      ),
-      matrix = new T.Matrix4();
-    let tileIndex = 0;
-    for (let x = 0; x < 30; x++)
-      for (let z = 0; z < 22; z++) {
-        const r = roomAt(x + 0.5, z + 0.5);
-        matrix.makeTranslation(x + 0.5, -0.03, z + 0.5);
-        tiles.setMatrixAt(tileIndex, matrix);
-        tiles.setColorAt(tileIndex++, new T.Color(r?.color || "#565e75"));
-      }
-    tiles.instanceMatrix.needsUpdate = true;
-    this.scene.add(tiles);
-    for (const [i, w] of walls.entries()) {
-      const h = w.z < 0.1 || w.x < 0.1 ? 2.8 : 1.1;
-      const mesh = this.cube(
-        w.x + w.w / 2,
-        h / 2,
-        w.z + w.d / 2,
-        w.w,
-        h,
-        w.d,
-        palette.wall,
-      );
-      mesh.userData.index = i;
-      this.wallMeshes.push(mesh);
-      mesh.userData.height = h;
-      mesh.userData.cap = this.cube(
-        w.x + w.w / 2,
-        h + 0.05,
-        w.z + w.d / 2,
-        w.w + 0.03,
-        0.08,
-        w.d + 0.03,
-        "#9992a2",
-      );
+    this.renderer.setClearColor("#171b34");
+    this.scene.fog = new T.Fog("#171b34", 47, 88);
+    this.sun.position.set(-16, 24, 14);
+    this.scene.add(this.sun, this.light);
+    this.camera.near = 0.1;
+    this.camera.far = 115;
+    this.buildGround();
+    for (const r of walls) this.buildWall(r);
+    this.buildDoors();
+    this.buildRoomDetails();
+    furniture(this.box.bind(this), this.decal.bind(this), props);
+    this.buildOutside();
+    this.buildCampusDetails();
+    this.flushBoxes();
+    this.flushDecorations();
+    const art = [playerArt, ...actors, ...cast.map((e) => enemyArt[e.id])];
+    const atlas = spriteAtlas(art);
+    this.player = this.figure(atlas(0));
+    for (let i = 0; i < actors.length; i++)
+      this.people.push(this.figure(atlas(i + 1)));
+    for (let i = 0; i < cast.length; i++) {
+      const f = this.figure(atlas(i + actors.length + 1));
+      f.mark = new T.Sprite(this.markMaterials[0]);
+      f.mark.scale.set(0.69, 0.69, 1);
+      f.mark.renderOrder = 11;
+      this.enemies.push(f);
+      this.scene.add(f.mark);
+      this.cones.push(this.beam(cast[i].id === "dog" ? "#e8c9a7" : "#ffd281"));
     }
-    for (const r of rooms) {
-      this.cube(
-        r.x + 5,
-        0.03,
-        r.z + (r.z === 0 ? 8 : 1),
-        2.3,
-        0.08,
-        0.28,
-        "#c3a77c",
-      );
-      for (const x of [r.x + 0.35, r.x + 9.65]) {
-        this.cube(x, 1.4, r.z + 0.35, 0.4, 2.8, 0.4, "#8c8498");
-        this.cube(x, 1.45, r.z + 0.35, 0.43, 0.12, 0.43, "#d1b593");
-      }
-      const label = document.createElement("div");
-      label.className = "room-label";
-      label.innerHTML = `<span>${r.tag}</span> ${r.name}`;
-      labelRoot.append(label);
-      this.labels.push({
-        el: label,
-        pos: new T.Vector3(r.x + 5, 0.1, r.z + (r.z === 0 ? 0.8 : 8.6)),
-      });
-      this.pool(r.x + 5, r.z + (r.z === 0 ? 7.8 : 2.4), 3.2, "#e8a35d", 0.16);
-      this.cube(r.x + 3, 1.7, r.z + 0.15, 0.5, 0.2, 0.18, "#f2ba75");
-    }
-    for (const p of props) {
-      const x = p.x + p.w / 2,
-        z = p.z + p.d / 2;
-      if (p.kind === "plant") {
-        this.cube(x, 0.25, z, p.w * 0.7, 0.5, p.d * 0.7, "#ae7f6d");
-        this.cube(x, 0.85, z, 0.6, 0.9, 0.6, "#607e75");
-        this.cube(x - 0.25, 1, z, 0.4, 0.6, 0.4, "#7f9b7d");
-        this.cube(x + 0.25, 1.1, z, 0.4, 0.7, 0.4, "#4c6d68");
-        continue;
-      }
-      if (p.kind === "desk" || p.kind === "table" || p.kind === "console") {
-        this.cube(
-          x,
-          0.85,
-          z,
-          p.w,
-          0.18,
-          p.d,
-          p.kind === "table" ? "#bb987d" : "#7b8197",
-        );
-        for (const dx of [-0.35, 0.35])
-          this.cube(x + dx * p.w, 0.4, z, 0.12, 0.8, p.d * 0.7, "#353c50");
-        if (p.kind !== "table") {
-          this.cube(x, 1.25, z - 0.2, 0.8, 0.65, 0.15, "#272e46");
-          this.cube(
-            x,
-            1.27,
-            z - 0.3,
-            0.65,
-            0.43,
-            0.02,
-            p.kind === "console" ? "#6c8d98" : "#6b7395",
-          );
-          this.cube(x + 0.5, 1, z + 0.2, 0.18, 0.25, 0.18, "#d5be9f");
-        } else this.cube(x, 1.05, z, 0.3, 0.3, 0.3, "#d5be9f");
-        continue;
-      }
-      if (p.kind === "rack" || p.kind === "power") {
-        this.cube(x, 1.25, z, p.w, 2.5, p.d, "#343d56");
-        this.cube(x, 1.25, p.z + p.d + 0.02, p.w - 0.16, 2.25, 0.06, "#242b42");
-        for (let i = 0; i < 7; i++) {
-          this.cube(
-            x,
-            0.3 + i * 0.29,
-            p.z + p.d + 0.07,
-            p.w - 0.25,
-            0.06,
-            0.04,
-            "#60677d",
-          );
-          this.cube(
-            p.x + 0.25,
-            0.35 + i * 0.29,
-            p.z + p.d + 0.1,
-            0.08,
-            0.07,
-            0.04,
-            i % 3 === 0 ? "#cdb47c" : "#708b90",
-          );
-        }
-        this.cube(x, 2.55, z, p.w + 0.1, 0.1, p.d + 0.1, "#72798a");
-        continue;
-      }
-      if (p.kind === "screens") {
-        this.cube(x, 1.8, z, p.w, 1.6, p.d, "#303951");
-        for (let i = 0; i < 5; i++) {
-          this.cube(
-            p.x + 0.8 + i * 1.5,
-            1.85,
-            p.z + p.d + 0.03,
-            1.25,
-            1.2,
-            0.06,
-            "#4d6176",
-          );
-          for (let j = 0; j < 3; j++)
-            this.cube(
-              p.x + 0.7 + i * 1.5,
-              1.55 + j * 0.26,
-              p.z + p.d + 0.08,
-              0.7,
-              0.04,
-              0.02,
-              "#829697",
-            );
-        }
-        continue;
-      }
-      if (p.kind === "sofa") {
-        this.cube(x, 0.4, z, p.w, 0.7, p.d, "#a27777");
-        this.cube(x, 0.9, p.z + 0.1, p.w, 1, 0.24, "#b28a83");
-        for (const d of [-1, 1])
-          this.cube(x + d * p.w * 0.46, 0.7, z, 0.3, 0.9, p.d, "#b58b83");
-        continue;
-      }
-      if (p.kind === "crate") {
-        this.cube(x, 0.6, z, p.w, 1.2, p.d, "#a38670");
-        this.cube(x, 1.23, z, p.w + 0.05, 0.1, p.d + 0.05, "#ba9a7a");
-        this.cube(x, 0.65, p.z + p.d + 0.02, 0.2, 1.1, 0.03, "#d2b797");
-        this.cube(x + 0.3, 0.7, p.z + p.d + 0.03, 0.4, 0.3, 0.04, "#d6ccad");
-        continue;
-      }
-      if (p.kind === "vending") {
-        this.cube(x, 1.1, z, p.w, 2.2, p.d, "#bc7e66");
-        this.cube(x, 1.4, p.z + p.d + 0.02, 0.75, 1.1, 0.05, "#40485f");
-        for (let i = 0; i < 6; i++)
-          this.cube(
-            x - 0.2 + (i % 3) * 0.2,
-            1.2 + Math.floor(i / 3) * 0.4,
-            p.z + p.d + 0.08,
-            0.12,
-            0.22,
-            0.03,
-            "#e8c182",
-          );
-        continue;
-      }
-      if (p.kind === "kitchen") {
-        this.cube(x, 0.5, z, p.w, 1, p.d, "#8f989b");
-        this.cube(x, 1.03, z, p.w + 0.1, 0.1, p.d + 0.1, "#c1bda9");
-        this.cube(x, 1.25, z, 0.4, 0.4, 0.4, "#d6b991");
-        continue;
-      }
-      this.cube(x, 0.4, z, p.w, 0.8, p.d, "#677b88");
-      this.cube(x, 0.9, p.z + 0.1, p.w, 1, 0.2, "#7f939b");
-    }
-    // Fictional campus edge: low-poly cedars, fields, service road and mountain silhouettes.
-    this.cube(15, -0.18, 25, 36, 0.12, 2, "#404654");
-    for (let i = 0; i < 12; i++) {
-      this.cube(i * 3, -0.09, 25, 0.9, 0.03, 0.1, "#958b85");
-    }
-    for (let i = 0; i < 15; i++) {
-      const x = -4 + ((i * 7) % 39),
-        z = i % 2 === 0 ? -3 : 28;
-      this.cube(x, 0.5, z, 0.28, 1, 0.28, "#695c62");
-      for (let j = 0; j < 3; j++) {
-        const tree = new T.Mesh(
-          new T.ConeGeometry(1.1 - j * 0.18, 1.8, 4),
-          this.mat(j % 2 ? "#3f5b60" : "#4c6867"),
-        );
-        tree.position.set(x, 1.5 + j * 0.7, z);
-        tree.rotation.y = Math.PI / 4;
-        this.scene.add(tree);
-      }
-    }
-    for (let i = 0; i < 9; i++) {
-      const m = new T.Mesh(
-        new T.ConeGeometry(7, 7 + (i % 3) * 2, 4),
-        this.mat(i % 2 ? "#323f56" : "#3b485c"),
-      );
-      m.position.set(i * 9 - 15, 1, -15 - (i % 2) * 6);
-      m.rotation.y = 0.7;
-      this.scene.add(m);
-    }
-    for (const a of actors) this.makePerson(a.x, a.z, a);
-    this.player = this.makePerson(5, 7, {
-      color: "#deb69a",
-      hair: "#353249",
-      shirt: "#85a7b0",
-    });
-    this.guard = this.makePerson(17, 11, {
-      color: "#ddb090",
-      hair: "#868c95",
-      shirt: "#a68d69",
-    });
-    this.guardCone = this.cone("#f3cb83", 0.15);
-    this.flash = this.cone("#e6d9ab", 0.08);
-    this.scene.add(this.guardCone, this.flash);
-    const shadow = this.pool(5, 7, 0.55, "#111a2e", 0.32);
-    this.player.userData.shadow = shadow;
-    this.contextListener = () =>
-      document.dispatchEvent(new CustomEvent("render-lost"));
-    canvas.addEventListener("webglcontextlost", this.contextListener);
+    this.torch = this.beam("#c6c2a8");
+    const tile = artCanvas(20, 20),
+      p = tile.getContext("2d")!;
+    p.fillStyle = "#473052";
+    p.fillRect(2, 4, 16, 12);
+    p.fillRect(4, 2, 12, 16);
+    p.fillStyle = "#edc880";
+    p.fillRect(4, 5, 12, 10);
+    p.fillStyle = "#9a694c";
+    p.fillRect(6, 7, 8, 6);
+    p.fillStyle = "#fff0b6";
+    p.fillRect(7, 6, 5, 4);
+    p.fillStyle = "#d3e5a0";
+    p.fillRect(8, 9, 4, 3);
+    this.relay = new T.Sprite(
+      new T.SpriteMaterial({ map: texture(tile), alphaTest: 0.2 }),
+    );
+    this.relay.scale.set(0.72, 0.72, 1);
+    this.scene.add(this.relay);
+    canvas.addEventListener("webglcontextlost", () =>
+      document.dispatchEvent(new CustomEvent("render-lost")),
+    );
     this.resize();
   }
-  mat(color: string) {
-    let m = this.materialCache.get(color);
+  private material(color: string) {
+    let m = this.materials.get(color);
     if (!m) {
       m = new T.MeshLambertMaterial({ color });
-      this.materialCache.set(color, m);
+      this.materials.set(color, m);
     }
     return m;
   }
-  cube(
+  private box(
     x: number,
     y: number,
     z: number,
     w: number,
     h: number,
     d: number,
-    c: string,
+    color: string,
   ) {
-    const m = new T.Mesh(this.box, this.mat(c));
-    m.position.set(x, y, z);
-    m.scale.set(w, h, d);
-    this.scene.add(m);
-    return m;
+    this.boxes.push({
+      matrix: new T.Matrix4()
+        .makeScale(w, h, d)
+        .setPosition(x, y + elevation(x, z), z),
+      color,
+      floor: elevation(x, z),
+    });
   }
-  pool(x: number, z: number, r: number, c: string, opacity: number) {
-    const m = new T.Mesh(
-      new T.CircleGeometry(r, 24),
+  private flushBoxes() {
+    const floors = new Map<number, typeof this.boxes>();
+    for (const box of this.boxes) {
+      if (!floors.has(box.floor)) floors.set(box.floor, []);
+      floors.get(box.floor)!.push(box);
+    }
+    const mat = new T.MeshLambertMaterial(),
+      color = new T.Color();
+    for (const [floor, boxes] of floors) {
+      const mesh = new T.InstancedMesh(this.cubeGeometry, mat, boxes.length);
+      boxes.forEach((box, i) => {
+        mesh.setMatrixAt(i, box.matrix);
+        mesh.setColorAt(i, color.set(box.color));
+      });
+      mesh.computeBoundingSphere();
+      this.scene.add(mesh);
+      this.floorBatches.push({ mesh, floor });
+    }
+    this.boxes = [];
+  }
+  private solid(
+    group: T.Object3D,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: string,
+  ) {
+    const mesh = new T.Mesh(this.cubeGeometry, this.material(color));
+    mesh.position.set(x, y, z);
+    mesh.scale.set(w, h, d);
+    group.add(mesh);
+    return mesh;
+  }
+  private decal(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    art: T.Texture,
+    turn = 0,
+  ) {
+    const matrix = new T.Matrix4()
+      .makeRotationY(turn)
+      .scale(new T.Vector3(w, h, 1))
+      .setPosition(x, y + elevation(x, z), z);
+    this.decals.push({ matrix, art });
+  }
+  private flushDecorations() {
+    const sources = [...new Set(this.decals.map((d) => d.art))];
+    const cellW = 96,
+      cellH = 48,
+      cols = 8;
+    const atlas = artCanvas(
+      cellW * cols,
+      cellH * Math.ceil(sources.length / cols),
+    );
+    const painter = atlas.getContext("2d")!;
+    sources.forEach((source, i) =>
+      painter.drawImage(
+        source.image,
+        (i % cols) * cellW,
+        Math.floor(i / cols) * cellH,
+      ),
+    );
+    const parts = this.decals.map(({ art, matrix }) => {
+      const index = sources.indexOf(art);
+      const piece = this.planeGeometry.clone().applyMatrix4(matrix);
+      const uv = piece.getAttribute("uv");
+      for (let i = 0; i < uv.count; i++)
+        uv.setXY(
+          i,
+          ((index % cols) * cellW + 0.5 + uv.getX(i) * (art.image.width - 1)) /
+            atlas.width,
+          1 -
+            (Math.floor(index / cols) * cellH +
+              0.5 +
+              (1 - uv.getY(i)) * (art.image.height - 1)) /
+              atlas.height,
+        );
+      return piece;
+    });
+    this.scene.add(
+      new T.Mesh(
+        mergeGeometries(parts),
+        new T.MeshBasicMaterial({ map: texture(atlas), color: "#d9d1d9" }),
+      ),
+    );
+    this.scene.add(
+      new T.Mesh(
+        mergeGeometries(this.pools),
+        new T.MeshBasicMaterial({
+          vertexColors: true,
+          transparent: true,
+          depthWrite: false,
+        }),
+      ),
+    );
+    parts.forEach((p) => p.dispose());
+    this.pools.forEach((p) => p.dispose());
+    sources.forEach((s) => s.dispose());
+    this.decals = [];
+    this.pools = [];
+  }
+  private buildGround() {
+    this.box(17, -0.47, 11, 64, 0.56, 48, "#333d53");
+    this.box(15, -0.18, 11, 30.6, 0.33, 22.6, "#50516c");
+    this.box(36, -0.18, 6.5, 12.6, 0.33, 13.6, "#4b536a");
+    for (const a of campusAreas.filter((a) => a.id !== "ground")) {
+      this.box(
+        a.x + a.w / 2,
+        -0.21,
+        a.z + a.d / 2,
+        a.w,
+        0.36,
+        a.d,
+        a.id === "yard" ? "#4e554e" : "#55536c",
+      );
+    }
+    const tiles = new Map<string, [number, number][]>();
+    for (const a of campusAreas)
+      for (let x = a.x; x < a.x + a.w; x++)
+        for (let z = a.z; z < a.z + a.d; z++) {
+          const id =
+            roomAt(x + 0.5, z + 0.5)?.id ||
+            (a.id === "yard" ? "yard" : `corridor-${a.id}`);
+          if (!tiles.has(id)) tiles.set(id, []);
+          tiles.get(id)!.push([x, z]);
+        }
+    const geometry = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    for (const [id, cells] of tiles) {
+      const mesh = new T.InstancedMesh(
+        geometry,
+        new T.MeshLambertMaterial({
+          map: floorTexture(
+            id.startsWith("corridor") || id === "yard"
+              ? "corridor"
+              : id === "terrace"
+                ? "lounge"
+                : id,
+          ),
+          color:
+            tileColors[id] ||
+            rooms.find((r) => r.id === id)?.color ||
+            (id === "yard" ? "#777f85" : "#9b91a6"),
+        }),
+        cells.length,
+      );
+      const matrix = new T.Matrix4();
+      cells.forEach(([x, z], i) =>
+        mesh.setMatrixAt(
+          i,
+          matrix.makeTranslation(
+            x + 0.5,
+            0.01 + elevation(x + 0.5, z + 0.5),
+            z + 0.5,
+          ),
+        ),
+      );
+      mesh.computeBoundingSphere();
+      this.scene.add(mesh);
+    }
+    for (let x = 1; x < 30; x += 2)
+      this.box(x, 0.019, 11.94, 1.05, 0.014, 0.07, "#c6ab91");
+    for (const z of [2.9, 6.2, 10.3]) {
+      this.box(36, 0.02, z, 9.1, 0.017, 0.05, "#b49985");
+      this.box(36, 0.02, z + 0.16, 9.1, 0.017, 0.04, "#7a8296");
+    }
+    for (let i = 0; i < 7; i++)
+      this.box(
+        31.4 + i * 0.36,
+        0.023,
+        10.8,
+        0.18,
+        0.015,
+        1.25,
+        i % 2 ? "#bf9c77" : "#565672",
+      );
+    this.box(4, 0.022, 18.2, 5.6, 0.035, 3.1, "#b77372");
+    this.box(4, 0.045, 18.2, 5.28, 0.029, 2.84, "#d59c82");
+    this.box(4, 0.064, 18.2, 5.02, 0.021, 2.6, "#80617d");
+    for (let i = 0; i < 5; i++)
+      this.box(2 + i, 0.08, 19.12, 0.34, 0.011, 0.15, "#c89585");
+  }
+  private buildWall(r: Rect) {
+    const group = new T.Group(),
+      { x, z } = center(r);
+    const long = r.w > r.d;
+    const id =
+      roomAt(x + (long ? 0 : 0.22), z + (long ? 0.22 : 0))?.id ?? "corridor";
+    const color =
+      themes[id] || rooms.find((room) => room.id === id)?.color || "#776881";
+    // Cutaway is independent of collision and leaves the floor plan legible.
+    const h =
+      r.z <= 0 || r.x <= 0 ? 2.7 : r.z >= 21.9 || r.x >= 41.9 ? 1.02 : 1.65;
+    group.position.set(x, elevation(x, z), z);
+    this.scene.add(group);
+    this.solid(group, 0, h / 2, 0, r.w, h, r.d, color);
+    this.solid(
+      group,
+      0,
+      h * 0.26,
+      0,
+      r.w + 0.018,
+      h * 0.51,
+      r.d + 0.022,
+      "#49415f",
+    );
+    this.solid(group, 0, 0.1, 0, r.w + 0.038, 0.13, r.d + 0.043, "#a599a4");
+    this.solid(
+      group,
+      0,
+      h * 0.51,
+      0,
+      r.w + 0.025,
+      0.06,
+      r.d + 0.027,
+      "#a089a0",
+    );
+    this.solid(group, 0, h, 0, r.w + 0.055, 0.115, r.d + 0.055, "#b0a0ac");
+    const n = Math.floor((long ? r.w : r.d) / 1.8);
+    for (let i = 1; i < n; i++) {
+      const v = (i / n - 0.5) * (long ? r.w : r.d);
+      this.solid(
+        group,
+        long ? v : 0,
+        h * 0.75,
+        long ? 0 : v,
+        long ? 0.045 : r.w + 0.025,
+        h * 0.43,
+        long ? r.d + 0.027 : 0.045,
+        "#6e627b",
+      );
+    }
+    const parts = group.children.map((child) => {
+      const m = child as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>;
+      m.updateMatrix();
+      const part = m.geometry.clone().applyMatrix4(m.matrix);
+      const { r, g, b } = m.material.color;
+      const colors = new Float32Array(part.getAttribute("position").count * 3);
+      for (let i = 0; i < colors.length; i += 3) {
+        colors[i] = r;
+        colors[i + 1] = g;
+        colors[i + 2] = b;
+      }
+      part.setAttribute("color", new T.BufferAttribute(colors, 3));
+      return part;
+    });
+    const wall = mergeGeometries(parts);
+    parts.forEach((part) => part.dispose());
+    group.clear();
+    group.add(new T.Mesh(wall, this.wallMaterial));
+    this.wallMeshes.push({ rect: r, group, height: h });
+  }
+  private buildDoors() {
+    for (const door of doors) {
+      const { x, z } = center(door),
+        alongX = door.w > door.d;
+      const width = alongX ? door.w : door.d;
+      for (const side of [-1, 1]) {
+        const d = side * width * 0.5;
+        this.box(
+          x + (alongX ? d : 0),
+          1.04,
+          z + (alongX ? 0 : d),
+          0.19,
+          2.06,
+          0.19,
+          "#c6a8ad",
+        );
+        this.box(
+          x + (alongX ? d : 0),
+          1.95,
+          z + (alongX ? 0 : d),
+          0.24,
+          0.24,
+          0.24,
+          "#8d7895",
+        );
+      }
+      // Narrow lintels are mounted behind the cutaway, away from the player's head.
+      const leaf = this.solid(
+        this.scene,
+        x,
+        0.91 + elevation(x, z),
+        z,
+        alongX ? door.w : 0.17,
+        1.82,
+        alongX ? 0.17 : door.d,
+        "#d09c78",
+      );
+      this.panels.set(door.id, leaf);
+      this.box(
+        x,
+        0.027,
+        z,
+        alongX ? door.w : 0.65,
+        0.02,
+        alongX ? 0.65 : door.d,
+        "#6e6880",
+      );
+    }
+  }
+  private buildRoomDetails() {
+    for (const r of rooms) {
+      const x = r.x + r.w * 0.5,
+        z = r.z;
+      if (r.id === "fuel" || r.id === "gis" || r.id === "carport") {
+        this.box(x, 0.85, z, 0.11, 1.62, 0.11, "#7f7d89");
+        this.decal(x, 1.39, z + 0.13, 1.71, 0.38, sign(r.name.toUpperCase()));
+        continue;
+      }
+      if (z === 0) {
+        const paneZ = 0.034,
+          paneW = r.id === "hall" ? 2.2 : 2.75;
+        for (const off of [-2.7, 2.7]) {
+          this.box(x + off, 1.68, paneZ, paneW, 0.96, 0.13, "#92879b");
+          this.box(
+            x + off,
+            1.7,
+            paneZ + 0.08,
+            paneW - 0.18,
+            0.77,
+            0.047,
+            "#445f74",
+          );
+          this.box(
+            x + off,
+            1.49,
+            paneZ + 0.11,
+            paneW - 0.23,
+            0.27,
+            0.036,
+            "#5c7383",
+          );
+          this.box(x + off, 1.7, paneZ + 0.135, 0.07, 0.76, 0.04, "#9d8fa0");
+          this.box(
+            x + off,
+            1.2,
+            paneZ + 0.17,
+            paneW + 0.17,
+            0.11,
+            0.26,
+            "#c0a6a7",
+          );
+        }
+      }
+      this.box(x, 1.88, z + 0.095, 1.72, 0.46, 0.22, "#8b738a");
+      const captions: Record<string, string> = {
+        reception: "RECEPTION",
+        noc: "WATCH ROOM",
+        mmr: "CROSS CONNECT",
+        lounge: "THE BREAK ROOM",
+        staging: "LOADING",
+        electrical: "AUXILIARY",
+        hall: "DATA HALL",
+      };
+      this.decal(
+        x,
+        1.88,
+        z + 0.221,
+        1.59,
+        0.4,
+        sign(captions[r.id] || r.name.toUpperCase()),
+      );
+      this.box(x, 0.04, z + 0.83, 1.8, 0.042, 0.64, "#766381");
+      this.box(x + 1.5, 1.79, z + 0.08, 0.51, 0.24, 0.18, "#f7ca85");
+      this.box(x + 1.5, 1.98, z + 0.084, 0.62, 0.12, 0.24, "#5d4f69");
+      if (r.id === "hall") {
+        this.pool(31.8, 10.7, 2.25, "#ffc57e", 0.13);
+        this.pool(40.5, 2.7, 1.6, "#bbafdc", 0.12);
+      } else {
+        this.pool(
+          x,
+          z + (z === 0 ? 6.25 : 2.6),
+          r.id === "lounge" ? 4.2 : 2.55,
+          "#ffc780",
+          r.id === "lounge" ? 0.27 : 0.15,
+        );
+      }
+    }
+    for (const z of [4.3, 8.5]) {
+      this.box(36.65, 2.77, z, 9.2, 0.125, 0.36, "#737181");
+      for (let x = 32.4; x < 41; x += 0.65)
+        this.box(x, 2.85, z, 0.07, 0.06, 0.4, "#a19a9a");
+      for (const x of [33.2, 40.4])
+        this.box(x, 2.49, z, 0.075, 0.55, 0.075, "#83869b");
+    }
+    this.box(40.55, 2.2, 10.26, 0.24, 0.24, 0.33, "#b18c83");
+    this.box(40.7, 2.2, 8.2, 0.14, 0.14, 4, "#c68173");
+    this.box(40.92, 2.44, 8.2, 0.12, 0.12, 4, "#82b0b4");
+    this.box(4.7, 0.89, 13.22, 1.05, 0.61, 0.1, "#e4bb8e");
+    this.decal(
+      4.7,
+      0.89,
+      13.291,
+      1.02,
+      0.59,
+      sign("SOUP  TODAY", "#facb90", "#915f6f"),
+    );
+    this.decal(3.1, 1.75, 0.15, 0.84, 0.7, sign("HOME", "#bd9b90", "#776681"));
+    for (const x of [4.8, 14.8, 24.8, 29])
+      this.pool(x, 10.65, 1.85, "#faca86", 0.13);
+  }
+  private buildCampusDetails() {
+    for (const x of [-23, -13.1])
+      for (const z of [16, 20.6]) {
+        this.box(x, 1.29, z, 0.17, 2.58, 0.17, "#999aab");
+        this.box(x, 2.57, z, 0.26, 0.12, 0.25, "#d1afa6");
+      }
+    this.box(-18.1, 2.65, 20.1, 10.3, 0.17, 1.2, "#777d91");
+    this.box(-18.1, 2.52, 16.02, 10.3, 0.16, 0.25, "#9d95a0");
+    for (let i = 0; i < 11; i++) {
+      this.box(-24 + i * 2.1, 0.034, 10.8, 0.95, 0.024, 0.08, "#d2c29a");
+      this.box(-24 + i * 1.15, 0.027, 13.55, 0.55, 0.025, 0.07, "#b38e86");
+    }
+    for (const x of [-24, -15, -1.5]) {
+      this.box(x, 1.73, 8.8, 0.12, 3.46, 0.12, "#81899c");
+      this.box(x + 0.28, 3.42, 8.8, 0.68, 0.13, 0.34, "#b1aab3");
+      this.box(x + 0.28, 3.34, 8.8, 0.42, 0.07, 0.24, "#fed394");
+      this.pool(x, 8.9, 2.75, "#ffc77d", 0.19);
+    }
+    for (const z of [0.3, 3.1, 6, 14.6, 18]) {
+      this.box(-0.1, 2.85, z, 0.25, 0.33, 2.2, "#776881");
+      this.box(-0.22, 2.62, z, 0.13, 0.16, 2.25, "#a591a4");
+    }
+    // The high cutaway opens onto the valley instead of a second indoor ceiling.
+    for (let i = 0; i < 5; i++) {
+      const hill = new T.Mesh(
+        new T.ConeGeometry(6.8, 4 + (i % 3), 4),
+        this.material(i % 2 ? "#485265" : "#3d4e63"),
+      );
+      hill.position.set(111 + i * 8, 0.4, -8 - (i % 2) * 2);
+      hill.rotation.y = Math.PI * 0.25;
+      this.scene.add(hill);
+      this.box(122 + i * 3.7, 0.2, 22 + (i % 2), 0.9, 0.45, 0.7, "#675f6c");
+      this.box(
+        122 + i * 3.7,
+        0.32,
+        22 + (i % 2) + 0.36,
+        0.26,
+        0.16,
+        0.06,
+        i % 2 ? "#e0ae78" : "#4b5265",
+      );
+    }
+    for (const s of stairs) {
+      for (let i = 0; i < 5; i++) {
+        this.box(
+          s.x,
+          0.1 * (i + 1),
+          s.z - 0.55 - i * 0.2,
+          1.45,
+          0.2 * (i + 1),
+          0.21,
+          "#93849b",
+        );
+        this.box(
+          s.x,
+          0.21 * (i + 1),
+          s.z - 0.44 - i * 0.2,
+          1.46,
+          0.045,
+          0.08,
+          "#d5b8a5",
+        );
+      }
+      for (const offset of [-0.79, 0.79])
+        this.box(s.x + offset, 0.68, s.z - 0.89, 0.095, 1.36, 1.08, "#665a76");
+      this.decal(s.x, 1.6, s.z - 0.63, 1.52, 0.35, sign(s.label));
+    }
+  }
+  private buildOutside() {
+    for (let i = 0; i < 11; i++) {
+      const x = -12 + i * 6,
+        z = -13 - (i % 3) * 3;
+      const mesh = new T.Mesh(
+        new T.ConeGeometry(7, 5 + (i % 4), 4),
+        this.material(i % 2 ? "#344760" : "#35435e"),
+      );
+      mesh.position.set(x, 1.2, z);
+      mesh.rotation.y = Math.PI * 0.25;
+      this.scene.add(mesh);
+    }
+    this.box(13, -0.14, 25, 36, 0.065, 2.4, "#5a586e");
+    for (let i = 0; i < 11; i++)
+      this.box(i * 3 - 2, -0.103, 25, 0.86, 0.02, 0.075, "#9d8a8a");
+    for (let i = 0; i < 17; i++) {
+      const x = -4 + ((i * 7) % 45),
+        z = i % 2 === 0 ? -3.3 : 27.5;
+      this.box(x, 0.49, z, 0.24, 1.25, 0.24, "#64526a");
+      for (let j = 0; j < 3; j++)
+        this.box(
+          x,
+          0.91 + j * 0.57,
+          z,
+          1.29 - j * 0.32,
+          0.65,
+          1.23 - j * 0.28,
+          ["#446667", "#537a74", "#5f8478"][j],
+        );
+      this.box(x - 0.13, 2.38, z, 0.26, 0.39, 0.29, "#70958a");
+    }
+    for (let i = 0; i < 6; i++) {
+      this.box(
+        35.5,
+        -0.15,
+        16.6 + i * 0.94,
+        10.6,
+        0.08,
+        0.74,
+        i % 2 ? "#4e685f" : "#615e69",
+      );
+      for (const x of [32, 34.6, 37.1, 39.7])
+        this.box(x, 0.04, 16.6 + i * 0.94, 0.36, 0.32, 0.33, "#657d70");
+    }
+  }
+  private pool(
+    x: number,
+    z: number,
+    r: number,
+    color: string,
+    opacity: number,
+  ) {
+    const tint = new T.Color(color);
+    for (let i = 0; i < 3; i++) {
+      const patch = new T.CircleGeometry(r * (1 - i * 0.24), 20)
+        .rotateX(-Math.PI / 2)
+        .translate(x, 0.09 + i * 0.002 + elevation(x, z), z);
+      const colors = new Float32Array(patch.getAttribute("position").count * 4);
+      for (let j = 0; j < colors.length; j += 4) {
+        colors[j] = tint.r;
+        colors[j + 1] = tint.g;
+        colors[j + 2] = tint.b;
+        colors[j + 3] = opacity / 3;
+      }
+      patch.setAttribute("color", new T.BufferAttribute(colors, 4));
+      this.pools.push(patch);
+    }
+  }
+  private figure(art: ReturnType<ReturnType<typeof spriteAtlas>>): Figure {
+    const sprite = new T.Sprite(
+      new T.SpriteMaterial({
+        map: art.map,
+        color: "#f1e1d5",
+        alphaTest: 0.25,
+        depthWrite: true,
+      }),
+    );
+    sprite.center.set(0.5, 0.06);
+    const shadow = new T.Mesh(
+      new T.CircleGeometry(0.52, 12).rotateX(-Math.PI / 2),
       new T.MeshBasicMaterial({
-        color: c,
+        color: "#252036",
         transparent: true,
-        opacity,
+        opacity: 0.62,
         depthWrite: false,
       }),
     );
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(x, 0.055, z);
-    this.scene.add(m);
-    return m;
+    shadow.scale.z = 0.68;
+    this.scene.add(sprite, shadow);
+    return { sprite, shadow, set: art.set };
   }
-  makePerson(
-    x: number,
-    z: number,
-    p: { color: string; hair: string; shirt: string },
+  private paint(
+    f: Figure,
+    p: Point,
+    heading: number,
+    speed: number,
+    running: boolean,
+    surprise = false,
+    dog = false,
   ) {
-    this.pool(x, z, 0.4, "#111b31", 0.35);
-    const s = new T.Sprite(
-      new T.SpriteMaterial({ map: spriteTexture(p), depthTest: true }),
+    const angle = Math.atan2(
+      Math.sin(heading) - Math.cos(heading),
+      Math.sin(heading) + Math.cos(heading),
     );
-    s.scale.set(1.15, 1.55, 1);
-    s.position.set(x, 0.9, z);
-    this.scene.add(s);
-    return s;
+    const index =
+      Math.abs(angle) < 0.78
+        ? 0
+        : angle >= 0.78 && angle < 2.36
+          ? 1
+          : angle <= -0.78 && angle > -2.36
+            ? 3
+            : 2;
+    const frame = surprise
+      ? 5
+      : speed > 0.12
+        ? (running ? 3 : 1) + (Math.floor(this.age * (running ? 12 : 7)) % 2)
+        : Math.floor(this.age * 1.6) % 5 === 4
+          ? 2
+          : 0;
+    f.set(index, frame);
+    const size = dog ? 1.48 : 2.05;
+    f.sprite.position.set(p.x, 0.06 + elevation(p.x, p.z), p.z);
+    f.sprite.scale.set(size, size, 1);
+    f.shadow.position.set(p.x, 0.091 + elevation(p.x, p.z), p.z);
   }
-  cone(color: string, opacity: number) {
-    const shape = new T.Shape();
-    shape.moveTo(0, 0);
-    shape.lineTo(-2.1, -4.5);
-    shape.lineTo(2.1, -4.5);
-    shape.closePath();
+  private beam(color: string): Beam {
+    const geometry = new T.BufferGeometry();
+    const p = new T.BufferAttribute(new Float32Array(36 * 9), 3);
+    p.setUsage(T.DynamicDrawUsage);
+    geometry.setAttribute("position", p);
     const m = new T.Mesh(
-      new T.ShapeGeometry(shape),
+      geometry,
       new T.MeshBasicMaterial({
         color,
+        opacity: 0.22,
         transparent: true,
-        opacity,
         depthWrite: false,
         side: T.DoubleSide,
       }),
     );
-    m.rotation.x = -Math.PI / 2;
+    m.frustumCulled = false;
+    m.renderOrder = 2;
+    this.scene.add(m);
     return m;
   }
-  resize() {
-    this.w = this.canvas.clientWidth;
-    this.h = this.canvas.clientHeight;
-    const ratio = this.w / this.h,
-      span = (this.h < 450 && ratio > 1 ? 17 : ratio < 1 ? 22 : 29) / this.zoom;
-    this.camera.left = (-span * ratio) / 2;
-    this.camera.right = (span * ratio) / 2;
-    this.camera.top = span / 2;
-    this.camera.bottom = -span / 2;
-    this.camera.near = 0.1;
-    this.camera.far = 160;
-    this.camera.updateProjectionMatrix();
-    const scale = this.w < 600 ? 2 : 2.5;
-    this.renderer.setSize(
-      Math.round(this.w / scale),
-      Math.round(this.h / scale),
-      false,
-    );
+  private lightFan(
+    mesh: Beam,
+    origin: Point,
+    range: number,
+    sample: (edge: number) => Point,
+    extra: readonly Rect[],
+    segments: number,
+  ) {
+    const p = mesh.geometry.getAttribute("position");
+    let previous: Point | undefined;
+    const y = 0.118 + elevation(origin.x, origin.z);
+    for (let i = 0; i <= segments; i++) {
+      const vector = sample((i * 2) / segments - 1);
+      const d = rayDistance(origin, vector.x, vector.z, range, extra);
+      const point = { x: origin.x + vector.x * d, z: origin.z + vector.z * d };
+      if (previous) {
+        const j = (i - 1) * 3;
+        p.setXYZ(j, origin.x, y, origin.z);
+        p.setXYZ(j + 1, previous.x, y, previous.z);
+        p.setXYZ(j + 2, point.x, y, point.z);
+      }
+      previous = point;
+    }
+    p.needsUpdate = true;
+    mesh.geometry.setDrawRange(0, segments * 3);
   }
-  draw(s: State, g: Guard, dt: number) {
-    this.target.lerp(new T.Vector3(s.x, 0, s.z), Math.min(1, dt * 4));
-    this.camera.position.copy(this.target).add(new T.Vector3(24, 29, 24));
-    this.camera.lookAt(this.target);
-    this.player.position.set(s.x, 0.92 + Math.sin(s.elapsed * 7) * 0.025, s.z);
-    this.player.userData.shadow.position.set(s.x, 0.06, s.z);
-    this.guard.position.set(g.x, 0.9, g.z);
-    this.guardCone.position.set(g.x, 0.09, g.z);
-    this.guardCone.rotation.z = -g.heading;
-    this.guardCone.material = this.guardCone.material as T.MeshBasicMaterial;
-    (this.guardCone.material as T.MeshBasicMaterial).color.set(
-      g.mode === "pursuit" ? "#ed897b" : "#f3cb83",
+  resize() {
+    const w = this.canvas.clientWidth,
+      h = this.canvas.clientHeight;
+    if (!w || !h) return;
+    this.aspect = w / h;
+    this.baseSpan = this.aspect < 1 ? Math.max(17, 9.9 / this.aspect) : 14.2;
+    // Render at CSS density on phones. Cap larger desktops independently of devicePixelRatio.
+    // Pixel edges come from the hand-built atlases and nearest sampling, not a coarse screen.
+    const scale = Math.min(1, 1120 / w, 960 / h);
+    this.needsFrame = true;
+    this.renderer.setSize(Math.round(w * scale), Math.round(h * scale), false);
+    this.project();
+  }
+  private project() {
+    const span = (this.baseSpan / this.zoom) * this.followZoom;
+    this.camera.left = (-span * this.aspect) / 2;
+    this.camera.right = -this.camera.left;
+    this.camera.top = span / 2;
+    this.camera.bottom = -this.camera.top;
+    this.camera.updateProjectionMatrix();
+  }
+  draw(s: State, c: Chase, m: Motion, dt: number) {
+    this.needsFrame = false;
+    const floor = elevation(s.x, s.z);
+    if (floor !== this.activeFloor) {
+      this.activeFloor = floor;
+      for (const batch of this.floorBatches)
+        batch.mesh.visible = batch.floor === floor;
+    }
+    this.age += dt;
+    this.beamAge += dt;
+    const reduced = document.body.classList.contains("reduce-motion");
+    if (
+      this.first ||
+      Math.hypot(this.target.x - s.x, this.target.z - s.z) > 8
+    ) {
+      this.target.set(s.x, elevation(s.x, s.z), s.z);
+      this.first = false;
+    }
+    const follow = 1 - Math.exp(-dt * 8);
+    this.target.x += (s.x - this.target.x) * follow;
+    this.target.z += (s.z - this.target.z) * follow;
+    const zoom = 1 + (c.contact && !reduced ? 0.23 : 0);
+    if (Math.abs(this.followZoom - zoom) > 0.001) {
+      this.followZoom += (zoom - this.followZoom) * (1 - Math.exp(-dt * 4));
+      this.project();
+    }
+    this.camera.position.set(
+      this.target.x + 24,
+      this.target.y + 28,
+      this.target.z + 24,
     );
-    this.flash.position.set(s.x, 0.1, s.z);
-    this.flash.rotation.z = -0.8;
-    this.flash.visible = !s.night;
+    this.camera.lookAt(this.target);
+    this.relay.visible = s.stage === 1 && !s.relay;
+    this.relay.position.set(
+      SIM.relay.x,
+      0.5 + Math.sin(this.age * 4) * 0.11,
+      SIM.relay.z,
+    );
+    this.paint(
+      this.player,
+      s,
+      m.heading,
+      m.speed,
+      m.running,
+      c.contact && c.cooldown > 1.44,
+    );
+    // Keep the player readable under foreground architecture without hiding the wall plan.
+    this.player.sprite.material.depthTest = false;
+    this.player.sprite.renderOrder = 8;
+    actors.forEach((a, i) =>
+      this.paint(
+        this.people[i],
+        a,
+        Math.atan2(s.x - a.x, s.z - a.z),
+        0,
+        false,
+        c.contact && Math.hypot(a.x - s.x, a.z - s.z) < 3,
+      ),
+    );
+    const recompute = this.beamAge > 1 / 24;
+    if (recompute) this.beamAge = 0;
+    c.enemies.forEach((e, i) =>
+      this.updateEnemy(e, this.enemies[i], this.cones[i], c, recompute),
+    );
+    if (recompute)
+      this.lightFan(
+        this.torch,
+        s,
+        3.1,
+        (edge) => direction(m.heading + edge * 0.43),
+        c.obstacles,
+        18,
+      );
+    this.torch.visible = !s.night;
+    this.torch.material.opacity = 0.12;
     if (this.night !== s.night) {
       this.night = s.night;
-      this.light.color.set(s.night ? "#9bffac" : "#b5b2e4");
-      this.light.intensity = s.night ? 3 : 1.6;
-      this.renderer.setClearColor(s.night ? "#163c30" : "#141a2c");
       document.body.classList.toggle("night", s.night);
+      this.light.color.set(s.night ? "#b2e9c6" : "#e5d2e9");
+      this.light.intensity = s.night ? 2.8 : 1.87;
+      this.sun.color.set(s.night ? "#a3dca3" : "#ffe0ad");
+      this.sun.intensity = s.night ? 2.3 : 2.1;
     }
-    for (const m of this.wallMeshes) {
-      const h = m.userData.height,
-        near = Math.hypot(m.position.x - s.x, m.position.z - s.z) < 4;
-      const target = near ? 0.6 : h;
-      m.scale.y += (target - m.scale.y) * Math.min(1, dt * 6);
-      m.position.y = m.scale.y / 2;
-      m.userData.cap.position.y = m.scale.y + 0.05;
-    }
-    this.renderer.render(this.scene, this.camera);
-    if (this.frame++ % 3 === 0)
-      for (const l of this.labels) {
-        const p = l.pos.clone().project(this.camera);
-        l.el.style.transform = `translate(-50%,-50%) translate(${(p.x * 0.5 + 0.5) * this.w}px,${(-p.y * 0.5 + 0.5) * this.h}px)`;
-        l.el.style.display =
-          Math.abs(p.x) < 1.1 && Math.abs(p.y) < 0.9 ? "" : "none";
+    for (const wall of this.wallMeshes) {
+      const r = wall.rect;
+      // A small isometric view ray against every wall segment in the player's foreground.
+      let hides = false;
+      for (let d = 0.2; d < 4; d += 0.2) {
+        const x = s.x + d,
+          z = s.z + d;
+        if (
+          x > r.x - 0.14 &&
+          x < r.x + r.w + 0.14 &&
+          z > r.z - 0.14 &&
+          z < r.z + r.d + 0.14
+        ) {
+          hides = true;
+          break;
+        }
       }
+      const scale = hides ? 0.33 / wall.height : 1;
+      wall.group.scale.y +=
+        (scale - wall.group.scale.y) * (1 - Math.exp(-dt * 15));
+    }
+    for (const [id, panel] of this.panels) panel.visible = !!c.doors[id];
+    this.renderer.render(this.scene, this.camera);
+  }
+  private updateEnemy(
+    e: Enemy,
+    f: Figure,
+    beam: Beam,
+    c: Chase,
+    recompute: boolean,
+  ) {
+    const dog = e.spec.id === "dog",
+      warning = e.mode === "suspicious" || e.mode === "alert";
+    const danger = e.mode === "pursuit",
+      search = e.mode === "search";
+    f.sprite.visible = f.shadow.visible = e.active;
+    f.mark!.visible =
+      e.active && (warning || danger || search || e.distracted > 0);
+    beam.visible =
+      this.activeFloor === 0 &&
+      e.active &&
+      (!dog || warning || danger) &&
+      e.distracted <= 0;
+    if (!e.active) return;
+    this.paint(f, e, e.heading, e.speed, danger, e.surprised > 0, dog);
+    f.mark!.position.set(e.x, dog ? 1.16 : 2.05, e.z);
+    f.mark!.material =
+      this.markMaterials[
+        danger || e.mode === "alert" ? 1 : search || e.distracted > 0 ? 2 : 0
+      ];
+    if (recompute && beam.visible) {
+      beam.material.color.set(danger ? "#ffb57a" : dog ? "#e4b991" : "#ffe19b");
+      beam.material.opacity = dog
+        ? 0.12
+        : danger
+          ? 0.36
+          : warning
+            ? 0.31
+            : 0.21;
+      this.lightFan(
+        beam,
+        e,
+        dog ? 2.25 : e.spec.range,
+        (edge) => beamPoint(e, edge),
+        c.obstacles,
+        dog ? 30 : 26,
+      );
+    }
   }
   ground(clientX: number, clientY: number): [number, number] | null {
     const r = this.canvas.getBoundingClientRect(),
       mouse = new T.Vector2(
         ((clientX - r.left) / r.width) * 2 - 1,
-        (-(clientY - r.top) / r.height) * 2 + 1,
-      ),
-      ray = new T.Raycaster();
+        1 - ((clientY - r.top) / r.height) * 2,
+      );
+    const ray = new T.Raycaster();
     ray.setFromCamera(mouse, this.camera);
     const hit = new T.Vector3();
-    return ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), hit)
+    return ray.ray.intersectPlane(
+      new T.Plane(new T.Vector3(0, 1, 0), -this.target.y),
+      hit,
+    )
       ? [hit.x, hit.z]
       : null;
   }
-  dispose() {
-    this.canvas.removeEventListener("webglcontextlost", this.contextListener);
-    this.scene.traverse((o) => {
-      if (o instanceof T.Mesh) {
-        o.geometry.dispose();
-        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-          if (m.map) m.map.dispose();
-          m.dispose();
-        }
-      }
-    });
-    this.renderer.dispose();
+  screen(p: Point) {
+    const r = this.canvas.getBoundingClientRect(),
+      v = new T.Vector3(p.x, 0.02 + elevation(p.x, p.z), p.z).project(
+        this.camera,
+      );
+    return [
+      ((v.x + 1) * r.width) / 2 + r.left,
+      ((1 - v.y) * r.height) / 2 + r.top,
+    ];
   }
 }

@@ -1,21 +1,27 @@
 # Art direction
 
-## Original visual language
+LOST_DC takes place in a working facility in rural Kyushu. The opening sits between familiar everyday routines and something suddenly strange. A quiet kettle, a receipt on a crate, a corridor flashlight and a room full of sleeping equipment give the setting its character.
 
-Quiet indigo architecture, dusty lavender walls, slate floor tiles, biscuit-colored emergency accents, muted evergreen foliage, and warm workwear. Architecture is genuinely 3D under a fixed-angle orthographic camera. Characters are original 24×32 RGBA sprites billboarded into that space. No copied assets or externally hosted fonts are used.
+## References and decisions
 
-The drawing buffer runs at roughly one-half to two-fifths CSS resolution, upscaled with `image-rendering: pixelated`. Textures use nearest-neighbor filtering. Anti-aliasing is disabled. DOM text stays at native resolution for readability. Lighting is deliberately restrained: ambient/directional light plus flat warm pools and a flashlight wedge rather than bloom. Night vision changes lighting and screen color visibly.
+- **MOTHER 2 / EarthBound** pairs a clear street plan with compact characters, readable shop signs and unexpected ordinary objects. In LOST_DC, silhouettes and room furnishings identify the route, and people respond to a blackout with their own habits and sense of humor. [Nintendo overview footage](https://www.youtube.com/watch?v=KXQqhRETBeE), [Onett screenshot](https://www.imdb.com/title/tt0208332/).
+- **MOTHER 3** uses a few clear colors per material, articulated industrial equipment and sharply separated details. The laboratory still has an understandable floor plan even with a lot of machinery. LOST_DC uses its own cabinet grilles, coolant lines, coupling valves, rack headers and floor markings, against a quieter nighttime palette. Characters have compact limbs, several walk and run frames, and separate portraits. [Nintendo character and setting material](https://www.nintendo.co.jp/n08/a3uj/index.html), [laboratory gameplay example](https://note.com/brave_emu1051/n/nbf8de5fd4616).
+- **Among Us** informs the legible room connections and immediate awareness cues. LOST_DC signals suspicion, discovery, searching and escape using readable symbols and distinct audio.
 
-## Reusable asset vocabulary
+All game art, maps, portraits, sprites, interfaces and music are original. Reference images were viewed for study only.
 
-`src/render/assets.ts` creates pixel floor textures and character art from deterministic drawing primitives. Uniform sprite pixel density, expressive faces, small badges, workwear details, Mara's bun, Ren's glasses, Iman's hair and Eli's cap make staff distinguishable. The same art generates dialogue portraits.
+## Visual language
 
-`src/render/scene.ts` builds desks, consoles, monitor walls, racks, crates, kitchenette, couch, vending machine and potted plants with shared box geometry/materials. Cedar silhouettes, a service road and abstract mountains place the campus in a rural landscape. Rack status details are decorative and fictional.
+Plum wall trim and muted indigo passageways set off the warm peach and ochre Staff Lounge. The Data Hall uses blue-gray floor modules, dark rack faces, a subdued teal network cabinet and copper GPU coolant lines. Network Operations has its own wall of green-gray monitors, Auxiliary Power uses painted cabinets and a darker UPS, and Staging is populated with pallets, cartons and a cart. Personal objects and the opening kettle link the public foyer to the staff spaces.
 
-## Occlusion
+The intro uses three original pixel panoramas of the rice fields and campus, from dusk through complete blackout to the emergency lights. A next-scene button makes each panel readable at the player's pace. Players may enter the chapter from any scene. English and Japanese dialogue and UI use the same presentation and save.
 
-No roofs obscure play. Front and divider walls are low; rear/perimeter walls provide volume. Nearby wall segments lower smoothly and their caps follow, exposing the player. Sprites depth-test against the architecture. The camera follows with easing and supports pinch/scroll zoom without rotating the projection.
+The orthographic world uses actual 3D walls, furniture, varied room sizes and architecture. Animated 32 px characters draw from a shared nearest-filtered atlas. Portraits are composed at 56 px. Floor and equipment art use small motifs with deliberate edge colors, stripe spacing and restrained highlights. Phone drawing buffers run at CSS pixel density, with a capped buffer for large screens. The pixel style comes from the originals and nearest sampling. The screenshot comparison shows the finer outlines after lifting the previous coarse screen reduction. Large room labels and scanline overlay were removed.
 
-## Remaining polish
+The camera stays at one angle. The second floor uses muted blue-green machines and amber workshop furniture. Higher up, office wood and violet upholstery give way to blue fiber cases and a view from the terrace. The yard reads from the painted road, booth, warm lamps, vented generator enclosures, rounded tank and ribbed switchgear. Near foreground walls lower along the player's view ray, and the player remains readable when a rack crosses the sightline. The zoom backs out moderately during a chase, except with reduced motion enabled. Warm floor pools, cabinet status accents and small contact shadows anchor objects. Night vision changes light and palette toward green. Human beams use the same game-world rays as the AI. Mugi's audible attention radius is depicted separately.
 
-M1 sprites use limited bob animation, not full directional walking sheets. The fixed flashlight wedge is an abstract readability device, not a physically accurate beam. Pools are painted geometry rather than dynamic shadows. More animation, denser room-specific storytelling, sprite atlas packing, selective instancing, footsteps and original music are production work. The art remains deliberately compact, never photorealistic or cyberpunk.
+## Representative playable area
+
+The corridor connects the Data Hall, Staff Lounge, Reception and Auxiliary Power by walkable doors and side routes. The relay tile gives the player a reason to enter the darker room and cross the central corridor under pressure. The recovery location preserves a warm visual pause.
+
+See the [before/after and actual gameplay captures](m11/README.md). Future art work includes more bespoke room props and animations, richer interstitial scenes, and physical iPhone playtesting.

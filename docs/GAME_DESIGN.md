@@ -6,13 +6,13 @@ A cozy place in a bad situation. Explore a legible, dark facility, manage your v
 
 ## Implemented opening loop
 
-Observe → move → avoid the visitor → speak with Iman → match three signals → return → choose whom to include in the head count → share soup. The chapter ends on a human voice from the valley rather than a win/loss dashboard.
+Watch the valley lose power. Take Mara's briefing, cross the facility and collect the relay tile by the Data Hall network cabinet. Bring it to Iman to restore the emergency link. Return to Mara for a decision about the rescue head count, then recover with Eli in the Staff Lounge. The opening story can be skipped and the interface and dialogue can be switched between English and Japanese. Map tabs show the first, second and third floors and the yard. The first-floor west gate is a continuous walking path to the guardhouse, generator annex, carport, oil tank and GIS. Stair actions link the upper service and office rooms. They are optional exploration during this chapter.
 
-The six rooms share a walkable central corridor, not separate screens. Each has its own palette, props, narrative identity and discovered description. Tap navigation and map destinations respect identical collision boundaries to manual movement. World time pauses during all conversations and menus.
+Light cones are the human visitors' sightlines. A brief sighting causes suspicion. Staying in view leads to pursuit, which raises local heat and brings another visitor into that wing. Breaking contact starts a search of the last sighting. Cut through a side room, shut a fictional door for a few seconds or reach Reception or the Staff Lounge to end the chase. Mugi notices nearby movement and hears running from farther away. A rice cracker distracts him once. The player has no weapon.
 
-The visitor is a worried, grumpy elder, not a monster. His flashlight indicates a forward detection zone. Suspicion builds into pursuit only with unobstructed sight. Escaping leads to search and return. Contact causes abstract, nonlethal HP pressure; M1 does not impose a game-over loop. Walking quietly and observing is more useful than combat. The player has no weapon.
+Story mode gives more health, lower tag damage, less aggressive detection and more initial battery. Survival mode gives the player less time under a cone and a faster pursuer. Health can reach zero. Retry returns to the crew, keeps story state and costs 25 game minutes. The retry kit guarantees a small charge. If the emergency deadline expires before restoration, retry resets the clock to the last story checkpoint.
 
-HP begins at 68; soup restores it to 100. Running drains stamina, which recovers naturally. Night vision drains 1.6 battery units per second, while deactivated equipment slowly recharges. Soup recharges it immediately. Generator fuel begins at approximately 72 operational hours; the short slice does not simulate an entire multi-day crisis.
+Sprint draws stamina and stops briefly on exhaustion. The monocular battery drains only while switched on, with automatic shutdown at zero. Use the charging dock by the vending machine, at a cost of 12 game minutes. Eli's soup restores health. Walking in the world advances the game clock at three game minutes per active second. One clock drives the time of day, the 72-hour fuel supply and the restoration deadline. Time pauses in menus, dialogue and hidden tabs.
 
 ## Choice design
 
@@ -20,7 +20,7 @@ Mara's dispatcher dilemma has three understandable priorities: include the neigh
 
 ## Planned
 
-Food, water, fatigue, morale, capacity tradeoffs, room containment, multiple hostile personalities, dogs, multi-day survival, rescue branches, traitor selection and full recovery-area systems belong to M2–M4. The inventory lists three starting items but has no consumption/equipment management yet. The Waste Heat Spa appears in dialogue; it is not a playable recovery location in this slice.
+Food, water, fatigue, morale, capacity tradeoffs, full room containment and multi-day survival, rescue branches, traitor selection and full recovery-area systems belong to M2–M4. The inventory lists three starting items but has no consumption/equipment management yet. The Waste Heat Spa appears in dialogue; it is not a playable recovery location in this slice.
 
 ## Accessibility
 

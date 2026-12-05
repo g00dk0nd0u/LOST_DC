@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { areaAt, stairs } from "../src/data/campus";
+import { conversation, opening, objectives } from "../src/data/dialogue";
+import { translate } from "../src/i18n";
 import {
   fresh,
   advance,
@@ -7,77 +10,325 @@ import {
   decide,
   recover,
   decode,
-  guardStart,
-  tickGuard,
+  clock,
+  recharge,
+  failure,
+  retry,
 } from "../src/game/state";
+import { SIM, difficulty } from "../src/game/tuning";
+import {
+  createChase,
+  tickChase,
+  detects,
+  beamPoint,
+  distractDog,
+  toggleDoor,
+  roomStatus,
+} from "../src/game/chase";
 import { pathfind } from "../src/game/navigation";
-import { blocked, rooms } from "../src/data/world";
-describe("opening chapter simulation", () => {
-  it("consumes battery with elapsed time, never frame count", () => {
+import {
+  blocked,
+  clearLine,
+  direction,
+  rooms,
+  type Point,
+} from "../src/data/world";
+
+const elapsed = (
+  chase: ReturnType<typeof createChase>,
+  player: ReturnType<typeof fresh>,
+  seconds: number,
+  sprint = false,
+) => {
+  for (let i = 0; i < Math.round(seconds * 30); i++)
+    tickChase(chase, player, SIM.step, sprint);
+};
+
+describe("opening chapter, resources and recovery", () => {
+  it("uses one game clock for midnight, generator fuel and the 72-hour deadline", () => {
+    const s = fresh();
+    expect(clock(s)).toEqual({ day: 1, time: "19:14", fuel: "72:00" });
+    advance(s, 286 / 3, false, false);
+    expect(clock(s)).toEqual({ day: 2, time: "0:00", fuel: "67:14" });
+    advance(s, (SIM.generatorMinutes - 286) / 3, false, false);
+    expect(clock(s)).toEqual({ day: 4, time: "19:14", fuel: "0:00" });
+    expect(failure(s)).toBe("power");
+    retry(s, "power");
+    expect(s.fuel).toBe(72);
+    expect(s.hp).toBe(difficulty.story.hp);
+    s.stage = 2;
+    advance(s, SIM.generatorMinutes / 3, false, false);
+    expect(failure(s)).toBeNull();
+  });
+
+  it("uses finite battery and only explicit recharge, regardless of tick partition", () => {
     const a = fresh(),
       b = fresh();
     a.night = b.night = true;
     advance(a, 10, false, false);
-    for (let i = 0; i < 300; i++) advance(b, 1 / 30, false, false);
-    expect(a.battery).toBeCloseTo(84);
+    for (let i = 0; i < 300; i++) advance(b, SIM.step, false, false);
+    expect(a.battery).toBeCloseTo(100 - 10 * difficulty.story.drain);
     expect(b.battery).toBeCloseTo(a.battery);
     a.battery = 1;
     advance(a, 10, false, false);
     expect(a.night).toBe(false);
+    advance(a, 10, false, false);
+    recover(a);
+    expect(a.battery).toBe(0);
+    const t = a.elapsed;
+    recharge(a);
+    expect(a.battery).toBe(100);
+    expect(a.elapsed).toBe(t + SIM.rechargeMinutes);
   });
-  it("prevents movement into walls and furniture", () => {
-    const s = fresh();
-    s.x = 0.3;
-    s.z = 5;
-    move(s, -0.2, 0);
-    expect(s.x).toBe(0.3);
-    s.x = 5;
-    s.z = 4;
-    move(s, -1, -1);
-    expect(blocked(s.x, s.z)).toBe(false);
-  });
-  it("routes through doors to every room without crossing solids", () => {
-    for (const r of rooms) {
-      const path = pathfind([5, 7], r.entry);
-      if (r.id === "reception") continue;
-      expect(path.length).toBeGreaterThan(1);
-      for (const [x, z] of path) expect(blocked(x, z)).toBe(false);
-      expect(path.at(-1)).toEqual(r.entry);
-    }
-  });
-  it("gates restoration and commits a meaningful choice and recovery", () => {
+
+  it("keeps the story choice, recovery and saved chapter checkpoint", () => {
     const s = fresh();
     expect(restore(s)).toBe(false);
     s.stage = 1;
+    s.relay = true;
     expect(restore(s)).toBe(true);
-    expect(s.stage).toBe(2);
     decide(s, "neighbors");
-    expect(s.trust).toBe(2);
-    expect(s.choice).toBe("neighbors");
     recover(s);
     expect(s.stage).toBe(4);
     expect(s.hp).toBe(100);
+    expect(s.trust).toBe(2);
     expect(decode(JSON.stringify(s))).toEqual(s);
   });
-  it("rejects corrupt and unsupported saves", () => {
+
+  it("migrates v1 progress while rejecting corrupt or future saves", () => {
+    const old = {
+      ...fresh(),
+      version: 1,
+      elapsed: 150,
+      stage: 3,
+      choice: "team",
+      battery: 34,
+    };
+    const migrated = decode(JSON.stringify(old));
+    expect(migrated).toMatchObject({
+      version: 2,
+      elapsed: 10,
+      stage: 3,
+      choice: "team",
+      battery: 34,
+    });
+    expect(migrated!.fuel).toBeCloseTo(72 - 10 / 60);
     expect(decode("{")).toBeNull();
-    expect(decode(JSON.stringify({ ...fresh(), version: 99 }))).toBeNull();
-    expect(decode(JSON.stringify({ ...fresh(), x: -5 }))).toBeNull();
-    expect(decode(JSON.stringify({ ...fresh(), hp: 900 }))).toBeNull();
+    for (const s of [
+      { version: 99 },
+      { x: -99 },
+      { hp: 900 },
+      { difficulty: "arcade" },
+      { checkpointTime: -1 },
+    ]) {
+      expect(decode(JSON.stringify({ ...fresh(), ...s }))).toBeNull();
+    }
   });
-  it("detects, pursues, searches and returns without seeing through walls", () => {
-    const s = fresh(),
-      g = guardStart();
-    s.x = 19;
-    s.z = 11;
-    for (let i = 0; i < 40; i++) tickGuard(g, s, 0.05);
-    expect(g.mode).toBe("pursuit");
-    expect(g.x).toBeGreaterThan(17);
+
+  it("uses distinct difficulty tuning", () => {
+    const a = fresh(),
+      b = fresh("survival");
+    a.night = b.night = true;
+    advance(a, 2, true, true);
+    advance(b, 2, true, true);
+    expect(b.stamina).toBeLessThan(a.stamina);
+    expect(b.battery).toBeLessThan(a.battery);
+    expect(b.hp).toBeLessThan(a.hp);
+  });
+});
+describe("navigation, doors and occlusion", () => {
+  it("prevents fast movement through walls and connects every room", () => {
+    const s = fresh();
+    move(s, -14, 0);
+    expect(s.x).toBeGreaterThanOrEqual(0.24);
+    expect(blocked(s.x, s.z)).toBe(false);
+    for (const r of rooms.filter((r) => r.id !== "reception")) {
+      const area = areaAt(...r.entry);
+      const origin: [number, number] =
+        area === "second"
+          ? [66.5, 9.5]
+          : area === "third"
+            ? [117, 9.5]
+            : [5, 7];
+      const path = pathfind(origin, r.entry);
+      expect(path.length, r.name).toBeGreaterThan(0);
+      expect(path.at(-1)).toEqual(r.entry.map((v) => Math.round(v * 2) / 2));
+      let from: Point = { x: origin[0], z: origin[1] };
+      for (const [x, z] of path) {
+        expect(clearLine(from, { x, z }, [], 0.24)).toBe(true);
+        from = { x, z };
+      }
+    }
+  });
+
+  it("connects the yard by a walkable gate and all floors by clear stair landings", () => {
+    expect(pathfind([5, 7], [-20.5, 6.25]).at(-1)).toEqual([-20.5, 6.5]);
+    expect(pathfind([5, 7], [66.5, 9])).toHaveLength(0);
+    for (const landing of stairs) {
+      expect(blocked(landing.x, landing.z)).toBe(false);
+      expect(blocked(landing.to.x, landing.to.z)).toBe(false);
+      expect(areaAt(landing.to.x, landing.to.z)).toBe(landing.area);
+    }
+  });
+  it("applies doors to navigation, sight and availability until they reopen", () => {
+    const c = createChase(),
+      s = fresh();
+    expect(toggleDoor(c, "hall-front", s)).toBe(true);
+    expect(toggleDoor(c, "hall-side", s)).toBe(true);
+    expect(roomStatus("hall", s, c)).toBe("unavailable");
+    expect(pathfind([5, 7], [34, 10], c.obstacles)).toHaveLength(0);
+    expect(clearLine({ x: 28, z: 11 }, { x: 33, z: 11 }, c.obstacles)).toBe(
+      false,
+    );
+    elapsed(c, s, SIM.doorSeconds + 0.1);
+    expect(roomStatus("hall", s, c)).toBe("available");
+    expect(pathfind([5, 7], [34, 10], c.obstacles).length).toBeGreaterThan(0);
+  });
+
+  it("uses the same directions for detection and beam geometry across a full turn", () => {
+    const e = createChase().enemies[0];
+    e.x = 16;
+    e.z = 11;
+    for (let i = 0; i < 16; i++) {
+      e.heading = (i * Math.PI) / 8;
+      const visible = beamPoint(e, 0),
+        backwards = direction(e.heading + Math.PI),
+        edge = beamPoint(e, 1);
+      expect(
+        detects(e, { x: e.x + visible.x, z: e.z + visible.z }, [], false),
+      ).toBe(true);
+      expect(
+        detects(e, { x: e.x + backwards.x, z: e.z + backwards.z }, [], false),
+      ).toBe(false);
+      const outside = direction(e.heading + e.spec.half + 0.09);
+      expect(
+        detects(e, { x: e.x + outside.x, z: e.z + outside.z }, [], false),
+      ).toBe(false);
+      expect(visible.x * edge.x + visible.z * edge.z).toBeCloseTo(
+        Math.cos(e.spec.half),
+      );
+    }
+    e.x = 13;
+    e.z = 10;
+    e.heading = Math.PI;
+    expect(detects(e, { x: 13, z: 7 }, [], false)).toBe(false);
+  });
+});
+describe("visitor chase", () => {
+  it.each([
+    [0.37, "suspicious"],
+    [0.85, "alert"],
+  ] as const)("resumes patrol after a %ss sighting (%s)", (seen, mode) => {
+    const c = createChase(),
+      s = { ...fresh(), x: 11, z: 11, stage: 1 };
+    const e = c.enemies[0];
+    elapsed(c, s, seen);
+    expect(e.mode).toBe(mode);
     s.x = 5;
     s.z = 7;
-    tickGuard(g, s, 0.1);
-    expect(g.mode).toBe("search");
-    for (let i = 0; i < 100; i++) tickGuard(g, s, 0.05);
-    expect(["return", "wander"]).toContain(g.mode);
+    elapsed(c, s, 5);
+    expect(e.mode).toBe("wander");
+    expect(e.attention).toBe(0);
+    expect(e.speed).toBeGreaterThan(0);
   });
+
+  it("escalates locally to multiple visitors, then searches, returns and emits relief", () => {
+    const c = createChase(),
+      s = { ...fresh(), x: 11, z: 11, stage: 1 },
+      cues: string[] = [];
+    for (let i = 0; i < 50; i++)
+      tickChase(c, s, SIM.step, false, (cue) => cues.push(cue));
+    expect(c.enemies[0].mode).toBe("pursuit");
+    expect(c.enemies.find((e) => e.spec.id === "shopper")?.active).toBe(true);
+    expect(c.enemies.find((e) => e.spec.id === "punk")?.active).toBe(false);
+    expect(cues).toContain("discover");
+    s.x = 5;
+    s.z = 7;
+    for (let i = 0; i < 75; i++)
+      tickChase(c, s, SIM.step, false, (cue) => cues.push(cue));
+    expect(c.contact).toBe(false);
+    expect(cues).toContain("escape");
+    elapsed(c, s, 8);
+    expect(c.enemies[0].mode).toBe("wander");
+  });
+
+  it("lets Mugi hear nearby running and accept one friendly distraction", () => {
+    const c = createChase(),
+      s = { ...fresh(), x: 32, z: 9, stage: 1 };
+    const dog = c.enemies[4];
+    expect(detects(dog, s, [], false)).toBe(false);
+    expect(detects(dog, s, [], true)).toBe(true);
+    expect(distractDog(c, s)).toBe(true);
+    elapsed(c, s, 2, true);
+    expect(dog.mode).toBe("wander");
+    expect(dog.distracted).toBeGreaterThan(0);
+    expect(distractDog(c, s)).toBe(false);
+    elapsed(c, s, SIM.distractionSeconds, true);
+    expect(dog.distracted).toBeLessThanOrEqual(0);
+  });
+
+  it("never moves a pursuing enemy into static geometry or a shut door", () => {
+    const c = createChase(),
+      s = { ...fresh(), x: 30.7, z: 11, stage: 1 };
+    const e = c.enemies[0];
+    Object.assign(e, {
+      x: 29.3,
+      z: 11,
+      heading: Math.PI / 2,
+      mode: "pursuit",
+      memory: { x: 32, z: 11 },
+    });
+    expect(toggleDoor(c, "hall-front", s)).toBe(true);
+    for (let i = 0; i < 250; i++) {
+      tickChase(c, s, SIM.step, false);
+      for (const foe of c.enemies)
+        expect(blocked(foe.x, foe.z, 0.24, c.obstacles), foe.spec.id).toBe(
+          false,
+        );
+    }
+  });
+
+  it("can tag HP to zero and retry without losing restored story progress", () => {
+    const c = createChase(),
+      s = { ...fresh("survival"), x: 15, z: 11, hp: 1, stage: 2, relay: true };
+    Object.assign(c.enemies[0], {
+      x: 14.5,
+      z: 11,
+      heading: Math.PI / 2,
+      mode: "pursuit",
+    });
+    tickChase(c, s, SIM.step, false);
+    expect(s.hp).toBe(0);
+    expect(failure(s)).toBe("captured");
+    retry(s, "captured");
+    expect(s).toMatchObject({
+      stage: 2,
+      relay: true,
+      captures: 1,
+      x: 5,
+      z: 16,
+      elapsed: SIM.retryMinutes,
+    });
+    expect(s.hp).toBeGreaterThan(0);
+  });
+});
+
+it("translates every opening scene, chapter objective and dialogue branch without changing English source", () => {
+  const strings = [
+    ...opening.flatMap((beat) => [beat.place, beat.text]),
+    ...objectives,
+  ];
+  for (const speaker of ["mara", "ren", "iman", "eli"])
+    for (let stage = 0; stage <= 4; stage++) {
+      const c = conversation(speaker, stage);
+      strings.push(
+        c.eyebrow,
+        c.text,
+        ...c.choices.flatMap((choice) => [choice.label, choice.reply]),
+      );
+    }
+  for (const source of strings.filter(Boolean)) {
+    expect(translate(source, "ja"), source).not.toBe(source);
+    expect(translate(source, "en")).toBe(source);
+  }
 });

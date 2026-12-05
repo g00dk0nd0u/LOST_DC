@@ -29,17 +29,17 @@ This small slice deliberately co-locates related mechanics. Future chapters shou
 
 ## Simulation
 
-Fixed 30 Hz accumulator, capped wall-clock delta, frame-independent velocities/resources. Render interpolation follows the camera. UI, important dialogue, inactivity and graphics interruption suspend simulation. Ten active seconds between autosaves. The visitor's rules are independent of Three.js and tested with explicit time steps. No network access during gameplay.
+Fixed 30 Hz accumulator, capped wall-clock delta, frame-independent velocities/resources. Render interpolation follows the camera. UI, important dialogue, inactivity and graphics interruption suspend simulation. Ten active seconds between autosaves. The visitor state machines in `src/game/chase.ts` are independent of Three.js. The same collision rectangles gate sight rays, movement, manual doors, pathfinding and beam clipping. Repathing is rate limited and search uses the last position an enemy saw. Difficulty and game-time tuning live in `src/game/tuning.ts`. No network access during gameplay.
 
 Navigation is a bounded uniform-cost search on a 0.5-unit grid. Maps are small; searches run on destination changes, never each frame. Grid endpoints are checked against expanded rectangular collision solids. Axis-separated movement allows sliding along walls. Characters do not block the player's navigation in M1. More complex floors will need navigation regions and level transitions.
 
 ## Persistence
 
-The original storage key `last-shift.save.v1` is retained after the LOST_DC title change so existing preview saves continue to work. It stores player position, resources, story stage, choice, trust, discovery list, inventory, transcript and generator budget. Version 1 is the initial schema; there is no legacy version to migrate. Unsupported versions and corrupt coordinates/resources fall back safely to a new shift. Future versions require a migration function plus fixtures. The hostile patrol resets on reload intentionally; story state and player resources persist. Settings are separate local storage keys (text speed); reduced motion and audio currently apply to the session only. Storage failure produces a visible status rather than claiming success.
+Version 2 uses `last-shift.save.v2` and reads the previous key when necessary. Migration converts the old elapsed seconds to the game minutes shown by the former UI, recomputes fuel from the unified clock and preserves chapter progress, inventory, transcripts and resources. When added obstacles cover an old coordinate, the migrated arrival position is Reception. The active chase and temporary doors reset on reload. Language and sound settings use separate keys. Transcripts store English source content and localize on display, so no parallel save files are needed.
 
 ## Performance
 
-A controlled small drawing buffer, no antialiasing, shared box geometry and color materials, no shadow maps, two scene lights, flat light pools, small generated textures and fixed bounded navigation. Labels update every third rendered frame. The renderer has a disposal path; no scene transitions allocate continually. The 660 floor tiles share one InstancedMesh with per-instance colors. Room props still use many draw calls: batching static props and atlas packing are next optimizations. The renderer requests low-power preference. No object pooling is needed for this chapter's fixed population.
+CSS-density phone buffers, capped desktop output, no antialiasing or shadow maps, two scene lights, fixed-size atlas and floor texture sets, and flat light pools. Static geometry uses a shared instanced color batch. Floor tiles batch by room material and walls use one colored mesh per independently lowered segment. Dynamic beam buffers are reused and updated up to 24 Hz. DOM gameplay labels update at 10 Hz and only write changed strings. No runtime network access is required.
 
 ## Sanitized model imports
 
@@ -56,3 +56,7 @@ Only Vite development mode with `?test=1` exposes a simulation harness. Browser 
 ## Static hosting
 
 Vite emits relative asset URLs (`base: "./"`) so the same build works at the Cloud root and the GitHub Pages project subpath `/LOST_DC/`. `scripts/check-pages.mjs` serves the production output under that prefix without a root fallback and exercises the real UI in Chromium. `.github/workflows/pages.yml` tests/builds main, uploads only `dist`, and deploys through the GitHub Pages environment. Pages must first be enabled with Source = GitHub Actions. No backend or custom domain is required.
+
+## Campus traversal
+
+The yard and main floor share one continuous navigation area. The raised second and third cutaways use distinct world zones, with explicit stair landings connecting them. Coordinates, rendering elevations, rectangular boundaries, decor and map tabs are defined in `src/data/campus.ts`. Navigation stays on the current floor until the player uses a staircase. Active visitor AI is concentrated on the first floor. Outdoor power assets are fictional scenery and notes.
