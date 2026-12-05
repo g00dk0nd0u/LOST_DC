@@ -2,7 +2,7 @@
 
 | Milestone | Status | Next concrete work |
 | --- | --- | --- |
-| M0 Foundation | Implemented locally | GitHub publication blocked by repository access; run hosted CI once connected |
+| M0 Foundation | Implemented | Verify hosted CI on the initial pull request |
 | M1 Vertical slice | Implemented opening chapter | Continue mobile playtesting, Safari hardware profiling and character animation polish |
 | M2 Expanded world | Planned | Data Hall, outdoors, roof and underground; level transitions; richer occlusion and route planning |
 | M3 Survival/systems | Planned | Food/water/fatigue/morale, modeled load/cooling dependencies, broader encyclopedia, verified catalog |

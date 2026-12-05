@@ -47,4 +47,4 @@ No tests claim the planned seven-day game, multiple rescue routes, full facility
 
 ## Recorded local result
 
-The implementation has passed six Vitest tests and all six Playwright tests across the requested viewport matrix. TypeScript and the production build pass. A separate production-bundle smoke check opened the chapter, interacted with Mara and enabled night vision with zero console/page errors; all resource requests stayed on the local origin and the development test harness was absent. See PERFORMANCE.md for measured observations. Hosted CI has not run because the repository is inaccessible.
+The implementation has passed six Vitest tests and all six Playwright tests across the requested viewport matrix. TypeScript and the production build pass. A separate production-bundle smoke check opened the chapter, interacted with Mara and enabled night vision with zero console/page errors; all resource requests stayed on the local origin and the development test harness was absent. See PERFORMANCE.md for measured observations. The GitHub Actions workflow runs on pushes and pull requests; hosted results are tracked on the initial PR.

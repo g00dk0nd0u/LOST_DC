@@ -1,4 +1,4 @@
-# LAST SHIFT
+# LOST_DC
 ### Seven Days in Kyushu
 
 An original, mobile-first blackout RPG. A fictional AI data center in rural Kyushu loses its connection to the world. Four colleagues, a stranger in the corridor, and one very determined kettle stand between you and a long night.
@@ -55,4 +55,4 @@ All layouts and interactions are fictional gameplay abstractions. The game teach
 
 ## Repository provenance
 
-The requested remote returned 404 through both Git and the connected GitHub API at task start. No remote HEAD could be verified. Development began from an explicitly local empty baseline (`3b0d134`) on `dev/opening-chapter`; this is not represented as the remote HEAD. Publishing the branch and PR requires access to the requested repository.
+The publication target is `g00dk0nd0u/LOST_DC`. It was verified empty (no remote refs or HEAD) before publication. The initial local foundation is commit `3b0d134`; implementation is submitted from `dev/opening-chapter` against `main`.

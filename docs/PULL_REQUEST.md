@@ -1,4 +1,4 @@
-# LAST SHIFT: playable opening chapter and project foundation
+# LOST_DC: playable opening chapter and project foundation
 
 ## Summary
 
@@ -14,8 +14,8 @@ Build an original mobile-first blackout RPG opening from scratch. Explore six co
 
 ## Screenshots
 
-![Portrait gameplay](gameplay-390x844.png)
-![Landscape gameplay](gameplay-844x390.png)
+![Portrait gameplay](https://raw.githubusercontent.com/g00dk0nd0u/LOST_DC/dev/opening-chapter/docs/gameplay-390x844.png)
+![Landscape gameplay](https://raw.githubusercontent.com/g00dk0nd0u/LOST_DC/dev/opening-chapter/docs/gameplay-844x390.png)
 
 ## Validation
 
@@ -32,7 +32,3 @@ Low-resolution drawing buffer, no antialiasing or shadow maps, shared geometry/m
 ## Recommended next milestone
 
 M2 expanded world, after focused on-device M1 usability/performance playtests. Carry the head-count decision into Day 2 and develop the next character scene before adding new survival meters.
-
-## Publication status
-
-Prepared locally on `dev/opening-chapter`. The requested repository returned 404 to Git and the connected GitHub API; remote HEAD verification, push and PR creation remain blocked until access is available. This file is the prepared PR body, not evidence of an opened PR.

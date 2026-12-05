@@ -24,7 +24,7 @@ Navigation is a bounded uniform-cost search on a 0.5-unit grid. Maps are small; 
 
 ## Persistence
 
-`last-shift.save.v1` stores player position, resources, story stage, choice, trust, discovery list, inventory, transcript and generator budget. Version 1 is the initial schema; there is no legacy version to migrate. Unsupported versions and corrupt coordinates/resources fall back safely to a new shift. Future versions require a migration function plus fixtures. The hostile patrol resets on reload intentionally; story state and player resources persist. Settings are separate local storage keys (text speed); reduced motion and audio currently apply to the session only. Storage failure produces a visible status rather than claiming success.
+The original storage key `last-shift.save.v1` is retained after the LOST_DC title change so existing preview saves continue to work. It stores player position, resources, story stage, choice, trust, discovery list, inventory, transcript and generator budget. Version 1 is the initial schema; there is no legacy version to migrate. Unsupported versions and corrupt coordinates/resources fall back safely to a new shift. Future versions require a migration function plus fixtures. The hostile patrol resets on reload intentionally; story state and player resources persist. Settings are separate local storage keys (text speed); reduced motion and audio currently apply to the session only. Storage failure produces a visible status rather than claiming success.
 
 ## Performance
 
