@@ -16,19 +16,19 @@ export function conversation(id: string, stage: number): Conversation {
           label: "I’ll find Iman. Keep everyone together.",
           effect: "accept",
           reply:
-            "That I can do. She’s in Auxiliary Power, across the east end of the corridor. Her panel uses a little signal-matching game. Nothing here is a real operating procedure.",
+            "That I can do. Pick up the relay tile by the network cabinet in the Data Hall. Iman’s waiting in Auxiliary Power. Watch the visitors’ flashlights. If you need a breather, come back here or head for the lounge.",
         },
         {
           label: "What happened outside?",
           effect: "accept",
           reply:
-            "The village went dark first. Some people blame us. Some need help. Don’t assume you can tell which is which by looking. Find Iman in Auxiliary Power.",
+            "The village went dark first. Some people blame us. Some need help. Don’t assume you can tell which is which by looking. The Data Hall has the relay tile Iman needs in Auxiliary Power.",
         },
         {
           label: "I was really hoping this was a drill.",
           effect: "accept",
           reply:
-            "Me too. My drill biscuits are much better. Auxiliary Power is southeast; Iman is waiting there. Try the night vision before you cross the corridor.",
+            "Me too. My drill biscuits are much better. Get the tile from the Data Hall, then find Iman in Auxiliary Power. Try the night vision before you cross the corridor.",
         },
       ],
     };
@@ -161,12 +161,20 @@ export function conversation(id: string, stage: number): Conversation {
   };
   return conversations[id] || conversations.mara;
 }
-export const opening: Conversation = {
-  speaker: "narrator",
-  eyebrow: "KYUSHU, JAPAN · 19:14",
-  text: "First, the mountains disappear. Then the vending machines. Then every light in the valley. For three seconds, the data center is perfectly quiet. Somewhere in the dark, a kettle clicks off. Then the generators begin.",
-  choices: [{ label: "Begin the last shift", effect: "begin", reply: "" }],
-};
+export const opening = [
+  {
+    place: "Kyushu · 19:14",
+    text: "The kettle clicks. Across the valley, every window is still lit.",
+  },
+  {
+    place: "The valley goes quiet",
+    text: "Then the lights go out. The village, the vending machines, the whole valley. For three seconds, nothing moves.",
+  },
+  {
+    place: "Emergency power",
+    text: "Then the generators begin. Mara calls from Reception. “If anybody can hear me, I’m still here.”",
+  },
+] as const;
 export const objectives = [
   "Find Mara in Reception",
   "Restore the auxiliary communications link",

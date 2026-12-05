@@ -1,7 +1,15 @@
 import "./style.css";
-import { View } from "./render/scene";
+import { View, type Motion } from "./render/scene";
+import { introArt } from "./render/intro";
 import { portrait } from "./render/assets";
-import { rooms, actors, roomAt } from "./data/world";
+import {
+  rooms,
+  actors,
+  roomAt,
+  doors,
+  clearLine,
+  type Point,
+} from "./data/world";
 import {
   opening,
   conversation,
@@ -17,13 +25,51 @@ import {
   restore,
   decide,
   recover,
-  guardStart,
-  tickGuard,
+  clock,
+  recharge,
+  failure,
+  retry,
   type State,
 } from "./game/state";
 import { pathfind } from "./game/navigation";
+import {
+  createChase,
+  tickChase,
+  toggleDoor,
+  doorCenter,
+  roomStatus,
+  distractDog,
+  refuge,
+  threat,
+  region,
+} from "./game/chase";
+import { SIM } from "./game/tuning";
+import { Audio } from "./game/audio";
+import { areaAt, floorNames, stairs, type Area } from "./data/campus";
+import { translate, translateInterface, type Language } from "./i18n";
 const app = document.querySelector<HTMLDivElement>("#app")!;
-app.innerHTML = `<main class="game-shell"><header><a class="brand" href="#" aria-label="LOST_DC home"><span class="brand-icon">ϟ</span><div>LOST_DC<small>SEVEN DAYS IN KYUSHU</small></div></a><div class="chapter-heading"><span class="overline">DAY 01 <i></i> THE BLACKOUT</span><p>A little light goes a long way.</p></div><button class="menu-button" id="pause" aria-label="Pause game"><span class="pause-bars"></span></button></header><section id="world" aria-label="Axonometric game world"><canvas id="scene"></canvas><div id="room-labels"></div><div class="vignette"></div><div class="scene-grain"></div><div class="top-hud"><div class="location"><span class="live-dot"></span><span id="location">RECEPTION</span><small>KYUSHU CAMPUS · LEVEL 01</small></div><div class="fuel"><span>EMERGENCY POWER</span><strong id="fuel">72:00 <small>HRS</small></strong><div class="fuel-track"><i></i></div></div></div><div class="objective"><span>YOUR NEXT MOVE</span><div><b>◇</b><p id="objective"></p></div></div><div class="resource-hud"><div><span class="heart">♥</span><span id="hp">68</span><small>HP</small></div><div><span>↯</span><span id="stamina">100</span><small>STA</small></div><div><span>▰</span><span id="battery">100</span><small>NV</small></div></div><div id="alert" role="status"></div><div class="controls"><div class="stick-area"><div id="stick" role="application" aria-label="Movement joystick. Drag to walk."><div class="stick-cross"></div><div id="thumb"></div></div><span class="control-label">MOVE <small> / WASD</small></span></div><div class="right-controls"><div class="minor-controls"><button id="night" aria-label="Toggle night vision">◉<small>NIGHT VISION</small></button><button id="sprint" aria-label="Hold to sprint">»<small>HOLD TO RUN</small></button></div><button id="interact"><span>✦</span><small id="interact-label">LOOK AROUND</small></button></div></div><div id="toast" role="status"></div><div class="scene-footer"><span>TAP THE FLOOR TO WALK</span><span id="clock">19:14</span></div></section><footer><div class="chapter-progress"><span>01 <i>/ 07</i></span><small>THE BLACKOUT</small></div><nav aria-label="Game tools"><button id="map">▧ <span>Map</span></button><button id="journal">▤ <span>Journal</span></button><button id="inventory">▣ <span>Pack</span></button><button id="encyclopedia">▥ <span>Field notes</span></button></nav><span class="save-status" id="save-status">● LOCAL SAVE</span></footer></main><div id="modal-root"></div>`;
+app.innerHTML = `<main class="game-shell">
+  <header><a class="brand" href="#" aria-label="LOST_DC home"><span class="brand-icon">ϟ</span><span>LOST_DC</span></a>
+    <div class="shift-time"><span id="day">DAY 01</span><strong id="clock">19:14</strong></div>
+    <button class="language" id="language" aria-label="Language">EN / JP</button><button class="menu-button" id="pause" aria-label="Pause game"><span class="pause-bars"></span></button></header>
+  <section id="world" aria-label="Axonometric game world">
+    <canvas id="scene"></canvas><div class="vignette"></div>
+    <div class="top-hud"><div class="location"><span id="location">RECEPTION</span></div>
+      <div class="fuel"><span>⛽</span> <strong id="fuel">72:00</strong></div></div>
+    <div class="objective"><div><b>◆</b><p id="objective"></p></div></div>
+    <div class="resource-hud">
+      <div><span class="heart">♥</span><span id="hp">82</span><meter id="hp-meter" min="0" max="100" value="82" aria-label="Health"></meter></div>
+      <div><span>ϟ</span><span id="stamina">100</span><meter id="stamina-meter" min="0" max="100" value="100" aria-label="Stamina"></meter></div>
+      <div id="battery-row"><span>▣</span><span id="battery">100</span><small>NV</small></div>
+    </div>
+    <div id="alert" role="status"></div>
+    <div class="controls"><div id="stick" role="application" aria-label="Movement joystick. Drag to walk."><div class="stick-cross"></div><div id="thumb"></div></div>
+      <div class="right-controls"><div class="minor-controls"><button id="night" aria-label="Toggle night vision" aria-pressed="false">◉<small>VISION</small></button><button id="sprint" aria-label="Hold to sprint">»<small>RUN</small></button></div>
+      <button id="interact"><span>✦</span><small id="interact-label">LOOK</small></button></div>
+    </div><div id="toast" role="status"></div>
+  </section>
+  <footer><nav aria-label="Game tools"><button id="map">▧ <span>Map</span></button><button id="journal">▤ <span>Journal</span></button><button id="inventory">▣ <span>Pack</span></button><button id="encyclopedia">▥ <span>Notes</span></button></nav><span class="save-status" id="save-status" aria-label="Local save">●</span></footer>
+</main><div id="modal-root"></div>`;
 function setting(key: string, fallback: string) {
   try {
     return localStorage.getItem(key) || fallback;
@@ -38,9 +84,20 @@ function setSetting(key: string, value: string) {
     notify("Settings cannot be saved in this browser.");
   }
 }
+let language: Language =
+  setting("lost-dc.language", "en") === "ja" ? "ja" : "en";
+const t = (value: string) => translate(value, language);
+const localized = (en: string, ja: string) => (language === "ja" ? ja : en);
+let lastToast = "";
 let state: State = load() || fresh();
-const resumed = state.elapsed > 0 || state.stage > 0;
-let guard = guardStart(),
+const resumed =
+  state.elapsed > 0 || state.stage > 0 || state.history.length > 0;
+let chase = createChase(),
+  motion: Motion = { heading: Math.PI / 2, speed: 0, running: false },
+  feet = 0,
+  winded = false,
+  toastTimer = 0,
+  capturePending = false,
   path: [number, number][] = [],
   axis = { x: 0, y: 0 },
   keys = new Set<string>(),
@@ -53,54 +110,104 @@ let guard = guardStart(),
   autosave = 0,
   textTimer: number | undefined,
   textSpeed = Number(setting("last-shift.text-speed", "24"));
-let audio: AudioContext | undefined, osc: OscillatorNode | undefined;
+const audio = new Audio();
+audio.muted = setting("lost-dc.mute", "true") === "true";
+audio.volume = Number(setting("lost-dc.volume", ".48"));
 const $ = (s: string) => document.querySelector<HTMLElement>(s)!;
-const view = new View($("#scene") as HTMLCanvasElement, $("#room-labels"));
+const view = new View($("#scene") as HTMLCanvasElement);
 const modalRoot = $("#modal-root");
 function notify(text: string) {
-  $("#toast").textContent = text;
+  lastToast = text;
+  $("#toast").textContent = t(text);
   $("#toast").classList.add("show");
-  window.setTimeout(() => $("#toast").classList.remove("show"), 3500);
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(
+    () => $("#toast").classList.remove("show"),
+    3100,
+  );
 }
 function persist() {
   const ok = save(state);
-  $("#save-status").textContent = ok ? "● SAVED LOCALLY" : "! SAVE UNAVAILABLE";
+  $("#save-status").textContent = ok ? "✓" : "!";
   return ok;
 }
 function close() {
   clearInterval(textTimer);
   modalRoot.innerHTML = "";
   modal = false;
-  keys.clear();
-  axis = { x: 0, y: 0 };
+  resetInput();
   last = performance.now();
 }
 function panel(title: string, kicker: string, body: string) {
   modal = true;
-  keys.clear();
-  axis = { x: 0, y: 0 };
+  resetInput();
   modalRoot.innerHTML = `<div class="scrim"><section class="panel" role="dialog" aria-modal="true" aria-label="${title}"><button class="close" aria-label="Close menu">×</button><span class="overline">${kicker}</span><h2>${title}</h2>${body}</section></div>`;
+  translateInterface(modalRoot, language);
   $(".close").onclick = close;
   $(".close").focus();
+}
+let openingShot = 0;
+const introImages = opening.map((_, shot) => introArt(shot));
+function showOpening(shot = 0) {
+  openingShot = shot;
+  modal = true;
+  resetInput();
+  const beat = opening[shot];
+  modalRoot.innerHTML = `<div class="opening-scrim"><section class="intro-card" role="dialog" aria-modal="true" aria-label="Opening story">
+    <div class="intro-art"><img src="${introImages[shot]}" alt=""><div class="intro-title"><strong>LOST_DC</strong><span>Seven Days in Kyushu</span></div></div>
+    <div class="intro-copy"><span class="overline">${beat.place}</span><p>${beat.text}</p>
+      <div class="opening-settings"><label>Difficulty <select id="opening-mode"><option value="story">Story</option><option value="survival">Survival</option></select></label><button id="opening-sound">Sound ${audio.muted ? "off" : "on"}</button><button class="language" id="opening-language" aria-label="Language">EN / JP</button></div>
+      <div class="intro-actions"><button id="intro-next">${shot === 2 ? "Replay intro" : "Next scene"}</button><button id="intro-begin" class="primary">Begin the last shift</button></div>
+    </div></section></div>`;
+  translateInterface(modalRoot, language);
+  updateLanguageButtons();
+  $("#opening-language").onclick = () => {
+    switchLanguage();
+    showOpening(openingShot);
+    $("#opening-language").focus();
+  };
+  const select = $("#opening-mode") as HTMLSelectElement;
+  select.value = state.difficulty;
+  select.onchange = () => {
+    state = fresh(select.value === "survival" ? "survival" : "story");
+  };
+  $("#opening-sound").onclick = () => {
+    audio.toggle();
+    saveAudio();
+    $("#opening-sound").textContent = t(`Sound ${audio.muted ? "off" : "on"}`);
+  };
+  $("#intro-next").onclick = () => {
+    audio.effect(shot === 1 ? "link" : "dialogue");
+    showOpening((shot + 1) % opening.length);
+    $("#intro-next").focus();
+  };
+  $("#intro-begin").onclick = () => {
+    void audio.unlock();
+    state.history.push(...opening.map((b) => `Opening: ${b.text}`));
+    close();
+    persist();
+    notify("Find Mara. Drag the stick or tap the floor.");
+  };
 }
 function talk(c: Conversation) {
   modal = true;
   clearInterval(textTimer);
-  keys.clear();
-  axis = { x: 0, y: 0 };
+  resetInput();
   const a = actors.find((a) => a.id === c.speaker);
-  const pic = a ? portrait(a, true) : "";
-  modalRoot.innerHTML = `<div class="dialogue-scrim"><section class="dialogue" role="dialog" aria-modal="true" aria-label="${a?.name || "The blackout"}"><div class="dialogue-top">${a ? `<img class="portrait" src="${pic}" alt="Portrait of ${a.name}">` : '<span class="opening-mark">ϟ</span>'}<div><span class="overline">${c.eyebrow}</span><h2>${a?.name || "When the valley went quiet."}</h2><small>${a?.role || "DAY 1 — THE BLACKOUT"}</small></div><button class="skip" aria-label="Show full text">»</button></div><p class="dialogue-text"></p><div class="choices"></div><div class="dialogue-foot">${a ? `“${a.line}”` : "An original story. A fictional facility."}<span>TIME IS PAUSED</span></div></section></div>`;
+  const pic = a ? portrait(a, chase.contact) : "";
+  audio.effect("dialogue");
+  modalRoot.innerHTML = `<div class="dialogue-scrim"><section class="dialogue" role="dialog" aria-modal="true" aria-label="${a?.name || "The blackout"}"><div class="dialogue-top">${a ? `<img class="portrait" src="${pic}" alt="${localized(`Portrait of ${a.name}`, `${t(a.name)}の肖像`)}">` : '<span class="opening-mark">ϟ</span>'}<div><span class="overline">${c.eyebrow}</span><h2>${a?.name || "When the valley went quiet."}</h2><small>${a?.role || "DAY 1 — THE BLACKOUT"}</small></div><button class="skip" aria-label="Show full text">»</button></div><p class="dialogue-text"></p><div class="choices"></div><div class="dialogue-foot">${a ? `“${t(a.line)}”` : "An original story. A fictional facility."}<span>TIME IS PAUSED</span></div></section></div>`;
   const textEl = $(".dialogue-text");
+  const spoken = t(c.text);
   let i = 0;
   function full() {
     clearInterval(textTimer);
-    textEl.textContent = c.text;
+    textEl.textContent = spoken;
   }
   textTimer = window.setInterval(() => {
     i += 2;
-    textEl.textContent = c.text.slice(0, i);
-    if (i >= c.text.length) clearInterval(textTimer);
+    textEl.textContent = spoken.slice(0, i);
+    if (i >= spoken.length) clearInterval(textTimer);
   }, textSpeed);
   $(".skip").onclick = full;
   for (const choice of c.choices) {
@@ -113,18 +220,17 @@ function talk(c: Conversation) {
         `You: ${choice.label}`,
       );
       const effect = choice.effect;
-      if (effect === "begin") {
-        close();
-        notify("Find Mara. Drag the stick or tap the floor.");
-        return;
-      }
       if (effect === "puzzle") {
         puzzle();
         return;
       }
       if (effect === "accept") {
         state.stage = 1;
-        notify("Objective updated · Find Iman in Auxiliary Power");
+        state.checkpointTime = Math.min(
+          state.elapsed,
+          SIM.generatorMinutes - 1,
+        );
+        notify("Objective updated · Find the tile in the Data Hall.");
       }
       if (["neighbors", "team", "ask"].includes(effect || "")) {
         decide(state, effect!);
@@ -132,7 +238,8 @@ function talk(c: Conversation) {
       }
       if (effect === "recover") {
         recover(state);
-        notify("HP and night-vision battery restored.");
+        audio.effect("recover");
+        notify("HP restored. The charging dock is by the vending machine.");
         persist();
       }
       if (choice.reply) {
@@ -158,7 +265,8 @@ function talk(c: Conversation) {
     };
     $(".choices").append(b);
   }
-  $(".choices button").focus();
+  translateInterface(modalRoot, language);
+  $(".choices button").focus({ preventScroll: true });
   updateHud();
 }
 function checkpoint() {
@@ -166,7 +274,7 @@ function checkpoint() {
   panel(
     "A little light.",
     "DAY 1 / CHAPTER CHECKPOINT",
-    `<p class="lead">At 19:38, a voice answers from the valley.</p><p>It isn’t a rescue. Not yet. But it is a person who knows you’re here. In the lounge, someone laughs for the first time since the lights went out.</p><blockquote>${state.choice === "neighbors" ? "Mara adds three names to the head count. Nobody objects." : state.choice === "team" ? "Mara folds the staff list carefully. Outside, Eli takes another cup of soup to the gate." : "Eli goes to the gate with a notebook and two cups of soup. First, he listens."}</blockquote><div class="checkpoint-stats"><span>LINK<br><b>RESTORED</b></span><span>TEAM<br><b>TOGETHER</b></span><span>YOU<br><b>STILL HERE</b></span></div><p class="muted">The opening chapter ends here. Your progress is saved. Days 2–7 are planned for a future milestone.</p><button class="primary" id="keep">Stay a little longer</button>`,
+    `<p class="lead">${localized(`At ${clock(state).time}, a voice answers from the valley.`, `${clock(state).time}、谷の向こうから返事が届いた。`)}</p><p>It isn’t a rescue. Not yet. But it is a person who knows you’re here. In the lounge, someone laughs for the first time since the lights went out.</p><blockquote>${state.choice === "neighbors" ? "Mara adds three names to the head count. Nobody objects." : state.choice === "team" ? "Mara folds the staff list carefully. Outside, Eli takes another cup of soup to the gate." : "Eli goes to the gate with a notebook and two cups of soup. First, he listens."}</blockquote><div class="checkpoint-stats"><span>LINK<br><b>RESTORED</b></span><span>TEAM<br><b>TOGETHER</b></span><span>YOU<br><b>STILL HERE</b></span></div><p class="muted">The opening chapter ends here. Your progress is saved. Days 2–7 are planned for a future milestone.</p><button class="primary" id="keep">Stay a little longer</button>`,
   );
   $("#keep").onclick = close;
 }
@@ -180,13 +288,18 @@ function puzzle() {
     close();
     return;
   }
+  if (!state.relay) {
+    close();
+    notify("Pick up the relay tile in the Data Hall first.");
+    return;
+  }
   let values = [0, 0, 0];
   const target = [2, 1, 3],
     glyphs = ["—", "I", "II", "III"];
   panel(
     "Give the radio a voice.",
     "AUXILIARY LINK / SIGNAL MATCH",
-    `<p>Match the three signals to the marks on Iman’s note. This is a fictional game interface.</p><div class="iman-note">“Two breaths. One step. Three tries. You’ve got this.” — Iman</div><div class="signal-grid">${target.map((t, i) => `<div><small>SIGNAL ${i + 1} · TARGET ${glyphs[t]}</small><button class="signal" data-index="${i}" aria-label="Cycle signal ${i + 1}">○</button></div>`).join("")}</div><p id="signal-status" role="status">Tap a signal to cycle it.</p><button id="send" class="primary">Send the link →</button>`,
+    `<p>Match the three signals to the marks on Iman’s note. This is a fictional game interface.</p><div class="iman-note">“Two breaths. One step. Three tries. You’ve got this.” — Iman</div><div class="signal-grid">${target.map((t, i) => `<div><small>${localized("SIGNAL", "信号")} ${i + 1} · ${localized("TARGET", "目標")} ${glyphs[t]}</small><button class="signal" data-index="${i}" aria-label="${localized(`Cycle signal ${i + 1}`, `信号${i + 1}を切り替え`)}">○</button></div>`).join("")}</div><p id="signal-status" role="status">Tap a signal to cycle it.</p><button id="send" class="primary">Send the link →</button>`,
   );
   document.querySelectorAll<HTMLButtonElement>(".signal").forEach(
     (b) =>
@@ -199,33 +312,136 @@ function puzzle() {
   );
   $("#send").onclick = () => {
     if (values.every((v, i) => v === target[i])) {
-      restore(state);
+      if (!restore(state)) {
+        close();
+        showFailure();
+        return;
+      }
+      state.inventory = state.inventory.filter((item) => item !== "Relay tile");
+      audio.effect("link");
       persist();
       close();
       notify("AUXILIARY LINK ONLINE · Return to Mara");
       talk(conversation("iman", 2));
     } else
-      $("#signal-status").textContent =
-        "Not quite in sync. Compare the signals with the targets.";
+      $("#signal-status").textContent = t(
+        "Not quite in sync. Compare the signals with the targets.",
+      );
   };
 }
-function interact() {
-  if (modal) return;
-  const closest = actors
-    .map((a) => ({ ...a, dist: Math.hypot(a.x - state.x, a.z - state.z) }))
-    .sort((a, b) => a.dist - b.dist)[0];
-  if (closest.dist < 2.5) {
-    talk(conversation(closest.id, state.stage));
+function near(point: Point, range: number) {
+  return (
+    Math.hypot(point.x - state.x, point.z - state.z) < range &&
+    clearLine(state, point, chase.obstacles)
+  );
+}
+function action() {
+  const door = doors.find(
+    (d) =>
+      Math.hypot(doorCenter(d).x - state.x, doorCenter(d).z - state.z) < 1.55,
+  );
+  const staff = actors.find((a) => near(a, 2.45));
+  const stair = stairs.find((s) => near(s, 1.55));
+  if (stair)
+    return {
+      label: stair.label,
+      run: () => {
+        state.x = stair.to.x;
+        state.z = stair.to.z;
+        path = [];
+        motion.speed = 0;
+        motion.heading = 0;
+        audio.effect("door");
+        persist();
+        notify(floorNames[stair.area]);
+      },
+    };
+  if (door && chase.contact)
+    return {
+      label: chase.doors[door.id] ? "OPEN DOOR" : "SHUT DOOR",
+      run: () => useDoor(door.id),
+    };
+  if (state.stage === 1 && !state.relay && near(SIM.relay, 1.65))
+    return {
+      label: "TAKE TILE",
+      run: () => {
+        state.relay = true;
+        state.inventory.push("Relay tile");
+        audio.effect("item");
+        notify("Relay tile found. Bring it to Iman.");
+        persist();
+      },
+    };
+  if (near(SIM.charger, 1.45) && !chase.contact)
+    return {
+      label: "RECHARGE",
+      run: () => {
+        if (state.battery === 100) {
+          notify("The monocular is fully charged.");
+          return;
+        }
+        recharge(state);
+        audio.effect("recover");
+        persist();
+        notify("Battery charged. 12 in-game minutes passed.");
+      },
+    };
+  if (staff && !chase.contact)
+    return {
+      label: localized(
+        `TALK · ${staff.name.split(" ")[0].toUpperCase()}`,
+        `${t(staff.name.split(" ")[0])}と話す`,
+      ),
+      run: () => talk(conversation(staff.id, state.stage)),
+    };
+  if (door)
+    return {
+      label: chase.doors[door.id] ? "OPEN DOOR" : "SHUT DOOR",
+      run: () => useDoor(door.id),
+    };
+  const dog = chase.enemies.find((e) => e.spec.id === "dog")!;
+  if (state.inventory.includes("Half a rice cracker") && near(dog, 5.79))
+    return { label: "OFFER SNACK", run: offerSnack };
+  return {
+    label: "LOOK",
+    run: () =>
+      notify(
+        roomAt(state.x, state.z)?.description ||
+          "Wait for the beam to turn. Run when it sees you.",
+      ),
+  };
+}
+function useDoor(id: string) {
+  if (!toggleDoor(chase, id, state)) {
+    notify("Step clear of the doorway.");
     return;
   }
+  path = [];
+  audio.effect("door");
   notify(
-    roomAt(state.x, state.z)?.description ||
-      "The corridor carries every sound. Watch the visitor’s flashlight.",
+    chase.doors[id] ? "Door shut. It opens again in a moment." : "Door open.",
   );
+}
+function offerSnack() {
+  if (!distractDog(chase, state)) {
+    notify("Mugi has to be close enough to notice the cracker.");
+    return;
+  }
+  audio.effect("item");
+  persist();
+  notify("Mugi has urgent cracker business.");
+}
+function interact() {
+  if (!modal && !capturePending) action().run();
 }
 $("#interact").onclick = interact;
 function toggleNight() {
-  state.night = !state.night && state.battery > 0;
+  if (modal || capturePending) return;
+  if (!state.night && state.battery <= 0) {
+    notify("Battery empty. Use the Staff Lounge charging dock.");
+    return;
+  }
+  state.night = !state.night;
   if (state.night) {
     state.nvUsed = true;
     notify("Night vision on · battery drains while active");
@@ -234,12 +450,43 @@ function toggleNight() {
 }
 $("#night").onclick = toggleNight;
 $("#pause").onclick = pause;
+function saveAudio() {
+  setSetting("lost-dc.mute", String(audio.muted));
+  setSetting("lost-dc.volume", String(audio.volume));
+}
+function updateLanguageButtons() {
+  document
+    .querySelectorAll<HTMLButtonElement>(".language")
+    .forEach((button) => {
+      button.innerHTML =
+        language === "en"
+          ? "<b>EN</b><span>JP</span>"
+          : "<span>EN</span><b>JP</b>";
+      button.setAttribute("aria-label", t("Language"));
+    });
+}
+function switchLanguage() {
+  language = language === "en" ? "ja" : "en";
+  document.documentElement.lang = language;
+  setSetting("lost-dc.language", language);
+  translateInterface(app, language);
+  updateLanguageButtons();
+  $("#toast").textContent = t(lastToast);
+  updateHud();
+}
+$("#language").onclick = switchLanguage;
 function pause() {
   panel(
     "Take a breath.",
     "LOST_DC / PAUSED",
-    `<p>Nothing moves while you’re away. Your shift can wait.</p><div class="menu-stack"><button id="resume" class="primary">Resume shift</button><button id="save">Save progress</button><button id="audio">Ambient audio: ${audio?.state === "running" ? "on" : "off"}</button><label>Text speed<select id="text-speed"><option value="40">Unhurried</option><option value="24">Standard</option><option value="5">Fast</option></select></label><label><input id="motion" type="checkbox" ${document.body.classList.contains("reduce-motion") ? "checked" : ""}> Reduce visual motion</label><button id="restart">Start a new shift…</button></div><p class="muted">Local saves stay in this browser. Keyboard: WASD / arrows to walk, E to talk, N for night vision, Shift to run, Esc to pause. Pinch or scroll to zoom.</p>`,
+    `<p>Nothing moves while you’re away. Your shift can wait.</p><div class="menu-stack"><button id="resume" class="primary">Resume shift</button><button id="save">Save progress</button><button class="language" id="pause-language" aria-label="Language">EN / JP</button><button id="audio">Sound ${audio.muted ? "off" : "on"}</button><label>Volume<input id="volume" type="range" min="0" max="100" value="${audio.volume * 100}"></label><label>Difficulty<select id="difficulty"><option value="story">Story</option><option value="survival">Survival</option></select></label><label>Text speed<select id="text-speed"><option value="40">Unhurried</option><option value="24">Standard</option><option value="5">Fast</option></select></label><label><input id="motion" type="checkbox" ${document.body.classList.contains("reduce-motion") ? "checked" : ""}> Reduce visual motion</label><button id="restart">Start a new shift…</button></div><p class="muted">Local saves stay in this browser. Keyboard: WASD / arrows to walk, E to talk, N for night vision, Shift to run, Esc to pause. Pinch or scroll to zoom.</p>`,
   );
+  updateLanguageButtons();
+  $("#pause-language").onclick = () => {
+    switchLanguage();
+    pause();
+    $("#pause-language").focus();
+  };
   $("#resume").onclick = close;
   $("#save").onclick = () =>
     notify(
@@ -258,19 +505,21 @@ function pause() {
       (e.target as HTMLInputElement).checked,
     );
   $("#audio").onclick = () => {
-    if (!audio) {
-      audio = new AudioContext();
-      osc = audio.createOscillator();
-      const gain = audio.createGain();
-      gain.gain.value = 0.015;
-      osc.type = "sine";
-      osc.frequency.value = 73.42;
-      osc.connect(gain).connect(audio.destination);
-      osc.start();
-    } else if (audio.state === "running") audio.suspend();
-    else audio.resume();
-    $("#audio").textContent =
-      `Ambient audio: ${audio.state === "running" ? "on" : "off"}`;
+    audio.toggle();
+    saveAudio();
+    $("#audio").textContent = t(`Sound ${audio.muted ? "off" : "on"}`);
+  };
+  $("#volume").oninput = (e) => {
+    audio.setLevel(Number((e.target as HTMLInputElement).value) / 100);
+    saveAudio();
+  };
+  ($("#difficulty") as HTMLSelectElement).value = state.difficulty;
+  $("#difficulty").onchange = (e) => {
+    state.difficulty =
+      (e.target as HTMLSelectElement).value === "survival"
+        ? "survival"
+        : "story";
+    persist();
   };
   $("#restart").onclick = () => {
     panel(
@@ -279,58 +528,139 @@ function pause() {
       `<p>This replaces your current chapter progress on this device.</p><button id="confirm-restart" class="primary">Start over</button>`,
     );
     $("#confirm-restart").onclick = () => {
-      state = fresh();
-      guard = guardStart();
+      state = fresh(state.difficulty);
+      chase = createChase();
       path = [];
       persist();
-      talk(opening);
+      showOpening();
     };
   };
 }
-$("#map").onclick = () => {
+function campusMap(area: Area = areaAt(state.x, state.z)) {
+  if (chase.contact) {
+    notify("Shake the pursuit before checking the map.");
+    return;
+  }
+  const current = areaAt(state.x, state.z);
+  const connected =
+    current === area ||
+    [current, area].every((id) => id === "yard" || id === "ground");
+  const stops = rooms.filter(
+    (r) => areaAt(r.x + r.w / 2, r.z + r.d / 2) === area,
+  );
+  const tabs = (["yard", "ground", "second", "third"] as const)
+    .map(
+      (id) =>
+        `<button data-area="${id}" aria-pressed="${id === area}">${t(floorNames[id])}</button>`,
+    )
+    .join("");
+  const roomGrid =
+    area === "ground"
+      ? `${[...stops.slice(0, 3), stops[6]].map((r) => mapRoom(r, connected)).join("")}
+       <div class="map-corridor">← CENTRAL CORRIDOR → <span>Visitors reported</span></div>
+       ${stops
+         .slice(3, 6)
+         .map((r) => mapRoom(r, connected))
+         .join("")}`
+      : stops.map((r) => mapRoom(r, connected)).join("");
+  const levelOrder: Area[] = ["ground", "second", "third"];
+  const here = current === "yard" ? "ground" : current;
+  const there = area === "yard" ? "ground" : area;
+  const adjacent =
+    levelOrder[
+      levelOrder.indexOf(here) +
+        Math.sign(levelOrder.indexOf(there) - levelOrder.indexOf(here))
+    ];
+  const access = stairs.find(
+    (s) => areaAt(s.x, s.z) === here && s.area === adjacent,
+  );
   panel(
     "Know your way back.",
-    "KYUSHU CAMPUS / LEVEL 01",
-    `<p>Tap a room to walk there. Doors connect through the central corridor. The visitor is patrolling that corridor.</p><div class="map-grid">${rooms.slice(0, 3).map(mapRoom).join("")}<div class="map-corridor">← CENTRAL CORRIDOR → <span>⚠ Visitor reported</span></div>${rooms.slice(3).map(mapRoom).join("")}</div><p class="muted">◇ Your location: ${roomAt(state.x, state.z)?.name || "Central Corridor"}. Room travel follows collision-aware paths.</p>`,
+    floorNames[area],
+    `<div class="floor-tabs">${tabs}</div>
+     <p>${connected ? t("Tap a room to walk there. Shut doors open again after a few seconds.") : t("Use the service stairs to change floors.")}</p>
+     <div class="map-grid">${roomGrid}</div>
+     ${!connected && access ? '<button id="stairs-route" class="primary">Walk to the stairs</button>' : ""}
+     <p class="muted">${localized(`◇ Your location: ${roomAt(state.x, state.z)?.name || floorNames[current]}`, `◇ 現在地　${t(roomAt(state.x, state.z)?.name || floorNames[current])}`)}</p>`,
   );
-  document.querySelectorAll<HTMLElement>("[data-room]").forEach(
+  modalRoot
+    .querySelectorAll<HTMLButtonElement>("[data-area]")
+    .forEach((b) => (b.onclick = () => campusMap(b.dataset.area as Area)));
+  const button = modalRoot.querySelector<HTMLButtonElement>("#stairs-route");
+  if (button && access)
+    button.onclick = () => {
+      path = pathfind(
+        [state.x, state.z],
+        [access.x, access.z],
+        chase.obstacles,
+      );
+      close();
+      notify(
+        path.length
+          ? "Walking to the stairs. Use the star button at the landing."
+          : "Use the star button at the landing.",
+      );
+    };
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-room]").forEach(
     (b) =>
       (b.onclick = () => {
         const r = rooms.find((r) => r.id === b.dataset.room)!;
-        path = pathfind([state.x, state.z], r.entry);
+        path = pathfind([state.x, state.z], r.entry, chase.obstacles);
         close();
         notify(
           path.length
-            ? `Walking to ${r.name} · use the stick to stop`
+            ? localized(
+                `Walking to ${r.name} · use the stick to stop`,
+                `${t(r.name)}へ移動中。スティックで中断できます。`,
+              )
             : "No clear route from here.",
         );
       }),
   );
-};
-function mapRoom(r: (typeof rooms)[number]) {
-  return `<button data-room="${r.id}" class="map-room ${roomAt(state.x, state.z)?.id === r.id ? "current" : ""}"><small>${r.tag}</small>${r.name}<span>WALK HERE ↗</span></button>`;
+}
+$("#map").onclick = () => campusMap();
+function mapRoom(r: (typeof rooms)[number], connected: boolean) {
+  const status = roomStatus(r.id, state, chase);
+  return `<button data-room="${r.id}" class="map-room ${status} ${roomAt(state.x, state.z)?.id === r.id ? "current" : ""}" ${status === "unavailable" || !connected ? "disabled" : ""}><small>${r.tag}</small>${r.name}<span>${!connected ? "OTHER FLOOR" : status === "available" ? "WALK HERE" : status.toUpperCase()}</span></button>`;
 }
 $("#journal").onclick = () => {
+  if (chase.contact) return notify("Read the journal once you’re clear.");
   panel(
     "The shift so far.",
     "QUEST & CONVERSATION JOURNAL",
-    `<ol class="quest-list">${objectives.map((o, i) => `<li class="${i < state.stage ? "done" : i === state.stage ? "active" : ""}">${i < state.stage ? "✓ " : ""}${o}</li>`).join("")}</ol><h3>Conversation history</h3><div class="history"></div><p class="muted">Choices affect trust and the chapter’s closing scene. A missing signature is evidence of uncertainty, not guilt.</p>`,
+    `<ol class="quest-list">${objectives.map((o, i) => `<li class="${i < state.stage ? "done" : i === state.stage ? "active" : ""}">${i < state.stage ? "✓ " : ""}${t(o)}</li>`).join("")}</ol><h3>Conversation history</h3><div class="history"></div><p class="muted">Choices affect trust and the chapter’s closing scene. A missing signature is evidence of uncertainty, not guilt.</p>`,
   );
   const h = $(".history");
-  if (!state.history.length) h.textContent = "The story is just beginning.";
+  if (!state.history.length) h.textContent = t("The story is just beginning.");
   for (const entry of state.history) {
     const p = document.createElement("p");
-    p.textContent = entry;
+    const divider = entry.indexOf(": ");
+    p.textContent =
+      language === "ja" && divider >= 0
+        ? `${t(entry.slice(0, divider))}：${t(entry.slice(divider + 2))}`
+        : entry;
     h.append(p);
   }
 };
-$("#inventory").onclick = () =>
+$("#inventory").onclick = () => {
+  if (chase.contact) {
+    offerSnack();
+    return;
+  }
   panel(
     "What you carry.",
-    "PACK / 3 OF 8 SLOTS",
-    `<ul class="pack-list">${state.inventory.map((v, i) => `<li><span>0${i + 1}</span>${v}</li>`).join("")}</ul><p>A radio with no signal. A monocular with a little charge. A snack that has seen better days. Enough to begin.</p><p class="muted">Food, water, fatigue and expanded inventory management are planned. This chapter uses HP, stamina, battery and generator time.</p>`,
+    "PACK",
+    `<ul class="pack-list">${state.inventory.map((item, i) => `<li><span>${["▣", "◉", "✦", "◆"][i % 4]}</span>${item}</li>`).join("")}</ul>${state.inventory.includes("Half a rice cracker") ? '<button id="snack" class="primary">Offer Mugi a cracker</button><p>The dog needs to be nearby. Give him a moment to chew.</p>' : ""}`,
   );
+  const snack = modalRoot.querySelector<HTMLButtonElement>("#snack");
+  if (snack)
+    snack.onclick = () => {
+      offerSnack();
+      close();
+    };
+};
 $("#encyclopedia").onclick = () => {
+  if (chase.contact) return notify("Read the notes once you’re clear.");
   const entries = [
     [
       "NOC",
@@ -352,6 +682,14 @@ $("#encyclopedia").onclick = () => {
       "Cooling",
       "IT equipment produces heat. Power alone does not make racks safe to operate indefinitely.",
     ],
+    [
+      "GIS",
+      "Gas-insulated switchgear is electrical equipment that uses insulated compartments. This fictional yard is part of the environment.",
+    ],
+    [
+      "Campus fuel",
+      "The oil tank is the campus’s reserve. The game tracks its generator time as one shared countdown.",
+    ],
   ];
   panel(
     "Little things worth knowing.",
@@ -359,90 +697,141 @@ $("#encyclopedia").onclick = () => {
     entries
       .map(
         ([t, d]) =>
-          `<details><summary>${t} ${state.stage >= 2 || t === "NOC" ? "" : "· undiscovered"}</summary><p>${state.stage >= 2 || t === "NOC" ? d : "Restore the auxiliary link to unlock this note."}</p></details>`,
+          `<details><summary>${translate(t, language)} ${state.stage >= 2 || t === "NOC" || (t === "GIS" && state.found.includes("gis")) || (t === "Campus fuel" && state.found.includes("fuel")) ? "" : translate("· undiscovered", language)}</summary><p>${state.stage >= 2 || t === "NOC" || (t === "GIS" && state.found.includes("gis")) || (t === "Campus fuel" && state.found.includes("fuel")) ? d : "Restore the auxiliary link to unlock this note."}</p></details>`,
       )
       .join("") +
       '<p class="muted">No real switching procedures. No current product specifications are claimed in this slice.</p>',
   );
 };
 const stick = $("#stick"),
-  thumb = $("#thumb");
-let stickId = -1;
+  thumb = $("#thumb"),
+  run = $("#sprint"),
+  canvas = $("#scene");
+let stickId = -1,
+  runId = -1,
+  pinch = 0,
+  tapStart: [number, number] | null = null;
+const pointers = new Map<number, [number, number]>();
+function resetInput() {
+  const oldStick = stickId,
+    oldRun = runId;
+  stickId = runId = -1;
+  keys.clear();
+  sprinting = false;
+  axis = { x: 0, y: 0 };
+  thumb.style.transform = "";
+  run.classList.remove("held");
+  if (stick.hasPointerCapture(oldStick)) stick.releasePointerCapture(oldStick);
+  if (run.hasPointerCapture(oldRun)) run.releasePointerCapture(oldRun);
+  const active = [...pointers.keys()];
+  pointers.clear();
+  pinch = 0;
+  tapStart = null;
+  for (const id of active)
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+}
+function stickMove(e: PointerEvent) {
+  if (e.pointerId !== stickId) return;
+  const b = stick.getBoundingClientRect(),
+    x = e.clientX - b.left - b.width / 2,
+    y = e.clientY - b.top - b.height / 2;
+  const radius = b.width * 0.35,
+    len = Math.hypot(x, y),
+    fraction = Math.max(0, Math.min(1, (len / radius - 0.07) / 0.93));
+  axis = {
+    x: len ? (x / len) * fraction : 0,
+    y: len ? (y / len) * fraction : 0,
+  };
+  thumb.style.transform = `translate(${axis.x * radius}px,${axis.y * radius}px)`;
+}
 stick.onpointerdown = (e) => {
-  if (modal) return;
+  if (modal || stickId >= 0) return;
   stickId = e.pointerId;
-  stick.setPointerCapture(e.pointerId);
+  stick.setPointerCapture(stickId);
   path = [];
   stickMove(e);
 };
-function stickMove(e: PointerEvent) {
-  if (e.pointerId !== stickId) return;
-  const r = stick.getBoundingClientRect(),
-    x = e.clientX - r.left - r.width / 2,
-    y = e.clientY - r.top - r.height / 2,
-    len = Math.max(1, Math.hypot(x, y) / 35);
-  axis = { x: x / len / 35, y: y / len / 35 };
-  thumb.style.transform = `translate(${x / len}px,${y / len}px)`;
-}
 stick.onpointermove = stickMove;
-stick.onpointerup = stick.onpointercancel = () => {
-  stickId = -1;
-  axis = { x: 0, y: 0 };
-  thumb.style.transform = "";
-};
-$("#sprint").onpointerdown = (e) => {
+stick.onpointerup =
+  stick.onpointercancel =
+  stick.onlostpointercapture =
+    (e) => {
+      if (e.pointerId !== stickId) return;
+      stickId = -1;
+      axis = { x: 0, y: 0 };
+      thumb.style.transform = "";
+    };
+run.onpointerdown = (e) => {
+  if (modal || runId >= 0) return;
+  runId = e.pointerId;
+  run.setPointerCapture(runId);
   sprinting = true;
-  $("#sprint").setPointerCapture(e.pointerId);
+  run.classList.add("held");
 };
-$("#sprint").onpointerup = $("#sprint").onpointercancel = () =>
-  (sprinting = false);
-const pointers = new Map<number, [number, number]>();
-let pinch = 0,
-  down: [number, number] = [0, 0];
-const canvas = $("#scene");
+run.onpointerup =
+  run.onpointercancel =
+  run.onlostpointercapture =
+    (e) => {
+      if (e.pointerId !== runId) return;
+      runId = -1;
+      sprinting = false;
+      run.classList.remove("held");
+    };
+function distance() {
+  const [a, b] = pointers.values();
+  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+}
 canvas.onpointerdown = (e) => {
+  if (modal) return;
   pointers.set(e.pointerId, [e.clientX, e.clientY]);
-  down = [e.clientX, e.clientY];
   canvas.setPointerCapture(e.pointerId);
+  tapStart = pointers.size === 1 ? [e.clientX, e.clientY] : null;
   if (pointers.size === 2) pinch = distance();
 };
-function distance() {
-  const v = [...pointers.values()];
-  return Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1]);
-}
 canvas.onpointermove = (e) => {
   if (!pointers.has(e.pointerId)) return;
   pointers.set(e.pointerId, [e.clientX, e.clientY]);
   if (pointers.size === 2) {
     const d = distance();
-    view.zoom = Math.max(0.7, Math.min(1.7, (view.zoom * d) / pinch));
+    if (pinch > 0) {
+      view.zoom = Math.max(0.75, Math.min(1.75, (view.zoom * d) / pinch));
+      view.resize();
+    }
     pinch = d;
-    view.resize();
   }
 };
 canvas.onpointerup = (e) => {
   if (
+    pointers.has(e.pointerId) &&
     pointers.size === 1 &&
-    Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8 &&
-    !modal
+    tapStart &&
+    stickId < 0 &&
+    !modal &&
+    Math.hypot(e.clientX - tapStart[0], e.clientY - tapStart[1]) < 9
   ) {
     const to = view.ground(e.clientX, e.clientY);
-    if (to) path = pathfind([state.x, state.z], to);
+    if (to) path = pathfind([state.x, state.z], to, chase.obstacles);
   }
   pointers.delete(e.pointerId);
+  tapStart = null;
 };
-canvas.onpointercancel = (e) => pointers.delete(e.pointerId);
+canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+  pointers.delete(e.pointerId);
+  tapStart = null;
+};
 canvas.onwheel = (e) => {
   e.preventDefault();
-  view.zoom = Math.max(0.7, Math.min(1.7, view.zoom - e.deltaY * 0.001));
+  view.zoom = Math.max(0.75, Math.min(1.75, view.zoom - e.deltaY * 0.001));
   view.resize();
 };
 window.onkeydown = (e) => {
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key))
     e.preventDefault();
+  if (capturePending) return;
   if (e.key === "Escape") {
     if (modal) close();
     else pause();
+    return;
   }
   if (modal) return;
   keys.add(e.key.toLowerCase());
@@ -453,11 +842,8 @@ window.onkeydown = (e) => {
 window.onkeyup = (e) => keys.delete(e.key.toLowerCase());
 window.onblur = () => {
   inactive = true;
-  keys.clear();
-  axis = { x: 0, y: 0 };
-  sprinting = false;
+  resetInput();
   persist();
-  audio?.suspend();
 };
 window.onfocus = () => {
   inactive = false;
@@ -467,8 +853,7 @@ document.addEventListener("visibilitychange", () => {
   inactive = document.hidden;
   if (inactive) {
     persist();
-    keys.clear();
-    axis = { x: 0, y: 0 };
+    resetInput();
   }
   last = performance.now();
 });
@@ -484,77 +869,183 @@ document.addEventListener("render-lost", () => {
   );
   persist();
 });
-function updateHud() {
-  $("#objective").textContent = objectives[state.stage];
-  $("#hp").textContent = String(Math.round(state.hp));
-  $("#battery").textContent = String(Math.floor(state.battery));
-  $("#stamina").textContent = String(Math.round(state.stamina));
-  $("#fuel").innerHTML =
-    `${Math.floor(state.fuel)}:${String(Math.floor((state.fuel % 1) * 60)).padStart(2, "0")} <small>HRS</small>`;
-  $("#location").textContent = (
-    roomAt(state.x, state.z)?.name || "Central Corridor"
-  ).toUpperCase();
-  $("#night").classList.toggle("active", state.night);
-  const minutes = Math.floor(state.elapsed / 15);
-  $("#clock").textContent =
-    `${19 + Math.floor((14 + minutes) / 60)}:${String((14 + minutes) % 60).padStart(2, "0")}`;
-  const near = actors.find(
-    (a) => Math.hypot(a.x - state.x, a.z - state.z) < 2.5,
-  );
-  $("#interact-label").textContent = near
-    ? `TALK · ${near.name.split(" ")[0].toUpperCase()}`
-    : "LOOK AROUND";
-  $("#interact").classList.toggle("available", !!near);
-  $("#alert").textContent = [
-    "pursuit",
+const hud = Object.fromEntries(
+  [
+    "objective",
+    "hp",
+    "battery",
+    "stamina",
+    "fuel",
+    "location",
+    "clock",
+    "day",
     "alert",
-    "suspicious",
-    "search",
-  ].includes(guard.mode)
-    ? (
-        {
-          pursuit: "! Spotted · move away from the visitor",
-          alert: "! That visitor is looking your way",
-          suspicious: "? Something caught their attention",
-          search: "… The visitor is searching",
-        } as Record<string, string>
-      )[guard.mode]
-    : "";
-  $("#alert").classList.toggle("visible", !!$("#alert").textContent);
+    "night",
+    "interact-label",
+    "interact",
+    "hp-meter",
+    "stamina-meter",
+  ].map((id) => [id, $("#" + id)]),
+);
+function label(id: string, value: string) {
+  const text = t(value);
+  if (hud[id].textContent !== text) hud[id].textContent = text;
+}
+function updateHud() {
+  const goal =
+    state.stage === 1 && !state.relay
+      ? "Restore the link · find the Data Hall relay tile"
+      : objectives[state.stage];
+  label("objective", goal);
+  label("hp", String(Math.ceil(state.hp)));
+  label("battery", String(Math.ceil(state.battery)));
+  label("stamina", String(Math.ceil(state.stamina)));
+  for (const [id, value] of [
+    ["hp-meter", state.hp],
+    ["stamina-meter", state.stamina],
+  ] as const) {
+    const meter = hud[id] as HTMLMeterElement;
+    if (meter.value !== Math.ceil(value)) meter.value = Math.ceil(value);
+  }
+  const time = clock(state);
+  label("fuel", time.fuel);
+  label("clock", time.time);
+  label(
+    "day",
+    localized(`DAY ${String(time.day).padStart(2, "0")}`, `${time.day}日目`),
+  );
+  const district = areaAt(state.x, state.z);
+  const room = t(
+    roomAt(state.x, state.z)?.name ||
+      (district === "ground" ? "Central Corridor" : floorNames[district]),
+  );
+  label(
+    "location",
+    (district === "second" ? "2F · " : district === "third" ? "3F · " : "") +
+      room.toUpperCase(),
+  );
+  hud.night.classList.toggle("active", state.night);
+  hud.night.setAttribute("aria-pressed", String(state.night));
+  const option = action();
+  label("interact-label", option.label);
+  hud.interact.classList.toggle("available", option.label !== "LOOK");
+  const pursuers = chase.enemies.filter((e) => e.mode === "pursuit");
+  const searching = chase.enemies.some(threat);
+  const suspicious = chase.enemies.some(
+    (e) => e.mode === "suspicious" || e.mode === "alert",
+  );
+  const level = Math.ceil(chase.heat[region(state)] * 3);
+  const message = pursuers.length
+    ? localized(
+        `! RUN · ${pursuers.length} ON YOUR HEELS${level >= 2 ? " · HEAT " + level : ""}`,
+        `！逃げろ　追跡 ${pursuers.length}${level >= 2 ? `・警戒 ${level}` : ""}`,
+      )
+    : searching
+      ? "… SEARCHING · BREAK SIGHT"
+      : chase.escaped > 0
+        ? "✦ CLEAR · CATCH YOUR BREATH"
+        : suspicious
+          ? "? SOMEONE NOTICED"
+          : winded
+            ? "OUT OF BREATH"
+            : "";
+  label("alert", message);
+  hud.alert.classList.toggle("visible", !!message);
+  hud.alert.classList.toggle("relief", chase.escaped > 0 && !searching);
+  document.body.classList.toggle("in-chase", searching);
+}
+function showFailure() {
+  const reason = failure(state);
+  if (!reason || capturePending) return;
+  capturePending = true;
+  persist();
+  panel(
+    reason === "power" ? "The lights ran out." : "Tagged!",
+    "TRY AGAIN",
+    `<p>${reason === "power" ? "The emergency generators are empty. Return to the last story checkpoint." : "You made it back to the crew. Take a breath. You’ll lose 25 in-game minutes, but your mission progress stays."}</p><button id="retry" class="primary">Retry from checkpoint</button>`,
+  );
+  $(".close").hidden = true;
+  $("#retry").onclick = () => {
+    retry(state, reason);
+    chase = createChase(SIM.attemptShield);
+    path = [];
+    capturePending = false;
+    audio.effect("recover");
+    close();
+    persist();
+    notify("Back with the crew. Try another route.");
+  };
+  $("#retry").focus();
 }
 function step(dt: number) {
-  let sx =
-      axis.x +
-      (keys.has("d") || keys.has("arrowright") ? 1 : 0) -
-      (keys.has("a") || keys.has("arrowleft") ? 1 : 0),
-    sy =
-      axis.y +
-      (keys.has("s") || keys.has("arrowdown") ? 1 : 0) -
-      (keys.has("w") || keys.has("arrowup") ? 1 : 0);
-  let dx = (sx + sy) * 0.707,
-    dz = (sy - sx) * 0.707;
-  let moving = Math.hypot(dx, dz) > 0.05;
-  if (moving) path = [];
+  if (failure(state)) {
+    showFailure();
+    return;
+  }
+  const sx =
+    axis.x +
+    (keys.has("d") || keys.has("arrowright") ? 1 : 0) -
+    (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
+  const sy =
+    axis.y +
+    (keys.has("s") || keys.has("arrowdown") ? 1 : 0) -
+    (keys.has("w") || keys.has("arrowup") ? 1 : 0);
+  let dx = (sx + sy) * Math.SQRT1_2,
+    dz = (sy - sx) * Math.SQRT1_2;
+  let distance = Infinity;
+  if (Math.hypot(dx, dz) > 0.05) path = [];
   else if (path.length) {
-    const p = path[0],
-      dist = Math.hypot(p[0] - state.x, p[1] - state.z);
-    if (dist < 0.12) path.shift();
-    else {
-      dx = (p[0] - state.x) / dist;
-      dz = (p[1] - state.z) / dist;
-      moving = true;
+    while (
+      path.length &&
+      Math.hypot(path[0][0] - state.x, path[0][1] - state.z) < 0.092
+    )
+      path.shift();
+    if (path.length) {
+      dx = path[0][0] - state.x;
+      dz = path[0][1] - state.z;
+      distance = Math.hypot(dx, dz);
+      dx /= distance;
+      dz /= distance;
     }
   }
-  const sprint = (sprinting || keys.has("shift")) && state.stamina > 5;
-  const len = Math.max(1, Math.hypot(dx, dz)),
-    speed = (sprint ? 4.2 : 2.9) * dt;
-  if (moving) move(state, (dx / len) * speed, (dz / len) * speed);
-  advance(state, dt, moving, sprint);
-  tickGuard(guard, state, dt);
+  const before = { x: state.x, z: state.z },
+    len = Math.hypot(dx, dz);
+  if (state.stamina <= 0.1) winded = true;
+  if (winded && state.stamina >= SIM.sprintRestart) winded = false;
+  const sprint = (sprinting || keys.has("shift")) && !winded;
+  if (len > 0.05) {
+    const speed = Math.min(distance, (sprint ? SIM.run : SIM.walk) * dt);
+    move(
+      state,
+      (dx / Math.max(1, len)) * speed,
+      (dz / Math.max(1, len)) * speed,
+      chase.obstacles,
+    );
+    motion.heading = Math.atan2(dx, dz);
+  }
+  const moved = Math.hypot(before.x - state.x, before.z - state.z);
+  if (path.length && len > 0.05 && moved < 0.001) {
+    path = [];
+    notify("That path is blocked. Try another door.");
+  }
+  motion.speed = moved / dt;
+  motion.running = sprint && moved > 0.001;
+  feet += moved;
+  if (feet > (sprint ? 0.71 : 0.58)) {
+    audio.effect(sprint ? "run" : "walk");
+    feet = 0;
+  }
+  advance(state, dt, moved > 0.001, sprint);
+  tickChase(chase, state, dt, motion.running, (cue) => audio.effect(cue));
+  showFailure();
   const r = roomAt(state.x, state.z);
   if (r && !state.found.includes(r.id)) {
     state.found.push(r.id);
-    notify(r.description);
+    notify(
+      r.id === "hall" && !state.relay && state.stage === 1
+        ? "Relay tile is near the green network cabinet."
+        : r.description,
+    );
   }
   autosave += dt;
   if (autosave > 10) {
@@ -562,24 +1053,47 @@ function step(dt: number) {
     autosave = 0;
   }
 }
+let nextHud = 0;
+let drewPaused = false;
 function frame(now: number) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min(0.15, (now - last) / 1000);
   last = now;
-  if (!modal && !inactive && !manualPause) {
+  const paused = modal || inactive || manualPause;
+  if (!paused) {
     acc += dt;
-    while (acc >= 1 / 30) {
-      step(1 / 30);
-      acc -= 1 / 30;
+    while (acc >= SIM.step && !modal) {
+      step(SIM.step);
+      acc -= SIM.step;
     }
   } else acc = 0;
-  view.draw(state, guard, dt);
-  updateHud();
+  if (!inactive && (!paused || !drewPaused || view.needsFrame)) {
+    view.draw(state, chase, motion, dt);
+    drewPaused = paused;
+  }
+  audio.update(
+    chase.contact
+      ? "pursuit"
+      : chase.enemies.some((e) => e.mode === "suspicious" || e.mode === "alert")
+        ? "suspicion"
+        : refuge(state) && state.z > 13
+          ? "rest"
+          : "explore",
+    paused,
+  );
+  if (now >= nextHud) {
+    updateHud();
+    nextHud = now + 100;
+  }
   requestAnimationFrame(frame);
 }
+document.documentElement.lang = language;
+translateInterface(app, language);
+updateLanguageButtons();
 requestAnimationFrame(frame);
-if (resumed) {
+if (failure(state)) showFailure();
+else if (resumed) {
   notify("Welcome back. Your shift is right where you left it.");
-} else talk(opening);
+} else showOpening();
 // The test harness is opt-in and excluded from normal play; no production shortcuts in the UI.
 if (import.meta.env.DEV && new URLSearchParams(location.search).has("test"))
   Object.assign(window, {
@@ -588,7 +1102,23 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("test"))
         return state;
       },
       get guard() {
-        return guard;
+        return chase.enemies[0];
+      },
+      get chase() {
+        return chase;
+      },
+      get inputs() {
+        return { axis, sprinting, motion };
+      },
+      get failure() {
+        return failure(state);
+      },
+      screen: (p: Point) => view.screen(p),
+      resetChase: () => {
+        chase = createChase();
+      },
+      walkTo: (x: number, z: number) => {
+        path = pathfind([state.x, state.z], [x, z], chase.obstacles);
       },
       get metrics() {
         return {
@@ -604,7 +1134,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("test"))
       persist,
       setState: (s: Partial<State>) => Object.assign(state, s),
       walk: (x: number, z: number) => {
-        path = pathfind([state.x, state.z], [x, z]);
+        path = pathfind([state.x, state.z], [x, z], chase.obstacles);
       },
       get path() {
         return path;

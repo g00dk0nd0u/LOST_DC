@@ -4,7 +4,7 @@
 
 `npm run typecheck` · `npm test` · `npm run build` · `npm run test:e2e`
 
-Vitest runs six simulation tests. Playwright runs five full opening-chapter viewport sweeps plus a separate input/AI/lifecycle test. The browser runner uses installed Chromium; CI installs its own Playwright-compatible executable.
+M1.1 runs sixteen unit tests and ten Playwright scenarios. The suite covers all five viewport sizes, both languages, pursuit and retry, input cancellation, charging, and traversal of the yard and both upstairs levels. The browser runner uses installed Chromium; CI installs its own Playwright-compatible executable.
 
 ## Acceptance mapping
 
@@ -52,3 +52,15 @@ The implementation has passed six Vitest tests and all six Playwright tests acro
 ## GitHub Pages production smoke check
 
 After `npm run build`, run `npm run test:pages`. This serves only `/LOST_DC/` and its production files, checks portrait and landscape, opens the story and Mara conversation, rejects console/page/HTTP errors, verifies all requested resources stay under the project prefix, and confirms the development harness is absent. The Pages workflow runs this plus the full type/unit/browser checks before deploying. A successful local smoke check does not claim the public site is already live.
+
+
+## M1.1 coverage
+
+- Brief suspicious and alert sightings expire. Sixteen headings spanning a full turn share the same simulated and visible beam vectors. An actual wall blocks sight.
+- Regional escalation activates another visitor. Pursuers use collision-aware movement, search from their last contact, and eventually return. Mugi responds to running and consumes one cracker distraction.
+- Tags can reduce HP to zero. A retry preserves stage and charges game time. Generator depletion uses the same clock as the HUD. Battery does not refill when switched off, and the lounge dock explicitly recharges it.
+- Chromium touch tests drive two simultaneous contacts for the stick and sprint, cancel them, and verify automatic movement stops when the stick takes over. The story tests cover relay pickup, Iman's puzzle, Mara's decision, Eli's recovery and reload.
+- The EN/JP test walks the illustrated intro, changes language, opens Japanese dialogue, advances the story choice and reloads. The localization unit test checks all story dialogue branches.
+- The campus test walks through the yard gate, uses both staircases, visits the second-floor mechanical room and resumes on the third-floor terrace.
+
+See [the M1.1 comparison and actual gameplay captures](m11/README.md).

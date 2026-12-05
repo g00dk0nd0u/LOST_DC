@@ -1,92 +1,484 @@
 import * as T from "three";
-export type Palette = { color: string; hair: string; shirt: string };
-export function portrait(p: Palette, large = false) {
+
+export type Palette = {
+  id: string;
+  color: string;
+  hair: string;
+  shirt: string;
+};
+type Paint = CanvasRenderingContext2D;
+const ink = "#211e36";
+export const playerArt: Palette = {
+  id: "player",
+  color: "#e5af8b",
+  hair: "#362a49",
+  shirt: "#47aaa0",
+};
+export const enemyArt: Record<string, Palette> = {
+  grandpa: {
+    id: "grandpa",
+    color: "#e9b88c",
+    hair: "#d5c2ac",
+    shirt: "#94703e",
+  },
+  punk: { id: "punk", color: "#cb886d", hair: "#e46075", shirt: "#7446a0" },
+  shopper: {
+    id: "shopper",
+    color: "#eab996",
+    hair: "#503642",
+    shirt: "#d6636c",
+  },
+  thief: { id: "thief", color: "#d0947c", hair: "#21253e", shirt: "#547385" },
+  dog: { id: "dog", color: "#e5a956", hair: "#8c562d", shirt: "#ede2ba" },
+};
+export function canvas(w: number, h: number) {
   const c = document.createElement("canvas");
-  c.width = 24;
-  c.height = 32;
-  const ctx = c.getContext("2d")!;
-  const rect = (x: number, y: number, w: number, h: number, col: string) => {
-    ctx.fillStyle = col;
-    ctx.fillRect(x, y, w, h);
-  };
-  // Original 24 × 32 sprite; clean silhouette, offset fringe, two-tone workwear.
-  rect(7, 27, 4, 4, "#262d46");
-  rect(14, 27, 4, 4, "#262d46");
-  rect(6, 30, 5, 2, "#c4b3a1");
-  rect(14, 30, 6, 2, "#c4b3a1");
-  rect(6, 17, 13, 11, p.shirt);
-  rect(4, 18, 3, 8, p.shirt);
-  rect(18, 18, 3, 8, p.shirt);
-  rect(4, 25, 3, 3, p.color);
-  rect(18, 25, 3, 3, p.color);
-  rect(7, 6, 12, 11, p.color);
-  rect(6, 7, 2, 6, p.color);
-  rect(18, 8, 2, 5, p.color);
-  rect(7, 3, 11, 6, p.hair);
-  rect(5, 6, 4, 5, p.hair);
-  rect(16, 6, 3, 3, p.hair);
-  rect(9, 2, 7, 2, p.hair);
-  rect(9, 10, 2, 2, "#25263a");
-  rect(16, 10, 2, 2, "#25263a");
-  rect(13, 14, 3, 1, "#855d63");
-  rect(12, 17, 3, 2, p.color);
-  rect(10, 19, 1, 8, "#ffffff40");
-  rect(16, 20, 2, 3, "#eadab8");
-  rect(7, 26, 12, 2, "#393b5366");
-  if (p.shirt === "#80a6a2") {
-    rect(8, 9, 4, 4, "#535368");
-    rect(15, 9, 4, 4, "#535368");
-    rect(9, 10, 2, 2, "#b2d3d2");
-    rect(16, 10, 2, 2, "#b2d3d2");
-    rect(12, 10, 3, 1, "#535368");
-  }
-  if (p.shirt === "#d79769") {
-    rect(4, 4, 4, 4, p.hair);
-    rect(5, 17, 2, 2, "#d8c588");
-  }
-  if (p.shirt === "#e4bd75") {
-    rect(6, 3, 13, 3, p.hair);
-    rect(5, 5, 3, 4, p.hair);
-    rect(11, 19, 6, 2, "#8d6e52");
-  }
-  if (p.shirt === "#a5a5bd") {
-    rect(7, 3, 12, 3, "#83949e");
-    rect(6, 6, 15, 2, "#a9b6b9");
-    rect(8, 13, 2, 1, "#b48170");
-  }
-  if (large) {
-    const l = document.createElement("canvas");
-    l.width = 96;
-    l.height = 96;
-    const q = l.getContext("2d")!;
-    q.imageSmoothingEnabled = false;
-    q.fillStyle = "#30374c";
-    q.fillRect(0, 0, 96, 96);
-    q.drawImage(c, 0, 1, 24, 25, 0, 0, 96, 100);
-    return l.toDataURL();
-  }
+  c.width = w;
+  c.height = h;
   return c;
 }
-export function spriteTexture(p: Palette) {
-  const tex = new T.CanvasTexture(portrait(p) as HTMLCanvasElement);
-  tex.magFilter = T.NearestFilter;
-  tex.minFilter = T.NearestFilter;
-  tex.colorSpace = T.SRGBColorSpace;
-  return tex;
-}
-export function floorTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 32;
-  const q = c.getContext("2d")!;
-  q.fillStyle = "#858296";
-  q.fillRect(0, 0, 32, 32);
-  q.fillStyle = "#6a697f";
-  q.fillRect(0, 0, 32, 1);
-  q.fillRect(0, 0, 1, 32);
-  q.fillStyle = "#9391a0";
-  for (let i = 0; i < 16; i++) q.fillRect((i * 17) % 31, (i * 13) % 31, 1, 1);
+export function texture(c: HTMLCanvasElement) {
   const t = new T.CanvasTexture(c);
-  t.magFilter = t.minFilter = T.NearestFilter;
+  t.magFilter = T.NearestFilter;
+  t.minFilter = T.NearestFilter;
+  t.generateMipmaps = false;
   t.colorSpace = T.SRGBColorSpace;
   return t;
+}
+function rect(p: Paint, c: string, x: number, y: number, w: number, h: number) {
+  p.fillStyle = c;
+  p.fillRect(x, y, w, h);
+}
+function poly(p: Paint, c: string, pts: number[]) {
+  p.fillStyle = c;
+  p.beginPath();
+  p.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]);
+  p.closePath();
+  p.fill();
+}
+
+function hair(p: Paint, a: Palette, back: boolean) {
+  const c = a.hair;
+  switch (a.id) {
+    case "mara":
+      rect(p, ink, 2, 6, 8, 12);
+      rect(p, c, 3, 7, 6, 10);
+      poly(
+        p,
+        c,
+        [
+          5, 9, 6, 4, 12, 2, 20, 3, 24, 6, 25, 9, 19, 8, 14, 6, 10, 9, 10, 15,
+          6, 16,
+        ],
+      );
+      break;
+    case "iman":
+      poly(
+        p,
+        ink,
+        [
+          4, 14, 4, 7, 7, 3, 14, 1, 22, 2, 27, 6, 27, 15, 22, 15, 21, 8, 10, 8,
+          9, 15,
+        ],
+      );
+      poly(
+        p,
+        c,
+        [5, 8, 8, 4, 14, 2, 21, 3, 26, 7, 25, 11, 21, 8, 14, 7, 8, 11],
+      );
+      for (const [x, y] of [
+        [6, 5],
+        [10, 3],
+        [15, 2],
+        [22, 4],
+        [24, 7],
+      ])
+        rect(p, "#63516a", x, y, 3, 2);
+      break;
+    case "eli":
+      poly(p, ink, [4, 10, 6, 5, 11, 2, 22, 2, 27, 7, 28, 11, 17, 12, 5, 11]);
+      poly(p, "#8c8bac", [6, 8, 10, 3, 21, 3, 25, 7, 25, 9, 9, 9]);
+      rect(p, "#d5b688", 13, 4, 5, 2);
+      rect(p, "#4e506e", 9, 9, 19, 2);
+      break;
+    case "grandpa":
+      rect(p, c, 5, 10, 4, 6);
+      rect(p, c, 23, 10, 4, 6);
+      poly(
+        p,
+        "#aa8256",
+        [4, 10, 5, 7, 8, 6, 9, 3, 21, 3, 24, 7, 28, 8, 28, 10],
+      );
+      rect(p, "#e2ba78", 11, 4, 10, 2);
+      rect(p, "#65492f", 7, 8, 18, 2);
+      break;
+    case "punk":
+      poly(
+        p,
+        c,
+        [
+          5, 14, 5, 7, 8, 7, 8, 4, 12, 5, 15, 1, 19, 4, 22, 2, 27, 5, 26, 10,
+          21, 8, 19, 11, 11, 9, 9, 15,
+        ],
+      );
+      rect(p, "#ffadb0", 15, 4, 5, 2);
+      break;
+    case "shopper":
+      poly(
+        p,
+        c,
+        [
+          3, 8, 7, 4, 11, 2, 21, 2, 27, 7, 28, 19, 24, 21, 21, 17, 21, 8, 12, 8,
+          9, 15, 9, 21, 4, 20,
+        ],
+      );
+      rect(p, "#fdba73", 24, 7, 3, 3);
+      break;
+    case "thief":
+      poly(
+        p,
+        "#566783",
+        [
+          4, 12, 4, 8, 8, 3, 14, 1, 21, 2, 26, 5, 28, 12, 26, 18, 23, 17, 23,
+          10, 8, 10, 8, 17, 5, 17,
+        ],
+      );
+      rect(p, "#91a0a7", 10, 4, 10, 2);
+      break;
+    default:
+      poly(
+        p,
+        c,
+        [
+          5, 14, 4, 9, 7, 5, 10, 5, 10, 3, 22, 3, 27, 8, 25, 14, 21, 10, 17, 8,
+          14, 10, 10, 9, 8, 15,
+        ],
+      );
+      rect(p, a.id === "ren" ? "#666285" : "#795574", 11, 4, 9, 2);
+  }
+  if (back) {
+    poly(p, c, [5, 10, 9, 6, 22, 6, 26, 10, 25, 17, 21, 20, 10, 20, 6, 17]);
+    rect(p, "#ffffff18", 9, 9, 13, 3);
+  }
+}
+function head(p: Paint, a: Palette, facing: number, shock: boolean) {
+  const back = facing === 2;
+  poly(
+    p,
+    ink,
+    [
+      5, 8, 8, 5, 22, 5, 27, 8, 28, 15, 25, 19, 21, 22, 10, 22, 5, 19, 3, 15, 3,
+      11,
+    ],
+  );
+  poly(
+    p,
+    a.color,
+    [
+      6, 9, 9, 6, 22, 6, 25, 9, 26, 15, 24, 18, 21, 20, 11, 20, 7, 18, 5, 15, 5,
+      11,
+    ],
+  );
+  poly(
+    p,
+    "#7c475f55",
+    [6, 15, 9, 16, 12, 18, 22, 18, 24, 16, 24, 18, 21, 20, 11, 20, 7, 18],
+  );
+  hair(p, a, back);
+  if (back) return;
+  const profile = facing === 1;
+  if (a.id === "ren") {
+    rect(p, ink, 8, 10, 8, 5);
+    rect(p, ink, 18, 10, 8, 5);
+    rect(p, ink, 16, 11, 3, 1);
+    rect(p, "#d5e7dc", 9, 11, 6, 3);
+    rect(p, "#d5e7dc", 19, 11, 6, 3);
+  }
+  rect(p, ink, profile ? 15 : 11, 11, 2, shock ? 5 : 3);
+  if (!profile || a.id === "ren") rect(p, ink, 21, 11, 2, shock ? 5 : 3);
+  rect(p, "#e9827868", 9, 15, 3, 2);
+  rect(p, "#e9827868", 22, 15, 3, 2);
+  rect(
+    p,
+    a.id === "grandpa" ? "#f5dfc3" : "#71354a",
+    profile ? 20 : 15,
+    16,
+    shock ? 3 : 5,
+    shock ? 3 : 1,
+  );
+  if (a.id === "grandpa") {
+    rect(p, "#694a49", 9, 9, 5, 2);
+    rect(p, "#694a49", 20, 9, 5, 2);
+  }
+}
+function dog(p: Paint, frame: number, facing: number) {
+  const hop = frame === 2 || frame === 4 ? 1 : 0;
+  p.save();
+  p.translate(0, -hop);
+  poly(
+    p,
+    ink,
+    [
+      2, 17, 5, 16, 7, 19, 16, 19, 19, 13, 22, 12, 24, 15, 27, 14, 30, 19, 30,
+      24, 26, 26, 24, 29, 20, 29, 20, 26, 13, 26, 11, 29, 7, 29, 7, 24, 4, 23,
+    ],
+  );
+  poly(
+    p,
+    "#bd783a",
+    [
+      4, 17, 7, 21, 16, 20, 20, 14, 23, 14, 26, 17, 28, 19, 28, 24, 23, 26, 10,
+      26, 7, 23,
+    ],
+  );
+  poly(
+    p,
+    "#eab65f",
+    [8, 21, 17, 21, 20, 16, 23, 16, 26, 19, 26, 23, 22, 25, 10, 24],
+  );
+  rect(p, "#f7d69c", 23, 21, 5, 3);
+  rect(p, ink, 24, 18, 2, 2);
+  rect(p, ink, 28, 21, 2, 2);
+  rect(p, "#588a82", 20, 23, 3, 3);
+  rect(p, "#eac481", 20, 25, 2, 2);
+  rect(p, "#9d5c36", frame % 2 ? 10 : 7, 25, 4, 4);
+  rect(p, "#ba783a", frame % 2 ? 24 : 20, 25, 4, 4);
+  if (facing === 2) rect(p, "#a86736", 20, 17, 7, 6);
+  if (frame === 5) {
+    rect(p, "#833847", 28, 24, 3, 2);
+    rect(p, "#fff0bb", 23, 17, 2, 2);
+  }
+  p.restore();
+}
+function sprite(p: Paint, a: Palette, facing: number, frame: number) {
+  p.save();
+  if (facing === 3) {
+    p.translate(32, 0);
+    p.scale(-1, 1);
+    facing = 1;
+  }
+  if (a.id === "dog") {
+    dog(p, frame, facing);
+    p.restore();
+    return;
+  }
+  const stride =
+    frame === 1 ? 1 : frame === 2 ? -1 : frame === 3 ? 3 : frame === 4 ? -3 : 0;
+  p.translate(0, frame === 0 || frame === 1 || frame === 3 ? 0 : -1);
+  rect(p, ink, 7, 26, 7, 5);
+  rect(p, ink, 18, 26, 7, 5);
+  rect(p, "#444260", 8, 26, 6, 4);
+  rect(p, "#444260", 18, 26, 6, 4);
+  rect(p, ink, 7 + stride, 29, 8, 3);
+  rect(p, ink, 17 - stride, 29, 8, 3);
+  rect(p, a.id === "iman" ? "#ded4aa" : "#a29b93", 8 + stride, 29, 6, 1);
+  rect(p, a.id === "iman" ? "#ded4aa" : "#a29b93", 18 - stride, 29, 6, 1);
+  poly(p, ink, [5, 21, 10, 18, 21, 18, 27, 21, 27, 27, 24, 29, 7, 28, 4, 25]);
+  poly(p, a.shirt, [6, 21, 11, 19, 21, 19, 25, 21, 25, 27, 8, 27, 5, 25]);
+  rect(p, "#191c3b42", 7, 25, 17, 2);
+  rect(p, a.color, 4 + (stride > 0 ? 1 : 0), 24 - (Math.abs(stride) % 2), 3, 3);
+  rect(p, a.color, 25, 24, 3, 3);
+  if (facing !== 2) {
+    rect(p, "#fff2c47a", 10, 21, 2, 5);
+    rect(p, "#dfe5c8", 20, 22, 3, 2);
+    if (a.id === "player") rect(p, "#f9c37a", 13, 24, 6, 3);
+    if (a.id === "iman") rect(p, "#ffe7a0", 7, 25, 18, 1);
+    if (a.id === "grandpa") rect(p, "#d4b983", 11, 22, 11, 2);
+  }
+  if (a.id === "thief" || facing === 2) {
+    rect(p, ink, 11, 21, 11, 7);
+    rect(p, "#657285", 12, 21, 9, 5);
+  }
+  if (a.id === "shopper") {
+    rect(p, ink, 1, 23, 7, 7);
+    rect(p, "#f1bf7b", 2, 24, 5, 5);
+    rect(p, "#ae795e", 4, 25, 2, 4);
+  }
+  if (a.id === "punk") {
+    rect(p, "#edbc54", 24, 17, 2, 3);
+    rect(p, "#ef78a0", 6, 22, 2, 4);
+  }
+  head(p, a, facing, frame === 5);
+  if (frame === 5) {
+    rect(p, "#fff0c4", 29, 0, 2, 5);
+    rect(p, "#f6b56c", 29, 6, 2, 2);
+  }
+  p.restore();
+}
+
+const portraits = new Map<string, string>();
+export function portrait(a: Palette, surprised = false) {
+  const key = a.id + "-" + surprised;
+  if (portraits.has(key)) return portraits.get(key)!;
+  const c = canvas(56, 56),
+    p = c.getContext("2d")!;
+  rect(p, "#312843", 0, 0, 56, 56);
+  rect(p, "#52405b", 3, 3, 50, 50);
+  for (let i = 0; i < 7; i++) rect(p, "#625069", 5, 6 + i * 7, 46, 1);
+  rect(p, "#c99c72", 4, 4, 3, 3);
+  rect(p, "#c99c72", 49, 4, 3, 3);
+  // Pixel portrait composition, with additional individual face and clothing details.
+  poly(p, ink, [3, 55, 5, 45, 13, 39, 20, 36, 36, 36, 43, 39, 50, 45, 53, 55]);
+  poly(
+    p,
+    a.shirt,
+    [5, 55, 7, 46, 15, 41, 23, 38, 34, 38, 43, 42, 49, 47, 51, 55],
+  );
+  poly(
+    p,
+    "#20162a44",
+    [6, 54, 7, 48, 17, 44, 20, 47, 22, 55, 34, 55, 40, 44, 48, 48, 51, 55],
+  );
+  poly(p, "#fff4c05c", [11, 45, 21, 40, 26, 47, 19, 50, 15, 47]);
+  rect(p, "#342841", 26, 45, 3, 10);
+  poly(p, a.color, [21, 35, 24, 33, 33, 33, 35, 43, 29, 46, 23, 43]);
+  rect(p, "#f5d9a8", 40, 46, 5, 5);
+  rect(p, "#846d82", 41, 47, 3, 1);
+  p.save();
+  p.translate(4, 1);
+  p.scale(1.57, 1.7);
+  head(p, a, 0, surprised);
+  p.restore();
+  if (a.id === "mara") {
+    rect(p, "#e8c384", 14, 29, 3, 4);
+    rect(p, "#ffe4ac", 14, 28, 2, 2);
+    rect(p, "#a35f66", 28, 31, 7, 2);
+    rect(p, "#f4c697", 30, 32, 4, 1);
+  }
+  if (a.id === "ren") {
+    rect(p, "#b1c5b2", 24, 22, 3, 1);
+    rect(p, "#b1c5b2", 37, 22, 4, 1);
+    rect(p, "#d37873", 24, 42, 4, 8);
+  }
+  if (a.id === "iman") {
+    rect(p, "#dca266", 16, 32, 3, 2);
+    rect(p, "#f5d089", 17, 32, 2, 4);
+    rect(p, "#fff0a0", 7, 49, 10, 2);
+    rect(p, "#fff0a0", 41, 49, 8, 2);
+  }
+  if (a.id === "eli") {
+    rect(p, "#aa805d", 19, 32, 3, 2);
+    rect(p, "#aa805d", 37, 32, 3, 2);
+    rect(p, "#e2bd99", 31, 30, 5, 1);
+  }
+  rect(p, "#e8ba90", 3, 53, 50, 2);
+  const url = c.toDataURL();
+  portraits.set(key, url);
+  return url;
+}
+
+export function spriteAtlas(people: Palette[]) {
+  const c = canvas(32 * 6, 32 * 4 * people.length),
+    p = c.getContext("2d")!;
+  people.forEach((a, i) => {
+    for (let direction = 0; direction < 4; direction++)
+      for (let f = 0; f < 6; f++) {
+        p.save();
+        p.translate(f * 32, (i * 4 + direction) * 32);
+        sprite(p, a, direction, f);
+        p.restore();
+      }
+  });
+  const shared = texture(c);
+  return (index: number) => {
+    const t = shared.clone();
+    t.needsUpdate = true;
+    t.repeat.set(1 / 6, 1 / (4 * people.length));
+    const set = (direction: number, frame: number) =>
+      t.offset.set(
+        frame / 6,
+        1 - (index * 4 + direction + 1) / (people.length * 4),
+      );
+    set(0, 0);
+    return { map: t, set };
+  };
+}
+
+export function floorTexture(kind: string) {
+  const c = canvas(32, 32),
+    p = c.getContext("2d")!;
+  rect(p, "#aaaaad", 0, 0, 32, 32);
+  if (kind === "lounge") {
+    rect(p, "#d7c9bb", 0, 0, 32, 32);
+    for (let y = 0; y < 32; y += 8) {
+      rect(p, "#a69796", 0, y, 32, 1);
+      rect(p, "#a69796", y % 16 ? 20 : 5, y, 1, 8);
+      rect(p, "#e4d7ca", 0, y + 1, 32, 1);
+    }
+  } else {
+    rect(p, "#8e8a96", 0, 0, 32, 2);
+    rect(p, "#8e8a96", 0, 0, 2, 32);
+    rect(p, "#bab9be", 2, 2, 30, 2);
+    rect(p, "#bab9be", 2, 2, 2, 30);
+    if (kind === "hall") {
+      rect(p, "#a2a7b9", 4, 4, 28, 28);
+      rect(p, "#acb4c7", 6, 6, 2, 2);
+    }
+    if (kind === "corridor") {
+      rect(p, "#bdbbb7", 3, 3, 27, 27);
+      rect(p, "#aaa9af", 4, 4, 28, 2);
+    }
+  }
+  return texture(c);
+}
+
+export function equipmentFace(kind: string) {
+  const c = canvas(32, 48),
+    p = c.getContext("2d")!;
+  const shell =
+    kind === "power"
+      ? "#929e91"
+      : kind === "ups"
+        ? "#7a607a"
+        : kind === "cooling"
+          ? "#64888a"
+          : "#657592";
+  const metal = kind === "vending" ? "#d47b66" : shell;
+  rect(p, "#22263f", 0, 0, 32, 48);
+  rect(p, metal, 2, 2, 28, 43);
+  rect(p, "#d1c3b2", 3, 2, 26, 2);
+  rect(p, "#292b47", 26, 5, 2, 37);
+  rect(p, "#2d344f", 4, 42, 23, 3);
+  rect(p, "#35374c", 5, 7, 21, 29);
+  if (["server", "gpu", "network", "rack"].includes(kind)) {
+    rect(p, kind === "gpu" ? "#edb377" : "#9cbfb1", 4, 5, 22, 2);
+    for (let y = 10; y < 42; y += 5) {
+      rect(p, "#222941", 5, y, 20, 4);
+      rect(p, "#637589", 6, y, 16, 1);
+      rect(p, kind === "gpu" ? "#d4a66b" : "#70b6a6", 7, y + 2, 2, 1);
+      rect(p, "#ad85a8", 10, y + 2, 1, 1);
+      if (kind === "gpu")
+        for (let x = 14; x < 24; x += 4) rect(p, "#657c91", x, y + 1, 2, 2);
+      if (kind === "network")
+        for (let x = 13; x < 23; x += 2) rect(p, "#82a597", x, y + 2, 1, 2);
+    }
+  } else if (kind === "vending") {
+    rect(p, "#454c68", 4, 7, 19, 23);
+    rect(p, "#f2d09b", 5, 8, 17, 20);
+    const cans = ["#a15c64", "#659283", "#ab7b50", "#736e9b"];
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 4; i++) {
+        rect(p, cans[(i + j) % 4], 6 + i * 4, 10 + j * 6, 3, 4);
+        rect(p, "#f6ecc8", 6 + i * 4, 10 + j * 6, 3, 1);
+      }
+    rect(p, "#22304a", 7, 35, 16, 5);
+    rect(p, "#fae6af", 24, 17, 3, 6);
+  } else {
+    rect(p, shell, 5, 7, 21, 30);
+    if (kind === "cooling") {
+      rect(p, "#244e59", 6, 12, 19, 19);
+      for (let i = 0; i < 7; i++) rect(p, "#96b4ac", 7, 13 + i * 2, 17, 1);
+      rect(p, "#f9bc78", 10, 34, 12, 2);
+    } else {
+      rect(p, "#303751", 7, 11, 14, 8);
+      rect(p, kind === "power" ? "#f7bb76" : "#8ac1a4", 9, 13, 9, 3);
+      rect(p, "#dbd3ba", 8, 26, 12, 6);
+      rect(p, "#7c686d", 9, 28, 10, 1);
+      rect(p, "#dfc08a", 22, 22, 2, 10);
+      if (kind === "ups")
+        for (let y = 35; y < 43; y += 2) rect(p, "#c1a3ac", 7, y, 17, 1);
+    }
+  }
+  return texture(c);
 }
