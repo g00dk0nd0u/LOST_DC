@@ -39,6 +39,7 @@ const effects: Record<
     wave: "triangle",
     level: 0.32,
   },
+  lost: { notes: [69, 64], length: 0.11, wave: "triangle", level: 0.18 },
   tag: { notes: [54, 47, 39], length: 0.09, wave: "triangle", level: 0.34 },
   item: { notes: [67, 72, 79], length: 0.085, wave: "triangle", level: 0.32 },
   dialogue: { notes: [72], length: 0.047, wave: "triangle", level: 0.2 },
@@ -59,8 +60,12 @@ export class Audio {
   muted = true;
   volume = 0.48;
 
+  get running() {
+    return this.context?.state === "running";
+  }
+
   async unlock() {
-    if (this.muted) return;
+    if (this.muted || this.running) return;
     try {
       if (!this.context) {
         this.context = new AudioContext();

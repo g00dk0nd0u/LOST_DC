@@ -3,7 +3,7 @@ export const SIM = {
   gameMinutesPerSecond: 3,
   startMinute: 19 * 60 + 14,
   generatorMinutes: 72 * 60,
-  walk: 2.9,
+  walk: 3.4,
   run: 4.8,
   doorSeconds: 7,
   rechargeMinutes: 12,
@@ -22,7 +22,9 @@ export const difficulty = {
     drain: 1.35,
     runDrain: 18,
     recover: 18,
-    pursuit: 0.92,
+    pursuit: 0.93,
+    reaction: 0.48,
+    tagGrace: 2.1,
     notice: 0.76,
     damage: 20,
     search: 3.2,
@@ -34,7 +36,9 @@ export const difficulty = {
     drain: 2.1,
     runDrain: 23,
     recover: 14,
-    pursuit: 1.06,
+    pursuit: 1,
+    reaction: 0.34,
+    tagGrace: 1.8,
     notice: 1.15,
     damage: 34,
     search: 4.6,
@@ -42,3 +46,17 @@ export const difficulty = {
   },
 } as const;
 export type Difficulty = keyof typeof difficulty;
+
+export const CHASE = {
+  acceleration: 6.8,
+  braking: 10.5,
+  bodyTurn: 5.2,
+  lampTurn: 3.25,
+  patrolSweep: 0.82,
+  patrolTempo: 1.75,
+  searchSweep: 1.55,
+  searchTempo: 2.1,
+  investigateLimit: 2.35,
+  tagReach: 0.75,
+  tagPause: 0.35,
+} as const;

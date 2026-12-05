@@ -288,4 +288,5 @@ export const ui: Record<string, string> = {
     "GISは絶縁した区画を備えた開閉装置です。この区画はゲーム用の架空の設備です。",
   "The oil tank is the campus’s reserve. The game tracks its generator time as one shared countdown.":
     "燃料タンクは敷地の備蓄です。ゲーム内では非常用発電機の残り時間としてまとめて表示します。",
+  "… LOST SIGHT · SEARCHING": "… 見失った　捜索中",
 };

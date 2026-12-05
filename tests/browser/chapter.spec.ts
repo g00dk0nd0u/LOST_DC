@@ -240,7 +240,12 @@ test("live discovery, regional escalation, escape and capture retry", async ({
     await p.evaluate(() => {
       const g = (window as any).__game;
       g.setState({ x: 13.75, z: 11, stage: 1, hp: 82 });
-      Object.assign(g.guard, { x: 18, z: 11, heading: -Math.PI / 2 });
+      Object.assign(g.guard, {
+        x: 18,
+        z: 11,
+        heading: -Math.PI / 2,
+        facing: -Math.PI / 2,
+      });
     });
     await expect(p.locator("#alert")).toContainText("RUN", { timeout: 12000 });
     expect(
@@ -250,18 +255,17 @@ test("live discovery, regional escalation, escape and capture retry", async ({
             .length,
       ),
     ).toBeGreaterThan(3);
-    // Use the actual canvas destination/pointer handler to run a route into refuge.
+    // Walk the actual tap route at normal speed. No sprint or simulated time skips.
     const target = await p.evaluate(() =>
       (window as any).__game.screen({ x: 5, z: 7.5 }),
     );
     await p.touchscreen.tap(target[0], target[1]);
-    await runRoute(p);
-    await p.evaluate(() => {
-      const g = (window as any).__game;
-      for (let i = 0; i < 46; i++) g.step(1 / 30);
-    });
     await expect(p.locator("#alert")).toContainText("CLEAR", {
-      timeout: 10000,
+      timeout: 18000,
+    });
+    expect(await p.evaluate(() => (window as any).__game.state)).toMatchObject({
+      hp: 82,
+      stamina: 100,
     });
     await p.evaluate(() => {
       const g = (window as any).__game;
@@ -284,6 +288,125 @@ test("live discovery, regional escalation, escape and capture retry", async ({
     });
     await p.reload();
     await expect(p.locator("#objective")).toContainText("Return to Mara");
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("an enabled-audio save wakes on the first trusted touch after resuming", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const p = await context.newPage();
+    const running = () => p.evaluate(() => (window as any).__game.audioRunning);
+    await p.goto("/?test=1");
+    await p.locator("#opening-sound").tap();
+    await expect.poll(running).toBe(true);
+    await p.getByRole("button", { name: "Begin the last shift" }).tap();
+    await briefing(p);
+    await p.reload();
+    await expect(p.locator("#objective")).toContainText("Restore");
+    expect(await running()).toBe(false);
+    await p.evaluate(() =>
+      window.dispatchEvent(
+        new PointerEvent("pointerup", { pointerType: "touch" }),
+      ),
+    );
+    expect(await running()).toBe(false);
+    await p.getByRole("button", { name: "Toggle night vision" }).tap();
+    await expect.poll(running).toBe(true);
+  } finally {
+    await context.close();
+  }
+});
+
+async function pixelLuminance(page: Page, points: [number, number][]) {
+  const png = (await page.screenshot()).toString("base64");
+  return page.evaluate(
+    async ({ png, points }) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch(`data:image/png;base64,${png}`)).blob(),
+      );
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const pixels = canvas.getContext("2d")!;
+      pixels.drawImage(bitmap, 0, 0);
+      return points.map(([x, y]) => {
+        const data = pixels.getImageData(
+          Math.round(x) - 1,
+          Math.round(y) - 1,
+          3,
+          3,
+        ).data;
+        let luminance = 0;
+        for (let i = 0; i < data.length; i += 4)
+          luminance +=
+            data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
+        return luminance / 9;
+      });
+    },
+    { png, points },
+  );
+}
+
+test("flashlight paints the near floor and wall but cannot light or detect behind it", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const p = await context.newPage(),
+      errors = errorsOn(p);
+    await begin(p);
+    await briefing(p);
+    const { points, seen } = await p.evaluate(async () => {
+      const g = (window as any).__game;
+      const path = "/src/game/chase.ts";
+      const { detects } = await import(path);
+      const samples = [
+        { x: 13.6, z: 9.55 },
+        { x: 13, z: 9.12 },
+        { x: 13, z: 6.8 },
+      ];
+      g.freeze();
+      g.setState({ x: 19.5, z: 11, stage: 1 });
+      g.resetChase();
+      for (const e of g.chase.enemies) e.active = e === g.guard;
+      Object.assign(g.guard, { x: 13, z: 11, heading: Math.PI });
+      g.renderFrame();
+      return {
+        points: samples.map((point, i) =>
+          g.screen(point, i === 1 ? 1.1 : 0.02),
+        ),
+        seen: samples.map((point) => detects(g.guard, point, [], false)),
+      };
+    });
+    const lit = await pixelLuminance(p, points);
+    await p.evaluate(() => {
+      const g = (window as any).__game;
+      g.guard.heading = 0;
+      g.renderFrame();
+    });
+    const dark = await pixelLuminance(p, points);
+    expect(seen).toEqual([true, true, false]);
+    expect(lit[0] - dark[0], `near floor ${lit} vs ${dark}`).toBeGreaterThan(
+      10,
+    );
+    expect(lit[1] - dark[1], `wall face ${lit} vs ${dark}`).toBeGreaterThan(8);
+    expect(
+      Math.abs(lit[2] - dark[2]),
+      `behind wall ${lit} vs ${dark}`,
+    ).toBeLessThan(2);
     expect(errors).toEqual([]);
   } finally {
     await context.close();

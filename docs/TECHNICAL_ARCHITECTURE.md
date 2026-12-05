@@ -33,6 +33,8 @@ Fixed 30 Hz accumulator, capped wall-clock delta, frame-independent velocities/r
 
 Navigation is a bounded uniform-cost search on a 0.5-unit grid. Maps are small; searches run on destination changes, never each frame. Grid endpoints are checked against expanded rectangular collision solids. Axis-separated movement allows sliding along walls. Characters do not block the player's navigation in M1. More complex floors will need navigation regions and level transitions.
 
+M1.2 seeds the navigation grid from a clear segment connecting the player's actual position to a free node. A single flashlight descriptor supplies world origin, direction, range and cutoff to the simulation and WebGL shader. The renderer supplies nearby occluder rectangles through a float data texture and intersects them per fragment. Raised surfaces receive light on the nearest face. Floor visibility uses the same footprint and endpoint convention as sight tests. Human turns are rate-limited, and search can only work from the last visible position. Audio settings persist across reloads. Trusted first touch, click or key activation resumes enabled audio.
+
 ## Persistence
 
 Version 2 uses `last-shift.save.v2` and reads the previous key when necessary. Migration converts the old elapsed seconds to the game minutes shown by the former UI, recomputes fuel from the unified clock and preserves chapter progress, inventory, transcripts and resources. When added obstacles cover an old coordinate, the migrated arrival position is Reception. The active chase and temporary doors reset on reload. Language and sound settings use separate keys. Transcripts store English source content and localize on display, so no parallel save files are needed.

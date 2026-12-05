@@ -21,6 +21,7 @@ import {
   tickChase,
   detects,
   beamPoint,
+  pursuitSpeed,
   distractDog,
   toggleDoor,
   roomStatus,
@@ -137,6 +138,20 @@ describe("opening chapter, resources and recovery", () => {
   });
 });
 describe("navigation, doors and occlusion", () => {
+  it("seeds a walk from clear space even when rounding would start inside the reception desk", () => {
+    const origin = { x: 1, z: 3.7 };
+    expect(blocked(origin.x, origin.z)).toBe(false);
+    expect(blocked(1, 3.5)).toBe(true);
+    const route = pathfind([origin.x, origin.z], [5, 7]);
+    expect(route.at(-1)).toEqual([5, 7]);
+    let from = origin;
+    for (const [x, z] of route) {
+      expect(blocked(x, z)).toBe(false);
+      expect(clearLine(from, { x, z }, [], 0.24)).toBe(true);
+      from = { x, z };
+    }
+  });
+
   it("prevents fast movement through walls and connects every room", () => {
     const s = fresh();
     move(s, -14, 0);
@@ -213,8 +228,78 @@ describe("navigation, doors and occlusion", () => {
     e.heading = Math.PI;
     expect(detects(e, { x: 13, z: 7 }, [], false)).toBe(false);
   });
+
+  it("shields players from a flashlight behind equipment or a closed door", () => {
+    const c = createChase();
+    const e = c.enemies[0];
+    Object.assign(e, { x: 34, z: 10, heading: Math.PI });
+    expect(detects(e, { x: 34, z: 9.2 }, [], false)).toBe(true);
+    expect(detects(e, { x: 34, z: 6.7 }, [], false)).toBe(false);
+    Object.assign(e, { x: 32, z: 11, heading: -Math.PI / 2 });
+    const player = { x: 28, z: 11 };
+    expect(detects(e, player, [], false)).toBe(true);
+    expect(toggleDoor(c, "hall-front", player)).toBe(true);
+    expect(detects(e, player, c.obstacles, false)).toBe(false);
+  });
 });
 describe("visitor chase", () => {
+  it("keeps every human slower than walking and Mugi faster in both modes", () => {
+    const foes = createChase().enemies;
+    for (const mode of ["story", "survival"] as const) {
+      for (const e of foes) {
+        const speed = pursuitSpeed(e, mode);
+        if (e.spec.id === "dog") expect(speed).toBeGreaterThan(SIM.walk);
+        else expect(speed).toBeLessThan(SIM.walk);
+        expect(speed).toBeLessThan(SIM.run);
+      }
+    }
+  });
+
+  it("takes time to notice, reacts before moving and searches the last seen spot", () => {
+    const c = createChase(),
+      s = { ...fresh(), x: 16.5, z: 11, stage: 1 },
+      e = c.enemies[0];
+    Object.assign(e, {
+      x: 18,
+      z: 11,
+      facing: -Math.PI / 2,
+      heading: -Math.PI / 2,
+    });
+    elapsed(c, s, 0.37);
+    expect(e.mode).toBe("suspicious");
+    for (let i = 0; i < 60 && !c.pursuing; i++)
+      tickChase(c, s, SIM.step, false);
+    expect(e.mode).toBe("pursuit");
+    expect(e.reaction).toBe(difficulty.story.reaction);
+    expect(e.speed).toBe(0);
+    const memory = { x: s.x, z: s.z };
+    s.x = 27;
+    elapsed(c, s, 0.1);
+    expect(e.memory).toEqual(memory);
+    expect(e.mode).toBe("search");
+    expect(c.pursuing).toBe(false);
+    elapsed(c, s, 8);
+    expect(["return", "wander"]).toContain(e.mode);
+    expect(c.contact).toBe(false);
+  });
+
+  it("gives overlapping enemies one shared recovery window after a tag", () => {
+    const c = createChase(),
+      s = { ...fresh("survival"), x: 16, z: 11, stage: 1 };
+    for (const e of c.enemies.slice(0, 3))
+      Object.assign(e, {
+        x: 16.55,
+        z: 11,
+        active: true,
+        heading: -Math.PI / 2,
+        mode: "pursuit",
+      });
+    const hp = s.hp;
+    elapsed(c, s, 0.5);
+    expect(s.hp).toBe(hp - difficulty.survival.damage);
+    expect(s.stamina).toBe(100);
+  });
+
   it.each([
     [0.37, "suspicious"],
     [0.85, "alert"],

@@ -64,3 +64,13 @@ After `npm run build`, run `npm run test:pages`. This serves only `/LOST_DC/` an
 - The campus test walks through the yard gate, uses both staircases, visits the second-floor mechanical room and resumes on the third-floor terrace.
 
 See [the M1.1 comparison and actual gameplay captures](m11/README.md).
+
+## M1.2 stealth regressions
+
+- Assert that a walk can start beside the Reception desk when the rounded grid cell is blocked.
+- Compare sampled Chromium pixels with detection in the same world coordinates. The beam brightens the near floor and wall face while the far side stays dark. Unit sight tests cover all headings, rack occlusion and closed doors.
+- Check suspicion decay, reaction delay, last-sighting memory, return to patrol, chase speeds, Mugi's audible range and a shared tag cooldown.
+- Use a real mobile canvas tap and normal game time to escape pursuit on foot. Exercise capture, retry, save/load, multi-touch and completion in the browser suite.
+- Resume a save with audio enabled, verify that a synthetic event cannot unlock sound, and use the first trusted touch to wake Web Audio.
+
+See [captures, timing and limitations](m12/README.md).

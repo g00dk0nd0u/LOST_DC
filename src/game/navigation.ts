@@ -4,13 +4,31 @@ export function pathfind(
   to: [number, number],
   extra: readonly Rect[] = [],
 ): [number, number][] {
-  const size = 0.5,
-    key = (x: number, z: number) => `${x},${z}`,
-    sx = Math.round(from[0] / size),
-    sz = Math.round(from[1] / size),
-    tx = Math.round(to[0] / size),
+  const size = 0.5;
+  const key = (x: number, z: number) => `${x},${z}`;
+  const origin = { x: from[0], z: from[1] };
+  const rounded = [Math.round(origin.x / size), Math.round(origin.z / size)];
+  const tx = Math.round(to[0] / size),
     tz = Math.round(to[1] / size);
   if (blocked(tx * size, tz * size, radius, extra)) return [];
+  // A legal world position can round inside a cabinet or a closed doorway.
+  // Connect the exact starting point to a clear grid node before traversing edges.
+  let seed: { x: number; z: number; d: number } | undefined;
+  for (let dz = -2; dz <= 2; dz++)
+    for (let dx = -2; dx <= 2; dx++) {
+      const x = rounded[0] + dx,
+        z = rounded[1] + dz;
+      const point = { x: x * size, z: z * size };
+      const d = (point.x - origin.x) ** 2 + (point.z - origin.z) ** 2;
+      if (
+        (!seed || d < seed.d) &&
+        !blocked(point.x, point.z, radius, extra) &&
+        clearLine(origin, point, extra, radius)
+      )
+        seed = { x, z, d };
+    }
+  if (!seed) return [];
+  const { x: sx, z: sz } = seed;
   const open = [[sx, sz]],
     seen = new Set([key(sx, sz)]),
     prev = new Map<string, [number, number]>();
@@ -54,6 +72,7 @@ export function pathfind(
     out.push([x * size, z * size]);
     [x, z] = prev.get(key(x, z))!;
   }
+  if (seed.d > 1e-8) out.push([sx * size, sz * size]);
   out.reverse();
   const points: [number, number][] = [];
   let start = from;
@@ -65,7 +84,7 @@ export function pathfind(
         { x: start[0], z: start[1] },
         { x: out[j][0], z: out[j][1] },
         extra,
-        radius + 0.015,
+        radius,
       )
     )
       j--;
