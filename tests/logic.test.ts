@@ -18,6 +18,7 @@ import {
 import { SIM, difficulty } from "../src/game/tuning";
 import {
   createChase,
+  dawnPatrols,
   tickChase,
   detects,
   beamPoint,
@@ -107,7 +108,7 @@ describe("opening chapter, resources and recovery", () => {
     };
     const migrated = decode(JSON.stringify(old));
     expect(migrated).toMatchObject({
-      version: 2,
+      version: 3,
       elapsed: 10,
       stage: 3,
       choice: "team",
@@ -164,7 +165,11 @@ describe("navigation, doors and occlusion", () => {
           ? [66.5, 9.5]
           : area === "third"
             ? [117, 9.5]
-            : [5, 7];
+            : area === "lower"
+              ? [155.5, 8.5]
+              : area === "memory"
+                ? [191.5, 7.5]
+                : [5, 7];
       const path = pathfind(origin, r.entry);
       expect(path.length, r.name).toBeGreaterThan(0);
       expect(path.at(-1)).toEqual(r.entry.map((v) => Math.round(v * 2) / 2));
@@ -416,4 +421,183 @@ it("translates every opening scene, chapter objective and dialogue branch withou
     expect(translate(source, "ja"), source).not.toBe(source);
     expect(translate(source, "en")).toBe(source);
   }
+});
+
+it("migrates the M1.2 checkpoint and preserves campaign choices and finale on reload", async () => {
+  const { advanceChapter, goal, takeChoice, chooseEnding, options } =
+    await import("../src/game/campaign");
+  const legacy = { ...fresh(), version: 2, stage: 4, choice: "neighbors" };
+  const s = decode(JSON.stringify(legacy))!;
+  expect(s.campaign.day).toBe(1);
+  expect(s.choice).toBe("neighbors");
+  while (advanceChapter(s)) {
+    while (goal(s)?.choices.length) expect(takeChoice(s, 0)).toBeTruthy();
+  }
+  expect(s.campaign.day).toBe(7);
+  expect(options(s)).toEqual(["convoy", "listen", "partial"]);
+  expect(chooseEnding(s, "air")).toBe(false);
+  expect(chooseEnding(s, "listen")).toBe(true);
+  expect(decode(JSON.stringify(s))!.campaign).toEqual(s.campaign);
+});
+
+it("shed loads at 72 hours, exhaust finite reserves, and restore supply only on the restart ending", async () => {
+  const { facility } = await import("../src/game/facility");
+  const { finishEnding } = await import("../src/game/campaign");
+  const { spendTime } = await import("../src/game/state");
+  const s = fresh();
+  s.stage = 4;
+  s.campaign.day = 3;
+  s.campaign.flags.push("reserve-cool");
+  spendTime(s, 72 * 60);
+  expect(facility(s)).toMatchObject({
+    fuelHours: 0,
+    backupHours: 22,
+    source: "reserve",
+    essentials: true,
+    communications: false,
+    cooling: true,
+    it: false,
+  });
+  spendTime(s, 22 * 60);
+  expect(facility(s)).toMatchObject({
+    source: "offline",
+    backupHours: 0,
+    essentials: false,
+    it: false,
+    recovery: false,
+  });
+  expect(failure(s)).toBeNull();
+  s.campaign.day = 7;
+  s.campaign.beat = 2;
+  expect(decode(JSON.stringify(s))).toBeNull();
+  s.campaign.ending = "restart";
+  expect(facility(s).source).toBe("offline");
+  expect(finishEnding(s)).toBe(true);
+  expect(finishEnding(s)).toBe(false);
+  expect(facility(s)).toMatchObject({
+    source: "external",
+    it: true,
+    communications: true,
+    cooling: true,
+  });
+  expect(decode(JSON.stringify(s))).toEqual(s);
+  s.stage = 2;
+  expect(decode(JSON.stringify(s))).toBeNull();
+});
+
+it("uses full-length arrangements for the core score", async () => {
+  const { arrange, score, sections } = await import("../src/data/score");
+  for (const mood of [
+    "title",
+    "rain",
+    "explore",
+    "suspicion",
+    "pursuit",
+    "rest",
+    "ethan",
+    "lower",
+    "array",
+    "dawn",
+  ] as const) {
+    const length = sections(mood).length * score[mood].melody.length;
+    expect(length * score[mood].beat, mood).toBeGreaterThanOrEqual(27);
+    expect(arrange(mood, 0)).toEqual(arrange(mood, length));
+    expect(arrange(mood, 0)).not.toEqual(arrange(mood, 16));
+  }
+});
+
+it("keeps a delayed chapter at the next actual dawn and spends fuel only on the campus clock", async () => {
+  const { advanceChapter } = await import("../src/game/campaign");
+  const { facility, circuitLevel } = await import("../src/game/facility");
+  const { spendTime } = await import("../src/game/state");
+  const s = fresh("survival");
+  s.stage = 4;
+  s.campaign.day = 2;
+  s.campaign.beat = 2;
+  spendTime(s, 72 * 60);
+  expect(clock(s)).toMatchObject({ day: 4, time: "19:14" });
+  expect(facility(s).source).toBe("offline");
+  expect(advanceChapter(s)).toBe(true);
+  expect(s.campaign.day).toBe(3);
+  expect(clock(s)).toMatchObject({ day: 5, time: "7:00" });
+  const before = s.elapsed;
+  s.x = 194.5;
+  s.z = 5.5;
+  s.night = true;
+  const battery = s.battery;
+  const food = s.campaign.food;
+  advance(s, 360, true, true);
+  expect(s.elapsed).toBe(before);
+  expect(s.battery).toBe(battery);
+  expect(s.campaign.food).toBe(food);
+  s.x = 5;
+  s.z = 16;
+  advance(s, 240, false, false);
+  const power = facility(s);
+  expect(power).toMatchObject({
+    fuelHours: 0,
+    backupHours: 0,
+    it: false,
+    communications: false,
+  });
+  expect(circuitLevel(power, "essential")).toBe(0);
+  expect(circuitLevel(power, "independent")).toBe(1);
+});
+
+it("keeps story records available without restarting IT or implying a live radio", async () => {
+  const { chapters, taskWithPower } = await import("../src/data/campaign");
+  const { facility } = await import("../src/game/facility");
+  const s = fresh();
+  s.stage = 4;
+  s.elapsed = 7000;
+  s.campaign.day = 3;
+  const power = facility(s);
+  expect(taskWithPower(chapters[3].tasks[1], 3, power).scene[0]).toContain(
+    "recording",
+  );
+  expect(
+    taskWithPower(chapters[6].tasks[1], 6, power).choices[2].text[0],
+  ).toContain("runner");
+  const copy = taskWithPower(chapters[3].tasks[1], 3, power, true);
+  expect(copy.scene[0]).toContain("lounge table");
+  expect(copy.choices.map(({ flag }) => flag)).toEqual(
+    chapters[3].tasks[1].choices.map(({ flag }) => flag),
+  );
+});
+
+it("changes campus patrols after the third chapter and keeps unrelated floors out of pursuit", async () => {
+  const { patrolRoute } = await import("../src/game/chase");
+  const c = createChase();
+  const koga = c.enemies[0];
+  expect(patrolRoute(koga, 4)).not.toEqual(patrolRoute(koga, 3));
+  const s = fresh();
+  s.stage = 4;
+  s.campaign.day = 5;
+  s.choice = "neighbors";
+  s.x = 194.5;
+  s.z = 5.5;
+  const hp = s.hp;
+  elapsed(c, s, 12);
+  expect(koga.active).toBe(false);
+  expect(c.contact).toBe(false);
+  expect(s.hp).toBe(hp);
+});
+
+it("starts the third morning with separate patrols and keeps Jun on passenger duty after the agreement", async () => {
+  const { takeChoice } = await import("../src/game/campaign");
+  const c = dawnPatrols(3);
+  const collector = c.enemies.find(({ spec }) => spec.id === "thief")!;
+  const mugi = c.enemies.find(({ spec }) => spec.id === "dog")!;
+  expect(c.heat).toEqual([0, 0]);
+  expect(c.shield).toBe(0);
+  expect(collector).toMatchObject({ x: 40, z: 9.3, mode: "wander" });
+  expect(mugi).toMatchObject({ x: 33, z: 6, active: true });
+  expect(detects(collector, { x: 34, z: 10 }, c.obstacles, false)).toBe(false);
+  const s = fresh();
+  s.stage = 4;
+  s.campaign.day = 3;
+  takeChoice(s, 0);
+  c.heat[1] = 1;
+  tickChase(c, s, SIM.step, false);
+  expect(c.enemies.find(({ spec }) => spec.id === "punk")?.active).toBe(false);
 });

@@ -96,6 +96,44 @@ function hair(p: Paint, a: Palette, back: boolean) {
       ])
         rect(p, "#63516a", x, y, 3, 2);
       break;
+    case "ethan":
+      poly(
+        p,
+        ink,
+        [
+          3, 14, 4, 7, 9, 3, 15, 4, 19, 1, 26, 5, 28, 12, 22, 14, 20, 8, 14, 9,
+          9, 15,
+        ],
+      );
+      poly(
+        p,
+        c,
+        [
+          4, 12, 6, 7, 10, 5, 15, 6, 20, 3, 25, 6, 26, 9, 21, 9, 19, 7, 13, 9,
+          9, 12,
+        ],
+      );
+      rect(p, "#c39977", 19, 4, 5, 2);
+      break;
+    case "lina":
+      poly(
+        p,
+        ink,
+        [
+          3, 18, 4, 8, 10, 3, 23, 3, 28, 8, 29, 22, 24, 24, 21, 18, 23, 10, 13,
+          8, 9, 12, 8, 23, 4, 23,
+        ],
+      );
+      poly(
+        p,
+        c,
+        [
+          4, 17, 6, 8, 12, 4, 22, 5, 27, 10, 27, 22, 24, 22, 23, 12, 19, 8, 12,
+          9, 8, 16, 7, 22, 5, 22,
+        ],
+      );
+      rect(p, "#bf866a", 22, 10, 4, 2);
+      break;
     case "eli":
       poly(p, ink, [4, 10, 6, 5, 11, 2, 22, 2, 27, 7, 28, 11, 17, 12, 5, 11]);
       poly(p, "#8c8bac", [6, 8, 10, 3, 21, 3, 25, 7, 25, 9, 9, 9]);
@@ -213,7 +251,7 @@ function head(p: Paint, a: Palette, facing: number, shock: boolean) {
   }
 }
 function dog(p: Paint, frame: number, facing: number) {
-  const hop = frame === 2 || frame === 4 ? 1 : 0;
+  const hop = [2, 4, 8].includes(frame) ? 1 : frame === 9 ? 2 : 0;
   p.save();
   p.translate(0, -hop);
   poly(
@@ -263,9 +301,9 @@ function sprite(p: Paint, a: Palette, facing: number, frame: number) {
     p.restore();
     return;
   }
-  const stride =
-    frame === 1 ? 1 : frame === 2 ? -1 : frame === 3 ? 3 : frame === 4 ? -3 : 0;
-  p.translate(0, frame === 0 || frame === 1 || frame === 3 ? 0 : -1);
+  const stride = [0, 2, -2, 4, -4, 0, 1, -1, 2, -2][frame] ?? 0;
+  const spring = frame === 8 || frame === 9;
+  p.translate(spring && facing === 1 ? 1 : 0, spring ? -2 : frame % 2 ? -1 : 0);
   rect(p, ink, 7, 26, 7, 5);
   rect(p, ink, 18, 26, 7, 5);
   rect(p, "#444260", 8, 26, 6, 4);
@@ -298,6 +336,16 @@ function sprite(p: Paint, a: Palette, facing: number, frame: number) {
   if (a.id === "punk") {
     rect(p, "#edbc54", 24, 17, 2, 3);
     rect(p, "#ef78a0", 6, 22, 2, 4);
+  }
+  if (a.id === "player" && facing !== 2) {
+    rect(p, "#25334b", 9, 21, 13, 1);
+    rect(p, "#96ceb4", 10, 22, 3, 3);
+    rect(p, "#294856", 19, 20, 3, 7);
+    rect(p, "#ffd484", 20, 25, 2, 2);
+  }
+  if (a.id === "ethan") {
+    rect(p, "#d3c49b", 9, 20, 4, 6);
+    rect(p, "#5b584f", 18, 21, 2, 6);
   }
   head(p, a, facing, frame === 5);
   if (frame === 5) {
@@ -369,11 +417,12 @@ export function portrait(a: Palette, surprised = false) {
 }
 
 export function spriteAtlas(people: Palette[]) {
-  const c = canvas(32 * 6, 32 * 4 * people.length),
+  const frames = 10;
+  const c = canvas(32 * frames, 32 * 4 * people.length),
     p = c.getContext("2d")!;
   people.forEach((a, i) => {
     for (let direction = 0; direction < 4; direction++)
-      for (let f = 0; f < 6; f++) {
+      for (let f = 0; f < frames; f++) {
         p.save();
         p.translate(f * 32, (i * 4 + direction) * 32);
         sprite(p, a, direction, f);
@@ -384,10 +433,10 @@ export function spriteAtlas(people: Palette[]) {
   return (index: number) => {
     const t = shared.clone();
     t.needsUpdate = true;
-    t.repeat.set(1 / 6, 1 / (4 * people.length));
+    t.repeat.set(1 / frames, 1 / (4 * people.length));
     const set = (direction: number, frame: number) =>
       t.offset.set(
-        frame / 6,
+        frame / frames,
         1 - (index * 4 + direction + 1) / (people.length * 4),
       );
     set(0, 0);
@@ -444,6 +493,8 @@ export function equipmentFace(kind: string) {
   if (["server", "gpu", "network", "rack"].includes(kind)) {
     rect(p, kind === "gpu" ? "#edb377" : "#9cbfb1", 4, 5, 22, 2);
     for (let y = 10; y < 42; y += 5) {
+      for (let x = 12; x < 24; x += 2)
+        if ((x + y) % 3) rect(p, "#46566f", x, y + 3, 1, 1);
       rect(p, "#222941", 5, y, 20, 4);
       rect(p, "#637589", 6, y, 16, 1);
       rect(p, kind === "gpu" ? "#d4a66b" : "#70b6a6", 7, y + 2, 2, 1);

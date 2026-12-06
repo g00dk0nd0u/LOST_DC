@@ -263,7 +263,9 @@ test("live discovery, regional escalation, escape and capture retry", async ({
     await expect(p.locator("#alert")).toContainText("CLEAR", {
       timeout: 18000,
     });
-    const { hp, stamina } = await p.evaluate(() => (window as any).__game.state);
+    const { hp, stamina } = await p.evaluate(
+      () => (window as any).__game.state,
+    );
     // A second visitor may cross the route. A single tag must not prevent a walking escape.
     expect(hp).toBeGreaterThanOrEqual(62);
     expect(stamina).toBe(100);
@@ -537,6 +539,49 @@ test("crosses the campus gate and uses both staircases through the touch map", a
     await p.reload();
     await expect(p.locator("#location")).toContainText("3F · TERRACE");
     expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("audio gain restores after repeated mute and resumes saved preferences", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const p = await context.newPage();
+    const gain = () => p.evaluate(() => (window as any).__game.audioGain ?? 0);
+    await begin(p);
+    await p.getByRole("button", { name: "Pause game" }).tap();
+    for (let i = 0; i < 2; i++) {
+      await p.locator("#audio").tap();
+      await expect.poll(gain).toBeGreaterThan(0.4);
+      await p.locator("#audio").tap();
+      await expect.poll(gain).toBeLessThan(0.005);
+    }
+    await p.locator("#audio").tap();
+    for (const [selector, value] of [
+      ["#volume", 45],
+      ["#bgm", 23],
+      ["#sfx", 67],
+    ] as const)
+      await p.locator(selector).evaluate((element, value) => {
+        const slider = element as HTMLInputElement;
+        slider.value = String(value);
+        slider.dispatchEvent(new Event("input", { bubbles: true }));
+      }, value);
+    await p.reload();
+    expect(await gain()).toBe(0);
+    await p.getByRole("button", { name: "Pause game" }).tap();
+    await expect.poll(gain).toBeGreaterThan(0.42);
+    await expect(p.locator("#bgm")).toHaveValue("23");
+    await expect(p.locator("#sfx")).toHaveValue("67");
+    await p.locator("#audio").tap();
+    await expect.poll(gain).toBeLessThan(0.005);
   } finally {
     await context.close();
   }

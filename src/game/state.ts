@@ -1,7 +1,11 @@
+import { areaAt } from "../data/campus";
+import { facility } from "./facility";
+import { newCampaign, validCampaign, type Campaign } from "./campaign";
 import { blocked, radius, type Point, type Rect } from "../data/world";
 import { difficulty, SIM, type Difficulty } from "./tuning";
 export type State = {
-  version: 2;
+  version: 3;
+  campaign: Campaign;
   difficulty: Difficulty;
   checkpointTime: number;
   relay: boolean;
@@ -24,7 +28,8 @@ export type State = {
   fuel: number;
 };
 export const fresh = (mode: Difficulty = "story"): State => ({
-  version: 2,
+  version: 3,
+  campaign: newCampaign(),
   difficulty: mode,
   checkpointTime: 0,
   relay: false,
@@ -57,7 +62,20 @@ export function advance(
   sprint: boolean,
 ) {
   const settings = difficulty[s.difficulty];
+  if (s.campaign.finished) return;
+  if (areaAt(s.x, s.z) === "memory") return;
   spendTime(s, dt * SIM.gameMinutesPerSecond);
+  if (s.campaign.day > 1 && moving) {
+    s.campaign.food = Math.max(
+      0,
+      s.campaign.food - dt * (sprint ? 0.22 : 0.065),
+    );
+    s.campaign.fatigue = Math.min(
+      100,
+      s.campaign.fatigue + dt * (sprint ? 0.31 : 0.09),
+    );
+  }
+  const wear = s.campaign.food < 15 || s.campaign.fatigue > 80;
   if (s.night) {
     s.nvUsed = true;
     s.battery = Math.max(0, s.battery - settings.drain * dt);
@@ -68,13 +86,17 @@ export function advance(
     Math.min(
       100,
       s.stamina +
-        (moving && sprint ? -settings.runDrain : settings.recover) * dt,
+        (moving && sprint
+          ? -settings.runDrain
+          : settings.recover * (wear ? 0.6 : 1)) *
+          dt,
     ),
   );
 }
 export function spendTime(s: State, minutes: number) {
+  if (s.campaign.finished) return;
   s.elapsed += minutes;
-  s.fuel = Math.max(0, SIM.generatorMinutes - s.elapsed) / 60;
+  s.fuel = facility(s).fuelHours;
 }
 export function clock(s: State) {
   const minute = Math.floor(SIM.startMinute + s.elapsed);
@@ -104,7 +126,12 @@ export function recharge(s: State) {
   spendTime(s, SIM.rechargeMinutes);
 }
 export function failure(s: State) {
-  return s.hp <= 0 ? "captured" : s.fuel <= 0 && s.stage < 2 ? "power" : null;
+  if (s.campaign.finished) return null;
+  return s.hp <= 0
+    ? "captured"
+    : !facility(s).essentials && s.stage < 2
+      ? "power"
+      : null;
 }
 export function retry(
   s: State,
@@ -139,7 +166,8 @@ export function recover(s: State) {
   s.recovered = true;
   if (s.stage === 3) s.stage = 4;
 }
-const SAVE = "last-shift.save.v2";
+const SAVE = "last-shift.save.v3";
+const PREVIOUS_SAVE = "last-shift.save.v2";
 const LEGACY_SAVE = "last-shift.save.v1";
 export function save(s: State) {
   try {
@@ -152,18 +180,21 @@ export function save(s: State) {
 export function decode(raw: string): State | null {
   try {
     const parsed = JSON.parse(raw);
-    if (!parsed || ![1, 2].includes(parsed.version)) return null;
+    if (!parsed || ![1, 2, 3].includes(parsed.version)) return null;
     const s =
       parsed.version === 1
         ? {
             ...fresh(),
             ...parsed,
-            version: 2,
+            version: 3,
             elapsed: parsed.elapsed / 15,
           }
-        : parsed;
+        : parsed.version === 2
+          ? { ...parsed, version: 3, campaign: newCampaign() }
+          : parsed;
     if (
-      s.version !== 2 ||
+      s.version !== 3 ||
+      !validCampaign(s.campaign, s.stage) ||
       !(s.difficulty === "story" || s.difficulty === "survival") ||
       !Number.isFinite(s.checkpointTime) ||
       s.checkpointTime < 0 ||
@@ -174,7 +205,7 @@ export function decode(raw: string): State | null {
       typeof s.relay !== "boolean" ||
       !Number.isFinite(s.x) ||
       !Number.isFinite(s.z) ||
-      (parsed.version === 2 && blocked(s.x, s.z)) ||
+      (parsed.version !== 1 && blocked(s.x, s.z)) ||
       !Number.isInteger(s.stage) ||
       s.stage < 0 ||
       s.stage > 4
@@ -200,7 +231,7 @@ export function decode(raw: string): State | null {
       return null;
     const v: State = { ...fresh(), ...s };
     if (blocked(v.x, v.z)) [v.x, v.z] = [5, 7];
-    spendTime(v, 0);
+    v.fuel = facility(v).fuelHours;
     for (const k of ["hp", "stamina", "battery"] as const)
       if (!Number.isFinite(v[k]) || v[k] < 0 || v[k] > 100) return null;
     return v;
@@ -210,7 +241,10 @@ export function decode(raw: string): State | null {
 }
 export function load() {
   try {
-    const raw = localStorage.getItem(SAVE) ?? localStorage.getItem(LEGACY_SAVE);
+    const raw =
+      localStorage.getItem(SAVE) ??
+      localStorage.getItem(PREVIOUS_SAVE) ??
+      localStorage.getItem(LEGACY_SAVE);
     return raw ? decode(raw) : null;
   } catch {
     return null;

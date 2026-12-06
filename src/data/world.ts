@@ -224,6 +224,7 @@ export function rayDistance(
   range: number,
   extra: readonly Rect[] = [],
   pad = 0,
+  staticBlockers: readonly Rect[] = solids,
 ) {
   let nearest = range;
   const endX = origin.x + dx * range,
@@ -234,7 +235,7 @@ export function rayDistance(
     maxZ = Math.max(origin.z, endZ);
   const ix = dx ? 1 / dx : 0,
     iz = dz ? 1 / dz : 0;
-  for (const group of [solids, extra])
+  for (const group of [staticBlockers, extra])
     for (const r of group) {
       const left = r.x - pad,
         right = r.x + r.w + pad,

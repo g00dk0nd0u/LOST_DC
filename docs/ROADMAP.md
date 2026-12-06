@@ -5,7 +5,7 @@
 | M0 Foundation | Implemented | Verify hosted CI on the initial pull request |
 | M1 Vertical slice | Implemented opening chapter | Continue mobile playtesting, Safari hardware profiling and character animation polish |
 | M1.2 Blackout stealth | Implemented | Tune first-play escape routes and profile sustained gameplay on iPhone |
-| M2 Expanded world | Planned | Data Hall, outdoors, roof and underground; level transitions; richer occlusion and route planning |
+| M2 Playable seven-day campaign | In review | Expand the art, score production, side activities, and tune the full route on physical phones |
 | M3 Survival/systems | Planned | Food/water/fatigue/morale, modeled load/cooling dependencies, broader encyclopedia, verified catalog |
 | M4 Narrative RPG | Planned | Days 2–7, personal quests, evidence/trust consequences, traitor consistency, rescue branches |
 | M5 Production | Planned | Original soundtrack, animation, accessibility, pooling/instancing, PWA/offline, regression and device matrix |
@@ -22,3 +22,5 @@ M1.1 adds a 20-room campus across three playable floors and five outdoor areas, 
 The next milestone begins with on-device performance and first-play pacing feedback. Days 2–7, larger facilities and underground areas, multi-day supply simulation, the wider rescue campaign and PWA installation remain future work.
 
 M1.2 adds occluded surface lighting and a shared flashlight sightline, patrol and search sweeps, finite tracking of last contact and walkable human chases. The opening story, campus, bilingual UI and save format carry forward. See [test results and gameplay](m12/README.md).
+
+See the [M2 narrative and provisional mystery](m2/NARRATIVE.md) and [campaign technical notes](m2/ARCHITECTURE.md).

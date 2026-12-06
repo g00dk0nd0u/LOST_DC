@@ -19,6 +19,7 @@ export type Decal = (
   h: number,
   art: T.Texture,
   turn?: number,
+  flat?: boolean,
 ) => void;
 
 export function sign(text: string, border = "#ddb584", bg = "#30324d") {
@@ -52,7 +53,33 @@ export function furniture(box: Box, decal: Decal, props: Prop[]) {
       c: string,
     ) => box(x + dx, y, z + dz, a, h, l, c);
     b(0, 0.026, 0.12, w + 0.15, 0.02, d + 0.19, "#2b2c48");
-    if (kind === "car") {
+    if (kind === "bearing") {
+      b(0, 0.13, 0, w, 0.21, d, "#575e78");
+      for (let i = 0; i < 5; i++)
+        b(
+          0,
+          0.28 + i * 0.13,
+          0,
+          w * 0.8,
+          0.095,
+          d * 0.8,
+          i % 2 ? "#766a88" : "#34364c",
+        );
+      b(0, 0.95, 0, w * 0.95, 0.22, d * 0.94, "#8791a3");
+      for (const dx of [-0.51, 0.51])
+        for (const dz of [-0.51, 0.51])
+          b(dx, 1.09, dz, 0.13, 0.11, 0.13, "#bca5aa");
+    } else if (kind === "bath") {
+      b(0, 0.2, 0, w, 0.33, d, "#a595a0");
+      b(0, 0.38, 0, w - 0.31, 0.024, d - 0.32, "#6d9b9e");
+      b(0, 0.41, 0, w * 0.7, 0.03, d * 0.55, "#83a9a7");
+      for (const edge of [-1, 1]) {
+        b(edge * w * 0.47, 0.45, 0, 0.19, 0.17, d, "#b5a1a5");
+        b(0, 0.45, edge * d * 0.45, w, 0.16, 0.18, "#b5a1a5");
+      }
+      for (const dx of [-0.9, 0.2, 0.9])
+        b(dx, 0.44, dx * 0.23, 0.47, 0.011, 0.037, "#b1d4c0");
+    } else if (kind === "car") {
       const paint = x < -20 ? "#7789a7" : "#b37475";
       b(0, 0.51, 0, w * 0.91, 0.65, d, paint);
       b(0, 0.94, -d * 0.12, w * 0.65, 0.55, d * 0.56, "#809bab");

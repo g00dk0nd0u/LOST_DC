@@ -1,3 +1,11 @@
+import {
+  circuitLevel,
+  facility,
+  type Circuit,
+  type Facility,
+} from "../game/facility";
+import { ArrayField } from "./array-field";
+import { finish, decorateLandmarks } from "./finishes";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
@@ -21,7 +29,11 @@ import {
   type Enemy,
 } from "../game/chase";
 import { SIM } from "../game/tuning";
-import { campusAreas, elevation, stairs } from "../data/campus";
+import { areaAt, campusAreas, elevation, stairs } from "../data/campus";
+import { Rain } from "./weather";
+import { goal } from "../game/campaign";
+import { endings } from "../data/campaign";
+import { campaignCast } from "../data/campaign-cast";
 import type { State } from "../game/state";
 import {
   canvas as artCanvas,
@@ -63,6 +75,8 @@ const tileColors: Record<string, string> = {
   corridor: "#9b91a6",
 };
 const marks = ["?", "!", "…"];
+const toneForGuest = (area: string) =>
+  area === "memory" ? "#f9deb8" : "#e2ccd0";
 const roomLight = {
   blackout: {
     ambient: 0.7,
@@ -126,16 +140,31 @@ export class View {
     tint: string;
     radius: number;
     intensity: number;
+    circuit: Circuit;
   }[] = [];
   private readonly playerTint = new T.Color();
   private cubeGeometry = new T.BoxGeometry();
   private planeGeometry = new T.PlaneGeometry();
   private decals: { matrix: T.Matrix4; art: T.Texture }[] = [];
-  private pools: T.BufferGeometry[] = [];
+  private pools = new Map<number, T.BufferGeometry[]>();
+  private poolMeshes = new Map<
+    number,
+    T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
+  >();
+  private readonly circuitLevels = { value: new T.Vector4(1, 1, 1, 1) };
+  private powerTone = "";
+  private readonly rackIndicators = new T.InstancedMesh(
+    new T.BoxGeometry(0.15, 0.042, 0.05),
+    new T.MeshBasicMaterial({ color: "#b0e7ba" }),
+    8,
+  );
   private materials = new Map<string, T.MeshLambertMaterial>();
   private boxes: { matrix: T.Matrix4; color: string; floor: number }[] = [];
-  private floorBatches: { mesh: T.InstancedMesh; floor: number }[] = [];
+  private floorBatches: { mesh: T.Mesh; floor: number }[] = [];
   private activeFloor = -1;
+  private renderScale = 1;
+  private renderBudget = 1 / 30;
+  private scaleCooldown = 0;
   private wallMaterial = this.surfaces.attach(
     new T.MeshLambertMaterial({ vertexColors: true }),
   );
@@ -147,12 +176,35 @@ export class View {
   private player: Figure;
   private relay: T.Sprite;
   private markMaterials = marks.map(flag);
-  private night = false;
+  private tone = "";
+  private readonly rain: Rain;
+  private readonly guests = new Map<string, Figure>();
+  private readonly field = new ArrayField();
+  private readonly beacon = new T.Sprite(flag("◆"));
   private first = true;
   private age = 0;
   private beamAge = 0;
 
   constructor(public canvas: HTMLCanvasElement) {
+    const rainCanvas = document.createElement("canvas");
+    rainCanvas.className = "rain-sheet";
+    rainCanvas.setAttribute("aria-hidden", "true");
+    canvas.after(rainCanvas);
+    this.rain = new Rain(rainCanvas);
+    this.beacon.scale.set(0.9, 0.9, 1);
+    this.scene.add(this.beacon, this.field);
+    const indicator = new T.Matrix4();
+    for (let i = 0; i < this.rackIndicators.count; ++i)
+      this.rackIndicators.setMatrixAt(
+        i,
+        indicator.makeTranslation(
+          34 + (i % 4) * 2,
+          2.05,
+          i < 4 ? 4.725 : 8.725,
+        ),
+      );
+    this.scene.add(this.rackIndicators);
+
     this.renderer = new T.WebGLRenderer({
       canvas,
       antialias: false,
@@ -173,6 +225,7 @@ export class View {
     furniture(this.box.bind(this), this.decal.bind(this), props);
     this.buildOutside();
     this.buildCampusDetails();
+    decorateLandmarks(this.box.bind(this), this.decal.bind(this));
     this.flushBoxes();
     this.flushDecorations();
     const art = [playerArt, ...actors, ...cast.map((e) => enemyArt[e.id])];
@@ -189,6 +242,11 @@ export class View {
       this.scene.add(f.mark);
     }
     this.dogCue = this.beam("#e8c9a7");
+    const guestNames = Object.keys(campaignCast);
+    const guestAtlas = spriteAtlas(Object.values(campaignCast));
+    guestNames.forEach((name, i) =>
+      this.guests.set(name, this.figure(guestAtlas(i))),
+    );
     const tile = artCanvas(20, 20),
       p = tile.getContext("2d")!;
     p.fillStyle = "#473052";
@@ -281,9 +339,10 @@ export class View {
     h: number,
     art: T.Texture,
     turn = 0,
+    flat = false,
   ) {
     const matrix = new T.Matrix4()
-      .makeRotationY(turn)
+      .makeRotationFromEuler(new T.Euler(flat ? -Math.PI / 2 : 0, turn, 0))
       .scale(new T.Vector3(w, h, 1))
       .setPosition(x, y + elevation(x, z), z);
     this.decals.push({ matrix, art });
@@ -305,7 +364,8 @@ export class View {
         Math.floor(i / cols) * cellH,
       ),
     );
-    const parts = this.decals.map(({ art, matrix }) => {
+    const groups = new Map<number, T.BufferGeometry[]>();
+    for (const { art, matrix } of this.decals) {
       const index = sources.indexOf(art);
       const piece = this.planeGeometry.clone().applyMatrix4(matrix);
       const uv = piece.getAttribute("uv");
@@ -320,32 +380,47 @@ export class View {
               (1 - uv.getY(i)) * (art.image.height - 1)) /
               atlas.height,
         );
-      return piece;
-    });
-    this.scene.add(
-      new T.Mesh(
-        mergeGeometries(parts),
-        this.surfaces.attach(
-          new T.MeshBasicMaterial({ map: texture(atlas), color: "#d9d1d9" }),
-          true,
-        ),
-      ),
+      const floor = elevation(matrix.elements[12], matrix.elements[14]);
+      const group = groups.get(floor);
+      if (group) group.push(piece);
+      else groups.set(floor, [piece]);
+    }
+    const decals = this.surfaces.attach(
+      new T.MeshBasicMaterial({ map: texture(atlas), color: "#d9d1d9" }),
+      true,
     );
-    this.scene.add(
-      new T.Mesh(
-        mergeGeometries(this.pools),
+    for (const [floor, parts] of groups) {
+      const mesh = new T.Mesh(mergeGeometries(parts), decals);
+      this.floorBatches.push({ mesh, floor });
+      this.scene.add(mesh);
+      parts.forEach((part) => part.dispose());
+    }
+    for (const [floor, patches] of this.pools) {
+      const mesh = new T.Mesh(
+        mergeGeometries(patches),
         new T.MeshBasicMaterial({
           vertexColors: true,
           transparent: true,
           depthWrite: false,
         }),
-      ),
-    );
-    parts.forEach((p) => p.dispose());
-    this.pools.forEach((p) => p.dispose());
+      );
+      mesh.material.onBeforeCompile = (shader) => {
+        shader.uniforms.circuitLevels = this.circuitLevels;
+        shader.vertexShader =
+          "attribute float fixtureCircuit; uniform vec4 circuitLevels;\n" +
+          shader.vertexShader.replace(
+            "#include <color_vertex>",
+            `#include <color_vertex>
+          vColor.a *= circuitLevels[int(fixtureCircuit)];`,
+          );
+      };
+      this.poolMeshes.set(floor, mesh);
+      this.scene.add(mesh);
+      patches.forEach((p) => p.dispose());
+    }
     sources.forEach((s) => s.dispose());
     this.decals = [];
-    this.pools = [];
+    this.pools.clear();
   }
   private buildGround() {
     this.box(17, -0.47, 11, 64, 0.56, 48, "#333d53");
@@ -378,13 +453,15 @@ export class View {
         geometry,
         this.surfaces.attach(
           new T.MeshLambertMaterial({
-            map: floorTexture(
-              id.startsWith("corridor") || id === "yard"
-                ? "corridor"
-                : id === "terrace"
-                  ? "lounge"
-                  : id,
-            ),
+            map:
+              finish(id) ??
+              floorTexture(
+                id.startsWith("corridor") || id === "yard"
+                  ? "corridor"
+                  : id === "terrace"
+                    ? "lounge"
+                    : id,
+              ),
             color:
               tileColors[id] ||
               rooms.find((r) => r.id === id)?.color ||
@@ -406,6 +483,8 @@ export class View {
       );
       mesh.computeBoundingSphere();
       this.scene.add(mesh);
+      const [x, z] = cells[0];
+      this.floorBatches.push({ mesh, floor: elevation(x + 0.5, z + 0.5) });
     }
     for (let x = 1; x < 30; x += 2)
       this.box(x, 0.019, 11.94, 1.05, 0.014, 0.07, "#c6ab91");
@@ -650,6 +729,28 @@ export class View {
       this.pool(x, 10.65, 1.85, "#faca86", 0.13);
   }
   private buildCampusDetails() {
+    for (const [x, z, w, d] of [
+      [-34, 11.9, 2.2, 0.94],
+      [-28, 10.1, 1.7, 0.61],
+      [-19, 9.8, 1.4, 0.72],
+      [-6, 11.4, 2.1, 0.81],
+    ]) {
+      this.box(x, 0.027, z, w, 0.012, d, "#3e5266");
+      this.box(x + 0.14, 0.042, z, w * 0.8, 0.012, d * 0.82, "#526781");
+      this.box(x - 0.1, 0.055, z + 0.1, w * 0.58, 0.01, 0.048, "#998a9e");
+    }
+    this.box(-33.2, 2.8, 7.6, 7.7, 0.28, 2.2, "#737f97");
+    for (const x of [-37, -29.5])
+      this.box(x, 1.35, 8.32, 0.21, 2.7, 0.27, "#8895a7");
+    this.pool(-33, 9.1, 3.6, "#ffcf87", 0.31);
+    this.pool(194.5, 4.7, 4.9, "#ffe1a2", 0.36);
+    this.pool(203.5, 5, 4.7, "#ffce87", 0.31);
+    this.pool(159, 4.5, 2.8, "#9ea3ef", 0.2);
+    this.pool(169, 4.5, 3.8, "#e0b085", 0.28);
+    this.pool(164, 12.7, 4.3, "#ffba86", 0.34);
+    this.pool(157, 13, 3.1, "#c2af9b", 0.24);
+    this.pool(171, 13, 3.1, "#d4aea9", 0.25);
+
     for (const x of [-23, -13.1])
       for (const z of [16, 20.6]) {
         this.box(x, 1.29, z, 0.17, 2.58, 0.17, "#999aab");
@@ -770,7 +871,24 @@ export class View {
     opacity: number,
   ) {
     const y = elevation(x, z);
+    const room = roomAt(x, z)?.id;
+    const independent = [
+      "lounge",
+      "roadside",
+      "isolation",
+      "archive",
+      "bench",
+      "records",
+    ].includes(room ?? "");
+    const circuit: Circuit = independent
+      ? "independent"
+      : room === "hall"
+        ? "it"
+        : room === "bath-common" || room === "mechanical"
+          ? "cooling"
+          : "essential";
     this.fixtures.push({
+      circuit,
       point: new T.Vector3(x, y + 1.55, z),
       tint: color,
       radius: r * 1.23,
@@ -789,7 +907,14 @@ export class View {
         colors[j + 3] = opacity / 3;
       }
       patch.setAttribute("color", new T.BufferAttribute(colors, 4));
-      this.pools.push(patch);
+      const circuits = ["independent", "essential", "cooling", "it"];
+      const ids = new Float32Array(patch.getAttribute("position").count).fill(
+        circuits.indexOf(circuit),
+      );
+      patch.setAttribute("fixtureCircuit", new T.BufferAttribute(ids, 1));
+      const patches = this.pools.get(y);
+      if (patches) patches.push(patch);
+      else this.pools.set(y, [patch]);
     }
   }
   private figure(art: ReturnType<ReturnType<typeof spriteAtlas>>): Figure {
@@ -839,7 +964,9 @@ export class View {
     const frame = surprise
       ? 5
       : speed > 0.12
-        ? (running ? 3 : 1) + (Math.floor(this.age * (running ? 12 : 7)) % 2)
+        ? (running ? [3, 8, 4, 9] : [1, 6, 2, 7])[
+            Math.floor(this.age * (running ? 14 : 9)) % 4
+          ]
         : Math.floor(this.age * 1.6) % 5 === 4
           ? 2
           : 0;
@@ -903,7 +1030,7 @@ export class View {
     this.baseSpan = this.aspect < 1 ? Math.max(17, 9.9 / this.aspect) : 14.2;
     // Render at CSS density on phones. Cap larger desktops independently of devicePixelRatio.
     // Pixel edges come from the hand-built atlases and nearest sampling, not a coarse screen.
-    const scale = Math.min(1, 1120 / w, 960 / h);
+    const scale = this.renderScale * Math.min(1, 1120 / w, 960 / h);
     this.needsFrame = true;
     this.renderer.setSize(Math.round(w * scale), Math.round(h * scale), false);
     this.project();
@@ -915,6 +1042,22 @@ export class View {
     this.camera.top = span / 2;
     this.camera.bottom = -this.camera.top;
     this.camera.updateProjectionMatrix();
+  }
+  balanceResolution(dt: number) {
+    if (dt <= 0 || dt > 0.5) return;
+    this.renderBudget += (dt - this.renderBudget) * 0.12;
+    this.scaleCooldown -= dt;
+    if (this.scaleCooldown > 0) return;
+    const next =
+      this.renderBudget > 0.045
+        ? Math.max(0.52, this.renderScale * 0.78)
+        : this.renderBudget < 0.025
+          ? Math.min(1, this.renderScale + 0.08)
+          : this.renderScale;
+    if (next === this.renderScale) return;
+    this.renderScale = next;
+    this.scaleCooldown = 1.3;
+    this.resize();
   }
   draw(s: State, c: Chase, m: Motion, dt: number) {
     this.needsFrame = false;
@@ -948,6 +1091,51 @@ export class View {
       this.target.z + 24,
     );
     this.camera.lookAt(this.target);
+    const area = areaAt(s.x, s.z);
+    this.field.update(
+      area === "lower" && s.campaign.day === 7,
+      s.x,
+      s.z,
+      this.age,
+      reduced,
+    );
+    this.rain.draw(
+      this.age,
+      area === "yard" || roomAt(s.x, s.z)?.id === "terrace",
+      reduced,
+    );
+    const task = goal(s);
+    const objective =
+      task?.room ??
+      (s.campaign.ending && !s.campaign.finished
+        ? endings[s.campaign.ending].room
+        : null);
+    const destination = objective && rooms.find((r) => r.id === objective);
+    this.beacon.visible = !!destination && !c.contact;
+    if (destination) {
+      const [x, z] = destination.entry;
+      this.beacon.position.set(
+        x,
+        elevation(x, z) + 1.35 + (reduced ? 0 : 0.14 * Math.sin(this.age * 3)),
+        z,
+      );
+    }
+    for (const [name, guest] of this.guests) {
+      guest.sprite.visible = guest.shadow.visible = false;
+      if (task?.speaker !== name || !destination || destination.id === "lounge")
+        continue;
+      const [x, z] = destination.entry;
+      if (elevation(x, z) !== floor) continue;
+      guest.sprite.visible = guest.shadow.visible = true;
+      this.paint(
+        guest,
+        { x: x + 0.8, z: z - 0.9 },
+        Math.atan2(s.x - x, s.z - z),
+        0,
+        false,
+      );
+      guest.sprite.material.color.set(toneForGuest(area));
+    }
     this.relay.visible = s.stage === 1 && !s.relay;
     this.relay.position.set(
       SIM.relay.x,
@@ -1035,20 +1223,60 @@ export class View {
         warm: 0,
       });
     }
-    this.surfaces.update(lamps, c.obstacles, floor, s.night);
-    if (this.night !== s.night) {
-      this.night = s.night;
+    this.surfaces.update(lamps, c.obstacles, floor, s.night, s);
+    const tone = s.night ? "visor" : area;
+    const power = facility(s);
+    const powerChanged = this.powerTone !== power.source;
+    this.powerTone = power.source;
+    if (this.tone !== tone || powerChanged) {
+      this.tone = tone;
       document.body.classList.toggle("night", s.night);
-      const light = s.night ? roomLight.visor : roomLight.blackout;
+      const light = s.night
+        ? roomLight.visor
+        : area === "memory"
+          ? {
+              ambientColor: "#ffdfad",
+              fillColor: "#f1bd86",
+              ambient: 1.25,
+              fill: 1.4,
+              background: "#332535",
+            }
+          : area === "lower"
+            ? {
+                ...roomLight.blackout,
+                ambientColor: "#918dc8",
+                background: "#0b0c19",
+              }
+            : roomLight.blackout;
       this.light.color.set(light.ambientColor);
-      this.light.intensity = light.ambient;
+      const present = !s.night && area !== "memory";
+      const ambient = !present
+        ? 1
+        : power.source === "external"
+          ? 2.45
+          : power.source === "offline"
+            ? 0.69
+            : power.source === "reserve"
+              ? 0.84
+              : 1;
+      this.light.intensity = light.ambient * ambient;
       this.sun.color.set(light.fillColor);
-      this.sun.intensity = light.fill;
+      this.sun.intensity = light.fill * ambient;
       this.renderer.setClearColor(light.background);
       if (this.scene.fog instanceof T.Fog)
         this.scene.fog.color.set(light.background);
     }
-    if (recompute || dt === 0) this.emergencyAt(s, floor);
+    if (recompute || dt === 0 || powerChanged)
+      this.emergencyAt(s, floor, power);
+    for (const [meshFloor, mesh] of this.poolMeshes)
+      mesh.visible = floor === meshFloor;
+    this.circuitLevels.value.set(
+      1,
+      circuitLevel(power, "essential"),
+      circuitLevel(power, "cooling"),
+      circuitLevel(power, "it"),
+    );
+    this.rackIndicators.visible = floor === 0 && power.it;
     for (const wall of this.wallMeshes) {
       const r = wall.rect;
       // A small isometric view ray against every wall segment in the player's foreground.
@@ -1073,9 +1301,11 @@ export class View {
     for (const [id, panel] of this.panels) panel.visible = !!c.doors[id];
     this.renderer.render(this.scene, this.camera);
   }
-  private emergencyAt(p: Point, floor: number) {
+  private emergencyAt(p: Point, floor: number, power: Facility) {
     const nearby = this.fixtures
-      .filter((f) => f.point.y === floor + 1.55)
+      .filter(
+        (f) => f.point.y === floor + 1.55 && circuitLevel(power, f.circuit) > 0,
+      )
       .map((f) => ({ f, d: Math.hypot(p.x - f.point.x, p.z - f.point.z) }))
       .sort((a, b) => a.d - b.d)
       .slice(0, 2);
@@ -1088,7 +1318,7 @@ export class View {
       lamp.position.copy(source.point);
       lamp.color.set(source.tint);
       lamp.distance = source.radius;
-      lamp.intensity = source.intensity;
+      lamp.intensity = source.intensity * circuitLevel(power, source.circuit);
     });
   }
 
@@ -1111,7 +1341,7 @@ export class View {
       dog,
     );
     f.sprite.material.color.set(
-      this.night ? "#b4ccbb" : danger ? "#dbb8b7" : "#b1a4ba",
+      this.tone === "visor" ? "#b4ccbb" : danger ? "#dbb8b7" : "#b1a4ba",
     );
     f.mark!.position.set(e.x, dog ? 1.16 : 2.05, e.z);
     f.mark!.material =

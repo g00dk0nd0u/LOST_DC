@@ -116,5 +116,11 @@ export function introArt(shot: number) {
       y = 114 + ((i * 3) % 12);
     box(x, y, 3 + (i % 3) * 4, 1, "#384758");
   }
+  for (let i = 0; i < 113; i++) {
+    const x = (i * 91) % 320;
+    const y = (i * 37) % 128;
+    box(x, y, 1, 3 + (i % 5), i % 6 ? "#8294af66" : "#b9b0ac88");
+    box(x - 1, y + 3, 1, 2, "#8b9ab44a");
+  }
   return c.toDataURL();
 }
