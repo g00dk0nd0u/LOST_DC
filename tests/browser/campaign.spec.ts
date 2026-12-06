@@ -1,3 +1,4 @@
+import { startFresh, continueFromTitle } from "./title-controls";
 import { test, expect, type Page } from "@playwright/test";
 
 async function walk(page: Page) {
@@ -83,7 +84,7 @@ test("touch campaign from blackout to two distinct endings", async ({
     await p.goto("/?test=1");
     await p.screenshot({ path: "test-results/campaign/day-1.png" });
     await expect(p.getByRole("dialog")).not.toContainText("Ethan");
-    await p.getByRole("button", { name: "Begin the last shift" }).tap();
+    await startFresh(p);
     await interact(p, /TALK · MARA/);
     await p
       .getByRole("button", { name: "I’ll find Iman. Keep everyone together." })
@@ -149,6 +150,7 @@ test("touch campaign from blackout to two distinct endings", async ({
     await interact(p, /NEXT DAY/);
     await task(p, "isolation", 0, "Underground", 7);
     await p.reload();
+    await continueFromTitle(p);
     await expect(p.locator("#objective")).toContainText("Staff Lounge");
     await p.evaluate(() => {
       (window as any).__game.chase.shield = 1200;
@@ -175,6 +177,7 @@ test("touch campaign from blackout to two distinct endings", async ({
         localStorage.setItem("last-shift.save.v3", save);
     }, save);
     await p.goto("/?test=1");
+    await continueFromTitle(p);
     await interact(p, /CONTINUE STORY/);
     await p
       .getByRole("button", {

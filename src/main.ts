@@ -4,7 +4,8 @@ import { facility, machineryLevel } from "./game/facility";
 import { finishEnding } from "./game/campaign";
 import "./style.css";
 import { View, type Motion } from "./render/scene";
-import { introArt } from "./render/intro";
+import { Opening, introPoster } from "./render/intro";
+import type { Track } from "./data/score";
 import { portrait } from "./render/assets";
 import {
   rooms,
@@ -158,6 +159,7 @@ function close() {
   modalRoot.innerHTML = "";
   modal = false;
   campaignMusic = false;
+  experimentMusic = undefined;
   resetInput();
   last = performance.now();
 }
@@ -169,52 +171,150 @@ function panel(title: string, kicker: string, body: string) {
   $(".close").onclick = close;
   $(".close").focus();
 }
-let openingShot = 0;
-let playingIntro = false;
 let campaignMusic = false;
-const introImages = opening.map((_, shot) => introArt(shot));
-function showOpening(shot = 0) {
-  openingShot = shot;
-  playingIntro = true;
+let onTitle = false;
+let finishedIntro = resumed;
+let hasSave = resumed;
+let newGameDifficulty = setting("lost-dc.new-game-difficulty", state.difficulty) === "survival"
+  ? "survival" as const : "story" as const;
+let titleTrack: Track = "title";
+let filmPlayer: Opening | undefined;
+let experimentMusic: Track | undefined;
+
+function showTitle() {
+  filmPlayer?.dispose();
+  filmPlayer = undefined;
+  onTitle = true;
+  titleTrack = "title";
   modal = true;
   resetInput();
-  const beat = opening[shot];
-  modalRoot.innerHTML = `<div class="opening-scrim"><section class="intro-card" role="dialog" aria-modal="true" aria-label="Opening story">
-    <div class="intro-art"><img src="${introImages[shot]}" alt=""><div class="intro-title"><strong>LOST_DC</strong><span>Seven Days in Kyushu</span></div></div>
-    <div class="intro-copy"><span class="overline">${beat.place}</span><p>${beat.text}</p>
-      <div class="opening-settings"><label>Difficulty <select id="opening-mode"><option value="story">Story</option><option value="survival">Survival</option></select></label><button id="opening-sound">Sound ${audio.muted ? "off" : "on"}</button><button class="language" id="opening-language" aria-label="Language">EN / JP</button></div>
-      <div class="intro-actions"><button id="intro-next">${shot === 2 ? "Replay intro" : "Next scene"}</button><button id="intro-begin" class="primary">Begin the last shift</button></div>
+  const label = localized;
+  const first = !hasSave && !finishedIntro;
+  modalRoot.innerHTML = `<div class="opening-scrim"><section class="title-card" role="dialog" aria-modal="true" aria-label="${label("Title menu", "タイトルメニュー")}">
+    <img class="title-backdrop" src="${introPoster()}" alt="">
+    <div class="title-brand"><h1>LOST_DC</h1><p>Seven Days in Kyushu</p></div>
+    <div class="title-menu">
+      ${first
+        ? `<button id="play-with-sound" class="primary">${label("Play opening with sound", "音声ありで再生")}</button>
+           <button id="play-muted">${label("Play opening silently", "音声なしで再生")}</button>
+           <button id="skip-opening">${label("Skip opening", "オープニングをスキップ")}</button>`
+        : `${hasSave ? `<button id="continue-game" class="primary">${label("Continue", "続きから")}</button>` : ""}
+           <button id="new-game" ${hasSave ? "" : 'class="primary"'}>${label("New Game", "はじめから")}</button>
+           <button id="replay-opening">${label("Replay Opening", "オープニングを再生")}</button>`}
+      <button id="title-settings">${label("Settings", "設定")}</button>
+      <div class="title-utilities"><button id="title-credits">${label("Credits", "クレジット")}</button>
+        <button class="language" id="opening-language" aria-label="Language">EN / JP</button></div>
     </div></section></div>`;
-  translateInterface(modalRoot, language);
   updateLanguageButtons();
+  const button = (id: string, action: () => void) => {
+    const control = modalRoot.querySelector<HTMLButtonElement>(id);
+    if (control) control.onclick = action;
+  };
   $("#opening-language").onclick = () => {
     switchLanguage();
-    showOpening(openingShot);
+    showTitle();
     $("#opening-language").focus();
   };
-  const select = $("#opening-mode") as HTMLSelectElement;
-  select.value = state.difficulty;
-  select.onchange = () => {
-    state = fresh(select.value === "survival" ? "survival" : "story");
-  };
-  $("#opening-sound").onclick = () => {
-    audio.toggle();
+  button("#play-with-sound", () => {
+    if (audio.muted) audio.toggle();
     saveAudio();
-    $("#opening-sound").textContent = t(`Sound ${audio.muted ? "off" : "on"}`);
-  };
-  $("#intro-next").onclick = () => {
-    audio.effect(shot === 1 ? "link" : "dialogue");
-    showOpening((shot + 1) % opening.length);
-    $("#intro-next").focus();
-  };
-  $("#intro-begin").onclick = () => {
-    void audio.unlock();
-    playingIntro = false;
-    state.history.push(...opening.map((b) => `Opening: ${b.text}`));
+    playOpening();
+  });
+  button("#play-muted", () => {
+    if (!audio.muted) audio.toggle();
+    saveAudio();
+    playOpening();
+  });
+  button("#skip-opening", () => {
+    finishedIntro = true;
+    showTitle();
+  });
+  button("#replay-opening", playOpening);
+  button("#continue-game", () => {
+    onTitle = false;
     close();
-    persist();
-    notify("Find Mara. Drag the stick or tap the floor.");
+    if (failure(state)) showFailure();
+    else notify("Welcome back. Your shift is right where you left it.");
+  });
+  button("#new-game", () => {
+    if (!hasSave) beginNewGame();
+    else {
+      panel(
+        label("A fresh shift?", "新しい当直を始めますか？"),
+        "LOST_DC",
+        `<p>${label("Starting over replaces the save on this device.", "はじめから遊ぶと、この端末のセーブを上書きします。")}</p>
+        <button class="primary" id="confirm-new-game">${label("Start over", "はじめから遊ぶ")}</button>`,
+      );
+      $(".close").onclick = showTitle;
+      $("#confirm-new-game").onclick = beginNewGame;
+    }
+  });
+  button("#title-settings", titleSettings);
+  button("#title-credits", () => {
+    titleTrack = "credits";
+    panel(
+      label("Credits", "クレジット"), "LOST_DC",
+      `<p>${label("Story, art and original score by the LOST_DC project.", "物語・アート・音楽制作　LOST_DCプロジェクト")}</p>
+      <p>SoundFont · GeneralUser GS, S. Christian Collins</p>
+      <button id="credits-done" class="primary">${label("Back to title", "タイトルへ")}</button>`,
+    );
+    $(".close").onclick = showTitle;
+    $("#credits-done").onclick = showTitle;
+  });
+  modalRoot.querySelector<HTMLButtonElement>(".primary")?.focus();
+}
+function playOpening() {
+  onTitle = false;
+  audio.pauseNow();
+  modal = true;
+  resetInput();
+  filmPlayer = new Opening(modalRoot, {
+    language: () => language,
+    switchLanguage,
+    updateLanguageButtons,
+    audio,
+    saveAudio,
+    finish: () => {
+      if (filmPlayer?.video.ended) audio.cueMenuAt(11.28);
+      finishedIntro = true;
+      showTitle();
+    },
+  });
+  filmPlayer.start();
+}
+function beginNewGame() {
+  state = fresh(newGameDifficulty);
+  chase = createChase();
+  path = [];
+  hasSave = true;
+  onTitle = false;
+  state.history.push(...opening.map((beat) => `Opening: ${beat.text}`));
+  close();
+  persist();
+  notify("Find Mara. Drag the stick or tap the floor.");
+}
+function titleSettings() {
+  const label = localized;
+  panel(
+    label("Settings", "設定"), "LOST_DC",
+    `<div class="menu-stack">
+    <button id="opening-sound">${t(`Sound ${audio.muted ? "off" : "on"}`)}</button>
+    <label>${label("Master volume", "全体音量")}<input id="volume" type="range" min="0" max="100" value="${audio.volume * 100}"></label>
+    <label>${label("Music", "音楽")}<input id="bgm" type="range" min="0" max="100" value="${audio.bgm * 100}"></label>
+    <label>${label("Effects", "効果音")}<input id="sfx" type="range" min="0" max="100" value="${audio.sfx * 100}"></label>
+    <label>${label("Difficulty for new games", "新規プレイの難易度")}<select id="opening-mode"><option value="story">Story</option><option value="survival">Survival</option></select></label>
+    <button id="title-settings-done" class="primary">${label("Back to title", "タイトルへ")}</button>
+    </div>`,
+  );
+  bindAudioSettings("#opening-sound");
+  const select = $("#opening-mode") as HTMLSelectElement;
+  select.value = newGameDifficulty;
+  select.onchange = () => {
+    newGameDifficulty = select.value === "survival" ? "survival" : "story";
+    setSetting("lost-dc.new-game-difficulty", newGameDifficulty);
   };
+  $(".close").onclick = showTitle;
+  $("#title-settings-done").onclick = showTitle;
 }
 function talk(c: Conversation) {
   modal = true;
@@ -347,6 +447,7 @@ function puzzle() {
       }
       state.inventory = state.inventory.filter((item) => item !== "Relay tile");
       audio.effect("link");
+      audio.effect("radio");
       persist();
       close();
       notify("AUXILIARY LINK ONLINE · Return to Mara");
@@ -436,6 +537,7 @@ function campaignAction() {
           return;
         }
         const ui = campaignUi();
+        experimentMusic = kind === "array" ? "array" : "word";
         experiment(
           kind,
           language,
@@ -445,6 +547,7 @@ function campaignAction() {
           () => {
             mark(c, kind === "array" ? "array-seen" : "console-seen");
             persist();
+            experimentMusic = undefined;
             presentTask(ui, task);
           },
         );
@@ -554,7 +657,7 @@ function action() {
           mark(state.campaign, "dock-spare-used");
         }
         recharge(state);
-        audio.effect("recover");
+        audio.effect("vending");
         persist();
         notify("Battery charged. 12 in-game minutes passed.");
       },
@@ -631,6 +734,26 @@ function saveAudio() {
   setSetting("lost-dc.bgm", String(audio.bgm));
   setSetting("lost-dc.sfx", String(audio.sfx));
 }
+function bindAudioSettings(button: string) {
+  $(button).onclick = () => {
+    audio.toggle();
+    saveAudio();
+    $(button).textContent = t(`Sound ${audio.muted ? "off" : "on"}`);
+  };
+  $("#volume").oninput = (e) => {
+    audio.setLevel(Number((e.target as HTMLInputElement).value) / 100);
+    saveAudio();
+  };
+  for (const key of ["bgm", "sfx"] as const)
+    $(`#${key}`).oninput = (e) => {
+      const value = Number((e.target as HTMLInputElement).value) / 100;
+      audio.setChannels(
+        key === "bgm" ? value : audio.bgm,
+        key === "sfx" ? value : audio.sfx,
+      );
+      saveAudio();
+    };
+}
 function updateLanguageButtons() {
   document
     .querySelectorAll<HTMLButtonElement>(".language")
@@ -656,7 +779,7 @@ function pause() {
   panel(
     "Take a breath.",
     "LOST_DC / PAUSED",
-    `<p>Nothing moves while you’re away. Your shift can wait.</p><div class="menu-stack"><button id="resume" class="primary">Resume shift</button><button id="save">Save progress</button><button class="language" id="pause-language" aria-label="Language">EN / JP</button><button id="audio">Sound ${audio.muted ? "off" : "on"}</button><label>Volume<input id="volume" type="range" min="0" max="100" value="${audio.volume * 100}"></label><label>${localized("Music", "音楽")}<input id="bgm" type="range" min="0" max="100" value="${audio.bgm * 100}"></label><label>${localized("Effects", "効果音")}<input id="sfx" type="range" min="0" max="100" value="${audio.sfx * 100}"></label><label>Difficulty<select id="difficulty"><option value="story">Story</option><option value="survival">Survival</option></select></label><label>Text speed<select id="text-speed"><option value="40">Unhurried</option><option value="24">Standard</option><option value="5">Fast</option></select></label><label><input id="motion" type="checkbox" ${document.body.classList.contains("reduce-motion") ? "checked" : ""}> Reduce visual motion</label>${state.campaign.finished ? `<button id="revisit-ending">${localized("Revisit the ending", "結末を見返す")}</button>` : ""}<button id="restart">Start a new shift…</button></div><p id="build-id" class="muted">${__BUILD_ID__}</p><p class="muted">Local saves stay in this browser. Keyboard: WASD / arrows to walk, E to talk, N for night vision, Shift to run, Esc to pause. Pinch or scroll to zoom.</p>`,
+    `<p>Nothing moves while you’re away. Your shift can wait.</p><div class="menu-stack"><button id="resume" class="primary">Resume shift</button><button id="save">Save progress</button><button class="language" id="pause-language" aria-label="Language">EN / JP</button><button id="audio">Sound ${audio.muted ? "off" : "on"}</button><label>Volume<input id="volume" type="range" min="0" max="100" value="${audio.volume * 100}"></label><label>${localized("Music", "音楽")}<input id="bgm" type="range" min="0" max="100" value="${audio.bgm * 100}"></label><label>${localized("Effects", "効果音")}<input id="sfx" type="range" min="0" max="100" value="${audio.sfx * 100}"></label><label>Difficulty<select id="difficulty"><option value="story">Story</option><option value="survival">Survival</option></select></label><label>Text speed<select id="text-speed"><option value="40">Unhurried</option><option value="24">Standard</option><option value="5">Fast</option></select></label><label><input id="motion" type="checkbox" ${document.body.classList.contains("reduce-motion") ? "checked" : ""}> Reduce visual motion</label>${state.campaign.finished ? `<button id="revisit-ending">${localized("Revisit the ending", "結末を見返す")}</button>` : ""}<button id="title-return">${localized("Title menu", "タイトルへ")}</button><button id="restart">Start a new shift…</button></div><p id="build-id" class="muted">${__BUILD_ID__}</p><p class="muted">Local saves stay in this browser. Keyboard: WASD / arrows to walk, E to talk, N for night vision, Shift to run, Esc to pause. Pinch or scroll to zoom.</p>`,
   );
   updateLanguageButtons();
   $("#pause-language").onclick = () => {
@@ -687,24 +810,7 @@ function pause() {
       "reduce-motion",
       (e.target as HTMLInputElement).checked,
     );
-  $("#audio").onclick = () => {
-    audio.toggle();
-    saveAudio();
-    $("#audio").textContent = t(`Sound ${audio.muted ? "off" : "on"}`);
-  };
-  $("#volume").oninput = (e) => {
-    audio.setLevel(Number((e.target as HTMLInputElement).value) / 100);
-    saveAudio();
-  };
-  for (const key of ["bgm", "sfx"] as const)
-    $(`#${key}`).oninput = (e) => {
-      const value = Number((e.target as HTMLInputElement).value) / 100;
-      audio.setChannels(
-        key === "bgm" ? value : audio.bgm,
-        key === "sfx" ? value : audio.sfx,
-      );
-      saveAudio();
-    };
+  bindAudioSettings("#audio");
   ($("#difficulty") as HTMLSelectElement).value = state.difficulty;
   $("#difficulty").onchange = (e) => {
     state.difficulty =
@@ -712,6 +818,10 @@ function pause() {
         ? "survival"
         : "story";
     persist();
+  };
+  $("#title-return").onclick = () => {
+    persist();
+    showTitle();
   };
   $("#restart").onclick = () => {
     panel(
@@ -724,7 +834,9 @@ function pause() {
       chase = createChase();
       path = [];
       persist();
-      showOpening();
+      hasSave = false;
+      finishedIntro = false;
+      showTitle();
     };
   };
 }
@@ -1042,11 +1154,13 @@ canvas.onwheel = (e) => {
   view.resize();
 };
 window.onkeydown = (e) => {
-  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key))
+  if (!modal && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key))
     e.preventDefault();
   if (capturePending) return;
   if (e.key === "Escape") {
-    if (modal) close();
+    if (filmPlayer) filmPlayer.pause();
+    else if (onTitle) showTitle();
+    else if (modal) close();
     else pause();
     return;
   }
@@ -1059,6 +1173,7 @@ window.onkeydown = (e) => {
 window.onkeyup = (e) => keys.delete(e.key.toLowerCase());
 window.onblur = () => {
   inactive = true;
+  filmPlayer?.pause();
   audio.pauseNow();
   resetInput();
   persist();
@@ -1070,6 +1185,7 @@ window.onfocus = () => {
 document.addEventListener("visibilitychange", () => {
   inactive = document.hidden;
   if (inactive) {
+    filmPlayer?.pause();
     audio.pauseNow();
     persist();
     resetInput();
@@ -1362,50 +1478,36 @@ function frame(now: number) {
     view.draw(state, chase, motion, dt);
     drewPaused = paused;
   }
-  const district = areaAt(state.x, state.z);
-  const room = roomAt(state.x, state.z)?.id;
-  const music = playingIntro
-    ? openingShot === 0
-      ? "title"
-      : "rain"
-    : chase.pursuing
-      ? chase.heat[region(state)] > 0.8
-        ? "heat"
-        : "pursuit"
-      : chase.contact ||
-          chase.enemies.some(
-            (e) => e.mode === "suspicious" || e.mode === "alert",
-          )
-        ? "suspicion"
-        : state.campaign.finished
-          ? state.campaign.ending === "partial"
-            ? "close"
-            : "dawn"
-          : state.campaign.day === 7 && campaignMusic
-            ? district === "lower"
-              ? "array"
-              : "choice"
-            : district === "memory"
-              ? "ethan"
-              : district === "lower"
-                ? room === "bath-common"
-                  ? "rest"
-                  : "lower"
-                : district === "yard" || room === "terrace"
-                  ? "rain"
-                  : room === "lounge"
-                    ? "rest"
-                    : room === "hall" || room === "mechanical"
-                      ? "industrial"
-                      : "explore";
-  audio.update(
-    music,
-    inactive || manualPause || (modal && !playingIntro && !campaignMusic),
-    playingIntro || district === "yard" || room === "terrace",
-    playingIntro || district === "memory"
-      ? 0
-      : machineryLevel(facility(state), room),
-  );
+  if (!filmPlayer) {
+    const district = areaAt(state.x, state.z);
+    const room = roomAt(state.x, state.z)?.id;
+    const outdoor = district === "yard" || room === "terrace";
+    const track: Track = onTitle
+      ? titleTrack
+      : chase.pursuing
+        ? "run"
+        : chase.contact || chase.enemies.some((e) => e.mode === "suspicious" || e.mode === "alert")
+          ? "watching"
+          : state.campaign.finished
+            ? "intelligence"
+            : experimentMusic ?? (
+                state.campaign.day === 7 && campaignMusic
+                  ? "morning"
+                  : district === "memory"
+                    ? "ethan"
+                    : district === "lower"
+                      ? room === "bath-common" ? "light" : "beneath"
+                      : outdoor
+                        ? state.campaign.day >= 3 ? "people" : "rain"
+                        : room === "lounge" ? "light" : "corridors"
+              );
+    audio.update(
+      track,
+      inactive || manualPause || (modal && !onTitle && !campaignMusic),
+      onTitle || district === "memory" ? false : outdoor ? "field" : "roof",
+      onTitle || district === "memory" ? 0 : machineryLevel(facility(state), room),
+    );
+  }
   if (now >= nextHud) {
     updateHud();
     nextHud = now + 100;
@@ -1437,10 +1539,7 @@ document.documentElement.lang = language;
 translateInterface(app, language);
 updateLanguageButtons();
 requestAnimationFrame(frame);
-if (failure(state)) showFailure();
-else if (resumed) {
-  notify("Welcome back. Your shift is right where you left it.");
-} else showOpening();
+showTitle();
 // The test harness is opt-in and excluded from normal play; no production shortcuts in the UI.
 if (import.meta.env.DEV && new URLSearchParams(location.search).has("test"))
   Object.assign(window, {
@@ -1459,6 +1558,12 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("test"))
       },
       get audioGain() {
         return audio.outputGain;
+      },
+      get openingAudioPlaying() {
+        return audio.openingPlaying;
+      },
+      get musicPlaying() {
+        return audio.playing;
       },
       get audioRunning() {
         return audio.running;

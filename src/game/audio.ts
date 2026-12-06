@@ -1,271 +1,287 @@
-import type { Cue } from "./chase";
+import { effects } from "../data/effects";
+import { mediaUrl, sharesTempo, type Track } from "../data/score";
 
-import { arrange, score, type Mood } from "../data/score";
-
-const effects: Record<
-  Cue,
-  { notes: number[]; length: number; wave: OscillatorType; level: number }
-> = {
-  "wet-step": { notes: [54, 47], length: 0.039, wave: "sine", level: 0.14 },
-  walk: { notes: [42], length: 0.045, wave: "triangle", level: 0.17 },
-  run: { notes: [36, 40], length: 0.045, wave: "triangle", level: 0.22 },
-  door: { notes: [47, 40, 35], length: 0.07, wave: "triangle", level: 0.31 },
-  link: {
-    notes: [62, 65, 69, 74],
-    length: 0.13,
-    wave: "triangle",
-    level: 0.34,
-  },
-  notice: { notes: [75, 72], length: 0.09, wave: "triangle", level: 0.28 },
-  discover: {
-    notes: [59, 65, 73, 82],
-    length: 0.075,
-    wave: "square",
-    level: 0.19,
-  },
-  bark: {
-    notes: [45, 56, 39, 0, 43, 54, 37],
-    length: 0.043,
-    wave: "sawtooth",
-    level: 0.2,
-  },
-  escape: {
-    notes: [67, 72, 76, 74, 79],
-    length: 0.12,
-    wave: "triangle",
-    level: 0.32,
-  },
-  lost: { notes: [69, 64], length: 0.11, wave: "triangle", level: 0.18 },
-  tag: { notes: [54, 47, 39], length: 0.09, wave: "triangle", level: 0.34 },
-  item: { notes: [67, 72, 79], length: 0.085, wave: "triangle", level: 0.32 },
-  dialogue: { notes: [72], length: 0.047, wave: "triangle", level: 0.2 },
-  recover: {
-    notes: [60, 64, 69, 72, 76],
-    length: 0.17,
-    wave: "sine",
-    level: 0.45,
-  },
-};
+type Voice = { source: AudioBufferSourceNode; gain: GainNode };
+type Music = Voice & { track: Track; started: number; offset: number };
 
 export class Audio {
   private context?: AudioContext;
-  private mix?: GainNode;
+  private master?: GainNode;
   private music?: GainNode;
   private effects?: GainNode;
-  private ambience?: GainNode;
-  private plant?: GainNode;
-  private plantLevel = 0;
-  private readonly voices = new Map<OscillatorNode, GainNode>();
-  private ambientKind = "";
-  bgm = 0.8;
-  sfx = 0.8;
-  private nextBeat = 0;
-  private paused = true;
-  private requestedMood: Mood = "explore";
-  private beat = 0;
-  private mood: Mood = "explore";
+  private current?: Music;
+  private requested?: Track;
+  private loadingTrack?: Track;
+  private revision = 0;
+  private positions = new Map<Track, number>();
+  private cached = new Map<string, AudioBuffer>();
+  private pending = new Map<string, Promise<AudioBuffer | undefined>>();
+  private layers = new Map<string, Voice>();
+  private levels = new Map<string, number>();
+  private opening?: { anchor: number; voices: Voice[] };
+  private primed = false;
+  private failedAt = new Map<string, number>();
+  private effectsBuffer?: AudioBuffer;
   muted = true;
   volume = 0.48;
+  bgm = 0.8;
+  sfx = 0.8;
 
   get outputGain() {
-    return this.mix?.gain.value;
+    return this.master?.gain.value;
   }
-
   get running() {
     return this.context?.state === "running";
+  }
+  get openingPlaying() {
+    return Boolean(this.opening);
+  }
+  get playing() {
+    return this.current?.track;
   }
 
   async unlock() {
     if (this.muted) return;
     try {
       if (!this.context) {
-        this.context = new AudioContext();
-        this.mix = this.context.createGain();
-        this.mix.connect(this.context.destination);
+        try {
+          this.context = new AudioContext({ sampleRate: 32000 });
+        } catch {
+          this.context = new AudioContext();
+        }
+        this.master = this.context.createGain();
+        this.master.gain.value = 0;
+        this.master.connect(this.context.destination);
         this.music = this.context.createGain();
         this.effects = this.context.createGain();
-        this.music.connect(this.mix);
-        this.effects.connect(this.mix);
+        this.music.connect(this.master);
+        this.effects.connect(this.master);
         this.setChannels(this.bgm, this.sfx);
-        this.ambience = this.context.createGain();
-        this.ambience.gain.value = 0;
-        this.ambience.connect(this.effects);
-        const noise = this.context.createBuffer(
-          1,
-          this.context.sampleRate * 2,
-          this.context.sampleRate,
-        );
-        const samples = noise.getChannelData(0);
-        let random = 41;
-        for (let i = 0; i < samples.length; i++) {
-          random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
-          samples[i] = random / 2147483648 - 1;
-        }
-        const rain = this.context.createBufferSource();
-        rain.buffer = noise;
-        rain.loop = true;
-        const filter = this.context.createBiquadFilter();
-        filter.type = "bandpass";
-        filter.frequency.value = 610;
-        filter.Q.value = 0.5;
-        rain.connect(filter).connect(this.ambience);
-        rain.start();
-        this.plant = this.context.createGain();
-        this.plant.gain.value = 0;
-        this.plant.connect(this.effects);
-        for (const hz of [47, 71]) {
-          const fan = this.context.createOscillator();
-          fan.type = "sine";
-          fan.frequency.value = hz;
-          fan.connect(this.plant);
-          fan.start();
-        }
-        window.setInterval(() => this.schedule(), 35);
       }
       this.setLevel(this.volume);
       if (!this.running) await this.context.resume();
+      if (!this.effectsBuffer)
+        void this.buffer("effects").then((sample) => {
+          this.effectsBuffer = sample;
+        });
     } catch {
-      /* The visual warning also works with audio disabled. */
+      // The cinematic and gameplay remain available silently.
     }
   }
+
   setLevel(value: number) {
     this.volume = value;
-    if (this.context && this.mix)
-      this.mix.gain.setTargetAtTime(
-        this.muted ? 0 : value,
-        this.context.currentTime,
-        0.04,
-      );
+    this.level(this.master, this.muted ? 0 : value, 0.04);
   }
   setChannels(bgm: number, sfx: number) {
     this.bgm = bgm;
     this.sfx = sfx;
-    if (this.context && this.music && this.effects) {
-      this.music.gain.setTargetAtTime(bgm, this.context.currentTime, 0.035);
-      this.effects.gain.setTargetAtTime(sfx, this.context.currentTime, 0.035);
-    }
+    this.level(this.music, bgm, 0.035);
+    this.level(this.effects, sfx, 0.035);
   }
   toggle() {
     this.muted = !this.muted;
-    if (this.muted) this.setLevel(this.volume);
-    else void this.unlock();
-  }
-  private tone(
-    note: number,
-    when: number,
-    length: number,
-    wave: OscillatorType,
-    level: number,
-    music = false,
-  ) {
-    const channel = music ? this.music : this.effects;
-    if (!note || !this.context || !channel) return;
-    const osc = this.context.createOscillator(),
-      gain = this.context.createGain();
-    osc.type = wave;
-    osc.frequency.value = 440 * Math.pow(2, (note - 69) / 12);
-    gain.gain.setValueAtTime(0.001, when);
-    gain.gain.exponentialRampToValueAtTime(level, when + 0.013);
-    gain.gain.exponentialRampToValueAtTime(0.001, when + length);
-    osc.connect(gain).connect(channel);
-    osc.start(when);
-    osc.stop(when + length + 0.012);
-    if (music) {
-      this.voices.set(osc, gain);
-      osc.onended = () => this.voices.delete(osc);
+    if (this.muted) {
+      this.setLevel(this.volume);
+      this.pauseNow();
+    } else {
+      void this.unlock();
     }
   }
-  effect(cue: Cue) {
-    if (this.muted || this.context?.state !== "running") return;
-    const audio = effects[cue],
-      now = this.context.currentTime;
-    audio.notes.forEach((n, i) =>
-      this.tone(
-        n,
-        now + i * audio.length,
-        audio.length,
-        audio.wave,
-        audio.level,
-      ),
-    );
+  private level(node: GainNode | undefined, target: number, seconds: number) {
+    if (this.context && node)
+      node.gain.setTargetAtTime(target, this.context.currentTime, seconds);
+  }
+
+  private buffer(id: string): Promise<AudioBuffer | undefined> {
+    const cached = this.cached.get(id);
+    if (cached) {
+      this.cached.delete(id);
+      this.cached.set(id, cached);
+      return Promise.resolve(cached);
+    }
+    const existing = this.pending.get(id);
+    if (existing) return existing;
+    const context = this.context;
+    const failed = this.failedAt.get(id);
+    if (!context || (failed !== undefined && performance.now() - failed < 5000))
+      return Promise.resolve(undefined);
+    const loading = fetch(mediaUrl("audio/" + id + ".m4a"))
+      .then((result) => {
+        if (!result.ok) throw new Error("Audio file unavailable");
+        return result.arrayBuffer();
+      })
+      .then((bytes) => context.decodeAudioData(bytes))
+      .then((buffer) => {
+        this.cached.set(id, buffer);
+        if (id.startsWith("music/")) {
+          const older = [...this.cached.keys()].filter((key) => key.startsWith("music/"));
+          while (older.length > 3) this.cached.delete(older.shift()!);
+        }
+        return buffer;
+      })
+      .catch(() => {
+        this.failedAt.set(id, performance.now());
+        return undefined;
+      })
+      .finally(() => this.pending.delete(id));
+    this.pending.set(id, loading);
+    return loading;
+  }
+
+  private voice(sample: AudioBuffer, bus: GainNode, amount: number, loop: boolean, offset = 0) {
+    const context = this.context!;
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    gain.gain.value = amount;
+    source.buffer = sample;
+    source.loop = loop;
+    source.connect(gain).connect(bus);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+    };
+    return { source, gain, offset: Math.max(0, offset % sample.duration) };
+  }
+  private fade(voice: Voice, time: number) {
+    this.level(voice.gain, 0, time);
+    voice.source.stop(this.context!.currentTime + time * 5);
+  }
+
+  effect(name: keyof typeof effects, pitch = 1) {
+    if (this.muted || !this.running || !this.effects || !this.effectsBuffer) return;
+    const [offset, duration] = effects[name];
+    const voice = this.voice(this.effectsBuffer, this.effects, .65, false);
+    voice.source.playbackRate.value = pitch;
+    voice.source.start(0, offset, duration);
   }
   signal(step: number, array: boolean) {
-    if (this.muted || this.context?.state !== "running") return;
-    const now = this.context.currentTime;
-    const notes = array ? [43 + step * 2, 60 - step * 3] : [76, 79 + step * 2];
-    notes.forEach((note, i) =>
-      this.tone(
-        note,
-        now + i * 0.14,
-        array ? 0.33 : 0.16,
-        array ? "sine" : "triangle",
-        0.15,
-      ),
-    );
+    this.effect(array ? "pulse" : "handheld", 1 + (step - 1) * .085);
   }
-  pauseNow() {
-    const now = this.context?.currentTime;
-    if (now === undefined) return;
-    this.paused = true;
-    this.ambientKind = "";
-    this.plantLevel = 0;
-    this.ambience?.gain.setTargetAtTime(0, now, 0.055);
-    this.plant?.gain.setTargetAtTime(0, now, 0.055);
-    this.releasePhrase(now);
+
+  private position(track: Music) {
+    return track.offset + this.context!.currentTime - track.started;
   }
-  private releasePhrase(now: number) {
-    for (const [voice, volume] of this.voices) {
-      volume.gain.cancelScheduledValues(now);
-      volume.gain.setTargetAtTime(0, now, 0.025);
-      voice.stop(now + 0.12);
-    }
-    this.voices.clear();
+  private park(fade: number) {
+    const previous = this.current;
+    if (!previous) return;
+    this.positions.set(previous.track, this.position(previous));
+    this.current = undefined;
+    this.fade(previous, fade);
   }
-  update(mood: Mood, paused: boolean, rain: boolean, plant: number) {
-    if (this.muted || this.context?.state !== "running") return;
-    const now = this.context.currentTime;
-    const weather = rain && !paused ? "rain" : "";
-    if (this.ambientKind !== weather && this.ambience) {
-      this.ambientKind = weather;
-      this.ambience.gain.setTargetAtTime(weather ? 0.15 : 0, now, 0.3);
-    }
-    const nextPlant = paused ? 0 : plant;
-    if (this.plant && this.plantLevel !== nextPlant) {
-      this.plantLevel = nextPlant;
-      this.plant.gain.setTargetAtTime(nextPlant, now, 0.28);
-    }
-    if (paused && !this.paused) this.releasePhrase(now);
-    this.paused = paused;
-    this.requestedMood = mood;
-  }
-  private schedule() {
-    if (this.muted || this.context?.state !== "running") return;
-    const now = this.context.currentTime;
-    if (this.paused || document.hidden) {
-      this.nextBeat = now + 0.08;
+
+  private choose(track: Track) {
+    this.requested = track;
+    if (this.current?.track === track) {
+      if (this.loadingTrack) {
+        this.revision++;
+        this.loadingTrack = undefined;
+      }
       return;
     }
-    if (this.mood !== this.requestedMood) {
-      this.releasePhrase(now);
-      this.mood = this.requestedMood;
-      this.nextBeat = Math.max(now, Math.min(this.nextBeat, now + 0.065));
-      this.beat = 0;
+    if (this.loadingTrack === track) return;
+    const revision = ++this.revision;
+    this.loadingTrack = track;
+    void this.buffer("music/" + track).then((sample) => {
+      if (this.revision !== revision) return;
+      this.loadingTrack = undefined;
+      if (!sample || !this.context || !this.music || this.muted || this.requested !== track) return;
+      const previous = this.current;
+      const compatible = previous && sharesTempo(previous.track, track);
+      const offset = compatible ? this.position(previous) : (this.positions.get(track) ?? 0);
+      const voice = this.voice(sample, this.music, 0, true, offset);
+      const start = this.context.currentTime;
+      this.park(compatible ? .07 : .18);
+      voice.source.start(start, voice.offset);
+      this.level(voice.gain, .92, compatible ? .075 : .23);
+      this.current = { ...voice, track, started: start };
+    });
+  }
+
+  private ambient(name: string, volume: number) {
+    if (this.levels.get(name) === volume) return;
+    this.levels.set(name, volume);
+    const current = this.layers.get(name);
+    if (current) {
+      if (volume) this.level(current.gain, volume, .3);
+      else {
+        this.layers.delete(name);
+        this.fade(current, .13);
+      }
+      return;
     }
-    const interval = score[this.mood].beat;
-    if (this.nextBeat < now - interval * 2) this.nextBeat = now;
-    while (this.nextBeat < now + 0.12) {
-      const time = Math.max(now, this.nextBeat);
-      for (const note of arrange(this.mood, this.beat))
-        this.tone(
-          note.note,
-          time + note.delay * interval,
-          note.length * interval,
-          note.wave,
-          note.gain,
-          true,
-        );
-      this.nextBeat = time + interval;
-      this.beat++;
+    if (!volume) return;
+    void this.buffer(name).then((sample) => {
+      const desired = this.levels.get(name);
+      if (!sample || !desired || !this.effects || this.layers.has(name)) return;
+      const next = this.voice(sample, this.effects, 0, true);
+      next.source.start();
+      this.layers.set(name, next);
+      this.level(next.gain, desired, .3);
+    });
+  }
+
+  update(track: Track, paused: boolean, weather: "field" | "roof" | false, plant: number) {
+    if (paused || this.muted || !this.running) {
+      if (this.requested) this.pauseNow();
+      return;
     }
+    this.choose(track);
+    if (!this.primed && (track === "corridors" || track === "watching" || track === "run")) {
+      this.primed = true;
+      if (track !== "corridors") void this.buffer("music/corridors");
+      if (track !== "watching") void this.buffer("music/watching");
+      if (track !== "run") void this.buffer("music/run");
+    }
+    this.ambient("rain-field", weather === "field" ? .54 : 0);
+    this.ambient("rain-roof", weather === "roof" ? .21 : 0);
+    this.ambient("machine", plant * 2.4);
+  }
+
+  pauseNow() {
+    if (!this.context) return;
+    this.requested = this.loadingTrack = undefined;
+    this.revision++;
+    this.park(.065);
+    for (const [name, layer] of this.layers) {
+      this.levels.set(name, 0);
+      this.fade(layer, .07);
+    }
+    this.layers.clear();
+    this.levels.clear();
+    this.stopOpening();
+  }
+
+  cueMenuAt(offset: number) {
+    this.positions.set("title", offset);
+  }
+
+  async prepareOpening() {
+    if (!this.muted && this.running)
+      await Promise.all([this.buffer("opening-music"), this.buffer("opening-effects")]);
+  }
+
+  syncOpening(time: number, playing: boolean) {
+    if (!playing || this.muted || !this.running || !this.context || !this.effects || !this.music) {
+      this.stopOpening();
+      return;
+    }
+    const anchor = this.context.currentTime - time;
+    if (this.opening && Math.abs(anchor - this.opening.anchor) < .27) return;
+    const score = this.cached.get("opening-music");
+    const sound = this.cached.get("opening-effects");
+    if (!score || !sound || time >= score.duration - .01) return;
+    this.stopOpening();
+    const music = this.voice(score, this.music, .96, false, time);
+    const effects = this.voice(sound, this.effects, .88, false, time);
+    music.source.start(0, music.offset);
+    effects.source.start(0, effects.offset);
+    this.opening = { anchor, voices: [music, effects] };
+  }
+
+  stopOpening() {
+    if (!this.opening) return;
+    for (const stem of this.opening.voices) this.fade(stem, .025);
+    this.opening = undefined;
   }
 }

@@ -872,104 +872,170 @@ summary {
   }
 }
 
-.opening-scrim {
+/* Opening and title use the same safe margins as the play controls. */
+.opening-scrim, .cinema-shell {
   position: fixed;
   inset: 0;
   z-index: 22;
   display: grid;
   place-items: center;
-  padding: max(12px, env(safe-area-inset-top))
-    max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
-    max(12px, env(safe-area-inset-left));
-  background: #1a192fef;
-}
-.intro-card {
-  width: min(100%, 690px);
-  max-height: calc(100dvh - 24px);
+  box-sizing: border-box;
+  padding: max(10px, env(safe-area-inset-top))
+    max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+  background: #101424;
   overflow: auto;
-  border: 2px solid #d6a38c;
-  background: #302940;
-  box-shadow: 5px 5px #151427;
 }
-.intro-art {
+.title-card {
   position: relative;
-  aspect-ratio: 320/128;
-  background: #38354f;
+  isolation: isolate;
+  width: min(100%, 940px);
+  min-height: min(490px, calc(100dvh - 20px));
+  display: grid;
+  grid-template-columns: 1fr minmax(268px, .52fr);
+  align-items: stretch;
+  border: 1px solid #a88676;
+  background: #182033;
+  box-shadow: 0 5px 0 #0a0f1b;
 }
-.intro-art img {
+.title-backdrop {
+  position: absolute;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: center;
+  image-rendering: pixelated;
+  z-index: -2;
+}
+.title-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #151b2b15 5%, #17192944 56%, #201a31e8 100%);
+}
+.title-menu {
+  grid-column: 2;
+  display: grid;
+  gap: 7px;
+  align-content: center;
+  padding: 16px;
+  margin: 10px;
+  border: 1px solid #b98d79;
+  background: #181b2de8;
+}
+.title-menu button, .film-controls button {
+  min-height: 44px;
+  padding: 6px 12px;
+}
+.title-utilities {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+}
+.title-brand {
+  display: grid;
+  place-content: center;
+  align-self: center;
+  justify-items: center;
+  padding: 16px 6px;
+}
+.title-brand h1 {
+  margin: 0;
+  color: #ffe2ab;
+  font: 900 clamp(46px, 9vw, 96px)/1 monospace;
+  letter-spacing: .055em;
+  text-shadow: 4px 4px #342738;
+}
+.title-brand p {
+  width: max-content;
+  margin: 12px 0 0;
+  padding-top: 9px;
+  border-top: 2px solid #a67a6e;
+  color: #f8d7b3;
+  font-size: clamp(14px, 2.4vw, 20px);
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-shadow: 2px 2px #252538;
+}
+.cinema {
+  width: min(100%, calc((100dvh - 106px) * 16 / 9), 1280px);
+  display: grid;
+  background: #161a2d;
+  border: 1px solid #917585;
+}
+.film-frame {
+  position: relative;
+  aspect-ratio: 16/9;
+  background: #101525;
+}
+.film-frame video {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  image-rendering: pixelated;
+  object-fit: contain;
 }
-.intro-title {
+.film-caption {
   position: absolute;
-  top: 7%;
-  left: 4%;
+  bottom: 4%;
+  left: 6%;
+  right: 6%;
+  width: max-content;
+  max-width: 88%;
+  margin: 0 auto;
+  padding: 5px 10px;
+  background: #151828e6;
+  border: 1px solid #c29d8b;
+  color: #fff1db;
+  text-align: center;
+  font-size: clamp(12px, 2.2vw, 17px);
+}
+.film-progress {
+  display: block;
+  width: 100%;
+  height: 3px;
+  appearance: none;
+  border: 0;
+  background: #24253e;
+  color: #d9a36c;
+  accent-color: #d9a36c;
+}
+.film-progress::-webkit-progress-bar { background: #24253e; }
+.film-progress::-webkit-progress-value { background: #d9a36c; }
+.film-controls {
   display: grid;
-  gap: 3px;
-  color: #ffeece;
-  text-shadow: 3px 3px #35283c;
-}
-.intro-title strong {
-  font: 900 clamp(29px, 7vw, 67px)/1 monospace;
-  letter-spacing: 0.065em;
-}
-.intro-title span {
-  color: #efd1ab;
-  font-size: clamp(10px, 2vw, 17px);
-  font-weight: 700;
-}
-.intro-copy {
-  display: grid;
-  gap: 9px;
-  border-top: 2px solid #99758a;
-  padding: 13px 17px 16px;
-}
-.intro-copy p {
-  font-size: 15px;
-  margin: 0;
-  min-height: 3.1em;
-  line-height: 1.5;
-}
-.intro-copy .opening-settings {
-  margin: 0;
-}
-.intro-actions {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px;
-}
-.intro-actions button {
-  min-height: 44px;
-  padding: 7px 13px;
-}
-@media (orientation: landscape) and (max-height: 525px) {
-  .intro-card {
-    display: grid;
-    grid-template-columns: 1fr 0.85fr;
-    width: min(100%, 810px);
-  }
-  .intro-art {
-    aspect-ratio: auto;
-    min-height: 225px;
-  }
-  .intro-art img {
-    position: absolute;
-    inset: 0;
-    object-position: 60% 60%;
-  }
-  .intro-copy {
-    align-content: center;
-    border-top: 0;
-    border-left: 2px solid #99758a;
-  }
-  .intro-title strong {
-    font-size: clamp(27px, 5vw, 48px);
-  }
+  grid-template-columns: minmax(90px, 1fr) auto auto auto;
+  gap: 5px;
+  padding: 5px;
 }
 
+@media (orientation: portrait) {
+  .title-card {
+    min-height: auto;
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(170px, 49vw) auto;
+    background: #151a2c;
+  }
+  .title-menu { grid-column: 1; margin: 0; }
+  .title-brand h1 { font-size: clamp(42px, 12vw, 66px); }
+  .title-backdrop {
+    height: auto;
+    aspect-ratio: 16/9;
+    object-position: 52% 36%;
+  }
+  .title-card::before {
+    background: linear-gradient(180deg, #12182800 12%, #182033f5 54%);
+  }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .title-menu { padding: 9px; margin: 7px; gap: 5px; }
+  .title-card { min-height: calc(100dvh - 20px); }
+}
+@media (max-width: 420px) {
+  .film-controls {
+    grid-template-columns: 1fr 1fr;
+  }
+}
 .language {
   display: inline-flex;
   min-height: 44px;
@@ -993,15 +1059,9 @@ header .language {
 html[lang="ja"] .dialogue-text {
   line-height: 1.7;
 }
-html[lang="ja"] .intro-copy p {
-  min-height: 3.4em;
-}
 html[lang="ja"] #interact small {
   font-size: 10px;
   letter-spacing: 0;
-}
-html[lang="ja"] .intro-actions button {
-  font-size: 13px;
 }
 html[lang="ja"] #alert {
   letter-spacing: 0;

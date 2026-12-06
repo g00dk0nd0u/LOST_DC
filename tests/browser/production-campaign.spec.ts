@@ -1,3 +1,4 @@
+import { startFresh, continueFromTitle } from "./title-controls";
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 
 test.use({ actionTimeout: 12_000 });
@@ -121,7 +122,7 @@ test("production campaign uses ordinary movement and saves all five earned endin
   try {
     await p.goto(base);
     console.info("Production route: Day 1");
-    await btn("Begin the last shift").tap();
+    await startFresh(p);
     expect(await p.evaluate(() => Reflect.has(window, "__game"))).toBe(false);
     await interact(p, /TALK · MARA/);
     await btn("I’ll find Iman. Keep everyone together.").tap();
@@ -182,6 +183,7 @@ test("production campaign uses ordinary movement and saves all five earned endin
     await scene(p, "records", 0, "Remembered Lab");
     await scene(p, "archive", 1, "Underground");
     await p.reload();
+    await continueFromTitle(p);
     await expect(p.locator("#location")).toContainText("UNDERGROUND ARCHIVE");
     await interact(p, /NEXT DAY/);
     console.info("Production route: Day 7");
@@ -200,19 +202,22 @@ test("production campaign uses ordinary movement and saves all five earned endin
       const q = await branch.newPage();
       monitor(q);
       await q.goto(base);
+      await continueFromTitle(q);
       await interact(q, /CONTINUE STORY/);
       await q.getByRole("button", { name: choice, exact: true }).tap();
       await q.reload();
+      await continueFromTitle(q);
       await expect(q.locator("#objective")).toContainText("finish your shift");
       await travel(q, room, area);
       await interact(q, /EPILOGUE/);
       await expect(q.getByRole("heading", { name: title })).toBeVisible();
       await q.screenshot({ path: `test-results/quality/ending-${id}.png` });
       await q.reload();
+      await continueFromTitle(q);
       await expect(q.locator("#objective")).toContainText("Campaign complete");
       await expect(q.locator("#interact")).not.toContainText("EPILOGUE");
       await q.getByRole("button", { name: "Pause game" }).tap();
-      await expect(q.locator("#build-id")).toContainText("M2 RC");
+      await expect(q.locator("#build-id")).toContainText("M2.1");
       await q.getByRole("button", { name: "Revisit the ending" }).tap();
       await expect(q.getByRole("heading", { name: title })).toBeVisible();
 
@@ -289,11 +294,13 @@ test("Japanese SURVIVAL production save crosses fuel and reserve cutoffs", async
         sessionStorage.setItem("rc-boundary", "1");
       }, elapsed);
       await page.goto(base);
+      await continueFromTitle(page);
       await expect(page.locator("html")).toHaveAttribute("lang", "ja");
       await expect(page.locator("#fuel")).toHaveText(expected, {
         timeout: 12000,
       });
       await page.reload();
+      await continueFromTitle(page);
       await expect(page.locator("#fuel")).toHaveText(expected, {
         timeout: 12000,
       });
@@ -350,6 +357,7 @@ test("SURVIVAL capture and checkpoint recovery in the production game", async ({
       );
     });
     await p.goto(base);
+    await continueFromTitle(p);
     await expect(p.getByRole("heading", { name: "Tagged!" })).toBeVisible({
       timeout: 21000,
     });
@@ -357,6 +365,7 @@ test("SURVIVAL capture and checkpoint recovery in the production game", async ({
     await expect(p.locator("#location")).toHaveText("RECEPTION");
     await expect(p.locator("#hp")).not.toHaveText("1");
     await p.reload();
+    await continueFromTitle(p);
     await expect(p.locator("#objective")).toContainText("relay");
     await expect(p.getByRole("heading", { name: "Tagged!" })).toHaveCount(0);
   } finally {

@@ -12,6 +12,8 @@ const mime = {
   ".css": "text/css",
   ".png": "image/png",
   ".svg": "image/svg+xml",
+  ".mp4": "video/mp4",
+  ".m4a": "audio/mp4",
 };
 await stat(resolve(root, "index.html")); // Build first; do not silently test the dev server.
 const server = createServer(async (req, res) => {
@@ -53,6 +55,7 @@ try {
       isMobile: true,
     });
     const errors = [];
+    let skippingFilm = false;
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
@@ -60,10 +63,27 @@ try {
     page.on("response", (r) => {
       if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`);
     });
-    page.on("requestfailed", (r) => errors.push(r.url()));
+    page.on("requestfailed", (r) => {
+      if (skippingFilm &&
+          r.url().endsWith("/cinema/opening.mp4") &&
+          r.failure()?.errorText === "net::ERR_ABORTED") return;
+      errors.push(r.url());
+    });
     await page.goto(origin + prefix);
     await expect(page).toHaveTitle("LOST_DC · Seven Days in Kyushu");
-    await page.getByRole("button", { name: "Begin the last shift" }).tap();
+    if (width > height) {
+      const media = [
+        page.waitForResponse((r) => r.ok() && r.url().endsWith("/cinema/opening.mp4")),
+        page.waitForResponse((r) => r.ok() && r.url().endsWith("/audio/opening-music.m4a")),
+        page.waitForResponse((r) => r.ok() && r.url().endsWith("/audio/opening-effects.m4a")),
+      ];
+      await page.locator("#play-with-sound").tap();
+      await Promise.all(media);
+      await page.waitForFunction(() => document.querySelector("video")?.currentTime > 0.5);
+      skippingFilm = true;
+      await page.locator("#film-skip").tap();
+    } else await page.locator("#skip-opening").tap();
+    await page.locator("#new-game").tap();
     await page.getByRole("button", { name: /TALK · MARA/ }).tap();
     await expect(
       page.getByRole("heading", { name: "Mara Santos" }),

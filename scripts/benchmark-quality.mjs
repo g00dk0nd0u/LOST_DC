@@ -24,7 +24,13 @@ for (const [name, viewport, player] of [
     continue;
   const p = await browser.newPage({ viewport, hasTouch: true, isMobile: true });
   await p.goto(url + "/?test=1");
-  await p.getByRole("button", { name: "Begin the last shift" }).tap();
+  if (scenarios.has("sound")) {
+    await p.locator("#title-settings").tap();
+    await p.locator("#opening-sound").tap();
+    await p.locator("#title-settings-done").tap();
+  }
+  await p.locator("#skip-opening").tap();
+  await p.locator("#new-game").tap();
   await p.evaluate((player) => {
     window.__game.setState({ ...player, stage: 4 });
     window.__game.chase.shield = 120;
