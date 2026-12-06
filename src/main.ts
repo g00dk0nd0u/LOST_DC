@@ -402,7 +402,7 @@ function openCare() {
   );
 }
 function campaignAction() {
-  if (state.stage !== 4 || chase.contact) return;
+  if (state.stage !== 4 || chase.pursuing) return;
   const c = state.campaign;
   const task = campaignGoal(state);
   const room = roomAt(state.x, state.z)?.id;

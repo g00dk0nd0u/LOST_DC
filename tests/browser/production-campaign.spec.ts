@@ -50,6 +50,14 @@ async function interact(page: Page, label: RegExp) {
 }
 async function scene(page: Page, room: string, choice: number, area?: string) {
   await travel(page, room, area);
+  if (room === "hall") {
+    const prompt = page.locator("#interact");
+    await expect(prompt).toHaveText(/CONTINUE STORY|OFFER SNACK/, {
+      timeout: 12000,
+    });
+    if ((await prompt.textContent())?.includes("OFFER SNACK"))
+      await prompt.tap();
+  }
   await interact(page, /CONTINUE STORY/);
   for (
     let i = 0;
