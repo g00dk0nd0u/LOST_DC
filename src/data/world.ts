@@ -1,3 +1,4 @@
+import { districtAt } from "./region";
 import {
   campusDoors,
   campusProps,
@@ -196,6 +197,7 @@ export const center = (r: Rect): Point => ({
 export const contains = (r: Rect, x: number, z: number, pad = 0) =>
   x > r.x - pad && x < r.x + r.w + pad && z > r.z - pad && z < r.z + r.d + pad;
 export const solids: Rect[] = [...walls, ...props];
+export const localSolids = (x: number, z: number) => districtAt(x,z)?.solids ?? solids;
 export const radius = 0.24;
 export function blocked(
   x: number,
@@ -203,6 +205,11 @@ export function blocked(
   r = radius,
   extra: readonly Rect[] = [],
 ) {
+  const district = districtAt(x, z);
+  if (district)
+    return districtAt(x - r, z - r) !== district || districtAt(x + r,z + r) !== district ||
+      district.solids.some((obstacle) => contains(obstacle, x, z, r)) ||
+      extra.some((obstacle) => contains(obstacle, x, z, r));
   return (
     !withinCampus(x - r, z - r) ||
     !withinCampus(x + r, z - r) ||
@@ -224,7 +231,7 @@ export function rayDistance(
   range: number,
   extra: readonly Rect[] = [],
   pad = 0,
-  staticBlockers: readonly Rect[] = solids,
+  staticBlockers: readonly Rect[] = localSolids(origin.x, origin.z),
 ) {
   let nearest = range;
   const endX = origin.x + dx * range,

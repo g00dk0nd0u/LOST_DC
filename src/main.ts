@@ -1,3 +1,6 @@
+import { byDistrict, districtAt, exits, flagFor, restPoint, routeStatus, stationPoint, weatherFor, type District } from "./data/region";
+import { acceptRescue, completeRescueStop, foundFlag, helpFlag, regionalPhase, rescueStep, restInDistrict, visitAllowed } from "./game/region";
+import { regionalMap } from "./ui-region";
 import { discoveries, items, knownItem } from "./data/items";
 import { itemIcon } from "./render/item-icons";
 import { isDogSnack, useItem } from "./game/items";
@@ -49,6 +52,7 @@ import {
   doorCenter,
   roomStatus,
   dawnPatrols,
+  districtPatrol,
   distractDog,
   refuge,
   threat,
@@ -113,7 +117,8 @@ let lastToast = "";
 let state: State = load() || fresh();
 const resumed =
   state.elapsed > 0 || state.stage > 0 || state.history.length > 0;
-let chase = dawnPatrols(state.campaign.day),
+const loadedDistrict = districtAt(state.x,state.z);
+let chase = loadedDistrict ? districtPatrol(loadedDistrict) : dawnPatrols(state.campaign.day),
   motion: Motion = { heading: Math.PI / 2, speed: 0, running: false },
   feet = 0,
   winded = false,
@@ -714,7 +719,114 @@ function talkWithVisitor(id: "grandpa" | "thief") {
         localized("‘I wanted one trolley. Funny how quickly that sounded like a crime.’ He leaves the handle facing you.", "「台車が一台ほしかっただけだ。あっという間に犯罪みたいになったな」取っ手をこちらへ向けてくれた。")}</p></div>`);
   audio.effect("dialogue");
 }
+const exitFrom = (district?: District) => exits(district?.id ?? "campus");
+function crossDistrict(exit: ReturnType<typeof exits>[number]) {
+  if (chase.contact || routeStatus(exit.link,state.campaign.day,state.campaign.flags)!=="open" ||
+      !near(exit.point,1.28)) return;
+  if (exit.destination !== "campus" && !visitAllowed(state,byDistrict[exit.destination])) return;
+  Object.assign(state, exit.arrival);
+  const district = districtAt(state.x,state.z);
+  chase = district ? districtPatrol(district) : dawnPatrols(state.campaign.day,1.8);
+  resetInput();
+  path = [];
+  motion.speed = 0;
+  motion.heading = district ? Math.atan2(district.origin+18-state.x,17-state.z) : 0;
+  resetParty();
+  audio.effect("door");
+  notify(words(exit.name,language));
+  persist();
+}
+function regionalResident(d: District) {
+  const phase = regionalPhase(state,d);
+  const step = rescueStep(state);
+  const rescueStop = (step===0 || step===3) && d.id==="market" || step===1 && d.id==="station" || step===2 && d.id==="inn";
+  audio.effect("dialogue");
+  if (rescueStop && phase !== "report") {
+    const lines = [
+      ["Two households are still at the station. We can take them to the inn. Who do we call first?", "駅に二世帯残っている。宿へ案内できるよ。誰に先に声をかける？"],
+      ["Koji hands you a lamp. Two tired neighbors stand up when they see your party. The road is passable on foot.", "コウジがランプを手渡す。疲れた住民二人が、あなたたちを見て立ち上がる。道は徒歩なら通れる。"],
+      ["Fumi has blankets and hot water. The strangers insist they can make their own tea, and then fall asleep before it’s brewed.", "フミが毛布とお湯を用意した。二人は自分でお茶をいれると言い張り、いれる前に寝てしまった。"],
+      ["Yui adds their names in pencil. ‘You don’t have to put it in the system. They’re here, and they’re warm.’", "ユイは鉛筆で名前を書き足す。「システムに入れなくていい。ここにいて、暖かい。それで十分」"],
+    ] as const;
+    panel(words(d.resident[0],language),localized("Valley relay","谷の救助リレー"),
+      `<p>${words(lines[step],language)}</p>${step===0
+        ? `<button id="rescue-hill">${localized("Call the hill households","山側の世帯に連絡する")}</button><button id="rescue-clinic">${localized("Call the clinic runners","診療所の配達係に連絡する")}</button>`
+        : `<button id="rescue-next" class="primary">${localized("Keep the relay moving","救助を引き継ぐ")}</button>`}`);
+    if (step===0) {
+      for (const choice of ["hill","clinic"] as const) $("#rescue-"+choice).onclick=()=>{
+        if (acceptRescue(state,choice)) {
+          state.inventory.push(choice==="hill" ? "Canned coffee" : "Pocket first aid");
+          persist();
+        }
+        close();
+      };
+    } else $("#rescue-next").onclick=()=>{
+      if (completeRescueStop(state,d.id)) {
+        if (step===3) {
+          state.inventory.push("Plum jelly");
+          state.history.push(localized("Valley relay completed. The stranded neighbors found a warm room.","谷の救助リレー完了。立ち往生した住民は暖かい部屋にたどり着いた。"));
+        }
+        persist();
+      }
+      close();
+    };
+    return;
+  }
+  const line = phase==="report"||phase==="done" ? d.report : d.resident[1];
+  panel(words(d.resident[0],language),words(d.name,language),
+    `<p>${words(line,language)}</p><button id="regional-speak" class="primary">${phase==="offer" ? localized("I’ll take a look","見てくるよ") : localized("Keep going","先へ進む")}</button>`);
+  $("#regional-speak").onclick=()=>{
+    if (phase==="offer") mark(state.campaign,helpFlag(d));
+    if (phase==="report") {
+      mark(state.campaign,flagFor(d.id));
+      state.inventory.push(d.reward);
+      state.history.push(words(d.report,language));
+      audio.effect("item");
+      if(knownItem(d.reward)) rpgEvent(localized("Found · ","入手 · ")+words(items[d.reward].name,language),"item");
+    }
+    persist();
+    close();
+  };
+}
+function inspectRegional(d: District) {
+  panel(words(d.objective[0],language),words(d.name,language), `<p>${words(d.objective[1],language)}</p>
+    <button id="regional-find" class="primary">${localized("Remember this","覚えておく")}</button>`);
+  $("#regional-find").onclick=()=>{
+    mark(state.campaign,foundFlag(d));
+    audio.effect("item");
+    persist();
+    close();
+  };
+}
+function regionalAction(d?: District) {
+  const gate = state.stage===4 && exitFrom(d).find(exit=>near(exit.point,1.28));
+  if (gate && !chase.contact) {
+    const status = routeStatus(gate.link,state.campaign.day,state.campaign.flags);
+    if (status==="open") return { label: words(gate.link.name,language), run:()=>crossDistrict(gate) };
+    if (status==="closed"||status==="unmarked")
+      return {label:localized("CHECK ROAD","道を調べる"),run:()=>notify(status==="closed"
+        ? localized("Flooded today. Take another route.","本日は増水で通行止め。別の道へ。")
+        : localized("A local guide can mark this route.","地元の人に道を教えてもらえそうだ。"))};
+  }
+  if (!d) return;
+  if (!chase.contact) {
+    if (near(stationPoint(d,d.resident),1.75))
+      return { label:localized("TALK","話す"),run:()=>regionalResident(d) };
+    if (regionalPhase(state,d)==="search" && near(stationPoint(d,d.objective),1.6))
+      return { label:localized("INSPECT","調べる"),run:()=>inspectRegional(d) };
+    if (d.rest && near(restPoint(d),1.8))
+      return { label:localized("REST","休む"),run:()=>{
+        restInDistrict(state);
+        audio.effect("recover");
+        rpgEvent(localized("A quiet moment.","ひと休み。"),"relief");
+        persist();
+      }};
+  }
+  return { label:"LOOK",run:()=>notify(words(d.name,language)) };
+}
 function action() {
+  const localAction = regionalAction(districtAt(state.x,state.z));
+  if (localAction) return localAction;
   const door = doors.find(
     (d) =>
       Math.hypot(doorCenter(d).x - state.x, doorCenter(d).z - state.z) < 1.55,
@@ -983,6 +1095,18 @@ function pause() {
     };
   };
 }
+function showRegionalMap(localView = false) {
+  if (chase.pursuing) return notify("Shake the pursuit before checking the map.");
+  regionalMap({ s:state, lang:language, root:modalRoot, panel, campus:()=>campusMap(),
+    go:(x,z)=>{
+      const trail=pathfind([state.x,state.z],[x,z],chase.obstacles);
+      if(!trail.length && Math.hypot(x-state.x,z-state.z)>.5) return false;
+      path=trail;
+      close();
+      return true;
+    },
+  },localView);
+}
 function campusMap(area: Area = areaAt(state.x, state.z)) {
   if (chase.pursuing) {
     notify("Shake the pursuit before checking the map.");
@@ -1034,7 +1158,7 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   panel(
     "Know your way back.",
     floorNames[area],
-    `<div class="floor-tabs">${tabs}</div>
+    `<div class="floor-tabs">${tabs}${state.stage===4 && state.campaign.day>=2 ? `<button id="open-region">${localized("Valley map","広域地図")}</button>` : ""}</div>
      <p>${connected ? t("Tap a room to walk there. Shut doors open again after a few seconds.") : t("Use the service stairs to change floors.")}</p>
      <div class="map-grid">${roomGrid}</div>
      ${connected && area === "ground" && state.stage === 1 && !state.relay ? `<button id="relay-route">${localized("Walk to the relay aisle", "中継器の通路へ歩く")}</button>` : ""}
@@ -1044,6 +1168,8 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   modalRoot
     .querySelectorAll<HTMLButtonElement>("[data-area]")
     .forEach((b) => (b.onclick = () => campusMap(b.dataset.area as Area)));
+  const valley=modalRoot.querySelector<HTMLButtonElement>("#open-region");
+  if(valley) valley.onclick=()=>showRegionalMap();
   const relay = modalRoot.querySelector<HTMLButtonElement>("#relay-route");
   if (relay)
     relay.onclick = () => {
@@ -1082,7 +1208,7 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
       }),
   );
 }
-$("#map").onclick = () => campusMap();
+$("#map").onclick = () => districtAt(state.x,state.z) ? showRegionalMap(true) : campusMap();
 function mapRoom(r: (typeof rooms)[number], connected: boolean) {
   const status = roomStatus(r.id, state, chase);
   return `<button data-room="${r.id}" class="map-room ${status} ${roomAt(state.x, state.z)?.id === r.id ? "current" : ""}" ${status === "unavailable" || !connected ? "disabled" : ""}><small>${r.tag}</small>${r.name}<span>${!connected ? "OTHER FLOOR" : status === "available" ? "WALK HERE" : status.toUpperCase()}</span></button>`;
@@ -1490,7 +1616,8 @@ function updateHud() {
     ),
   );
   const district = areaAt(state.x, state.z);
-  const room = t(
+  const localDistrict=districtAt(state.x,state.z);
+  const room = localDistrict ? words(localDistrict.name,language) : t(
     roomAt(state.x, state.z)?.name ||
       (district === "ground" ? "Central Corridor" : floorNames[district]),
   );
@@ -1674,7 +1801,9 @@ function frame(now: number) {
   if (!filmPlayer) {
     const district = areaAt(state.x, state.z);
     const room = roomAt(state.x, state.z)?.id;
-    const outdoor = district === "yard" || room === "terrace";
+    const localDistrict=districtAt(state.x,state.z);
+    const regionalWeather=localDistrict && weatherFor(localDistrict,state.campaign.day);
+    const outdoor = localDistrict ? localDistrict.setting==="open" : district === "yard" || room === "terrace";
     const track: Track = onTitle
       ? titleTrack
       : chase.pursuing
@@ -1686,6 +1815,8 @@ function frame(now: number) {
             : experimentMusic ?? (
                 state.campaign.day === 7 && campaignMusic
                   ? "morning"
+                  : localDistrict
+                    ? localDistrict.setting==="below" ? "beneath" : localDistrict.rest ? "light" : "people"
                   : district === "memory"
                     ? "ethan"
                     : district === "lower"
@@ -1697,8 +1828,8 @@ function frame(now: number) {
     audio.update(
       track,
       inactive || manualPause || (modal && !onTitle && !campaignMusic),
-      onTitle || district === "memory" ? false : outdoor ? "field" : "roof",
-      onTitle || district === "memory" ? 0 : machineryLevel(facility(state), room),
+      onTitle || district === "memory" ? false : localDistrict ? regionalWeather==="rain" ? "field" : regionalWeather==="roof" ? "roof" : false : outdoor ? "field" : "roof",
+      onTitle || localDistrict || district === "memory" ? 0 : machineryLevel(facility(state), room),
     );
   }
   if (now >= nextHud) {

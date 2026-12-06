@@ -1,3 +1,4 @@
+import { districtAt } from "../data/region";
 import { areaAt } from "../data/campus";
 import { facility } from "./facility";
 import { newCampaign, validCampaign, type Campaign } from "./campaign";
@@ -238,6 +239,8 @@ export function decode(raw: string): State | null {
     if (!Array.isArray(party) || party.length > 3 ||
         new Set(party).size !== party.length || !party.every(validCompanion)) return null;
     const v: State = { ...fresh(), ...s, party };
+    const district = districtAt(v.x,v.z);
+    if (district && (v.stage!==4 || v.campaign.day<district.day)) return null;
     if (blocked(v.x, v.z)) [v.x, v.z] = [5, 7];
     v.fuel = facility(v).fuelHours;
     for (const k of ["hp", "stamina", "battery"] as const)

@@ -1,9 +1,11 @@
+import { districtAt } from "../data/region";
 import { blocked, clearLine, radius, type Rect } from "../data/world";
 export function pathfind(
   from: [number, number],
   to: [number, number],
   extra: readonly Rect[] = [],
 ): [number, number][] {
+  if (districtAt(...from) !== districtAt(...to)) return [];
   const size = 0.5;
   const key = (x: number, z: number) => `${x},${z}`;
   const origin = { x: from[0], z: from[1] };
