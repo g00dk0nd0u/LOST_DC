@@ -309,9 +309,10 @@ export class View {
     h: number,
     art: T.Texture,
     turn = 0,
+    flat = false,
   ) {
     const matrix = new T.Matrix4()
-      .makeRotationY(turn)
+      .makeRotationFromEuler(new T.Euler(flat ? -Math.PI / 2 : 0, turn, 0))
       .scale(new T.Vector3(w, h, 1))
       .setPosition(x, y + elevation(x, z), z);
     this.decals.push({ matrix, art });

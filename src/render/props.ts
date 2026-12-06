@@ -19,6 +19,7 @@ export type Decal = (
   h: number,
   art: T.Texture,
   turn?: number,
+  flat?: boolean,
 ) => void;
 
 export function sign(text: string, border = "#ddb584", bg = "#30324d") {

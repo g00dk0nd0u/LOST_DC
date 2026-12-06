@@ -145,9 +145,73 @@ function textile() {
   return texture(c);
 }
 
+function panel(kind: "bus" | "terminal" | "array") {
+  const c = canvas(64, 40),
+    p = c.getContext("2d")!;
+  const fill = (color: string, x: number, y: number, w: number, h: number) => {
+    p.fillStyle = color;
+    p.fillRect(x, y, w, h);
+  };
+  fill("#211d31", 0, 0, 64, 40);
+  fill(
+    kind === "bus" ? "#bc8373" : kind === "terminal" ? "#b89a7c" : "#4b4b66",
+    2,
+    2,
+    60,
+    36,
+  );
+  if (kind === "bus") {
+    fill("#e4d3af", 4, 5, 56, 20);
+    fill("#76506a", 4, 26, 56, 9);
+    p.fillStyle = "#553c55";
+    p.font = "bold 10px sans-serif";
+    p.textAlign = "center";
+    p.fillText("谷のりば", 32, 18, 50);
+    for (let x = 7; x < 60; x += 8) fill("#d7aa93", x, 29, 4, 2);
+  } else if (kind === "terminal") {
+    fill("#312b3d", 6, 5, 52, 28);
+    fill("#566b61", 9, 8, 46, 22);
+    for (let y = 11; y < 28; y += 4)
+      fill("#9ec79d", 14, y, 34 - (y % 5) * 3, 1);
+    fill("#d9946e", 53, 35, 4, 1);
+  } else {
+    fill("#262f46", 5, 6, 54, 26);
+    for (let y = 9; y < 31; y += 4)
+      for (let x = 9; x < 57; x += 4)
+        if ((x + y) % 7 < 3)
+          fill((x + y) % 3 ? "#7b9b99" : "#918ca5", x, y, 2, 2);
+    fill("#b8a58e", 8, 34, 7, 1);
+  }
+  return texture(c);
+}
+
 export function decorateLandmarks(box: Box, decal: Decal) {
   // A picnic blanket passed down to the night shift. Low profile keeps both lounge routes open.
-  decal(7.7, 1.25, 13.16, 2.2, 1.48, textile());
+  const weave = textile();
+  decal(7.7, 1.25, 13.16, 2.2, 1.48, weave);
+  decal(4.15, 0.091, 18.36, 3.9, 2.45, weave, 0, true);
+  // Sign sits under the shelter roof, with ribs at the eave.
+  decal(-33.2, 2.27, 8.72, 2.4, 0.74, panel("bus"));
+  for (let x = -36.65; x < -29.5; x += 0.46)
+    box(x, 2.97, 7.61, 0.075, 0.044, 2.28, "#9aa7bb");
+  // Raised rack bundles. All geometry stays above the walkable aisle.
+  for (const z of [4.05, 8.05]) {
+    box(37, 2.91, z, 7.25, 0.13, 0.44, "#6c7493");
+    box(37, 3.02, z - 0.12, 7.23, 0.08, 0.067, "#a57e87");
+    box(37, 3.03, z + 0.09, 7.23, 0.072, 0.072, "#788db4");
+    for (const x of [34, 36, 38, 40]) {
+      box(x, 2.72, z, 0.19, 0.38, 0.22, "#ac9caf");
+      box(x, 2.98, z, 0.31, 0.075, 0.57, "#b4a6a0");
+    }
+  }
+  const crt = panel("terminal");
+  for (const x of [193, 195.85, 201.5]) {
+    box(x, 1.43, 2.01, 1.12, 0.71, 0.8, "#a28882");
+    box(x, 1.82, 1.96, 0.97, 0.12, 0.67, "#c2a287");
+    decal(x, 1.46, 2.42, 0.97, 0.61, crt);
+  }
+  decal(159.1, 1.45, 0.025, 4.45, 1.08, panel("array"));
+
   // Wet road markings and amber reflectors, painted flush with the road.
   for (const x of [-37.7, -29.8, -28.5, -27.2]) {
     box(x, 0.063, 10.86, 0.58, 0.009, 0.11, "#e4bf8d");
