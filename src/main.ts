@@ -1,6 +1,6 @@
 declare const __BUILD_ID__: string;
 import { experiment } from "./ui-experiment";
-import { facility } from "./game/facility";
+import { facility, machineryLevel } from "./game/facility";
 import { finishEnding } from "./game/campaign";
 import "./style.css";
 import { View, type Motion } from "./render/scene";
@@ -51,7 +51,7 @@ import { SIM } from "./game/tuning";
 import { Audio } from "./game/audio";
 import { areaAt, floorNames, stairs, type Area } from "./data/campus";
 import { translate, translateInterface, type Language } from "./i18n";
-import { chapters, endings } from "./data/campaign";
+import { chapters, endings, taskWithPower } from "./data/campaign";
 import {
   advanceChapter,
   goal as campaignGoal,
@@ -1108,7 +1108,11 @@ function campaignObjective() {
   const c = state.campaign;
   if (c.finished) return localized("Campaign complete", "物語完結");
   const task = campaignGoal(state);
-  if (task) return words(task.objective, language);
+  if (task)
+    return words(
+      taskWithPower(task, c.day, facility(state)).objective,
+      language,
+    );
   if (c.ending) {
     const room = rooms.find((r) => r.id === endings[c.ending!].room)!;
     return localized(
@@ -1386,19 +1390,9 @@ function frame(now: number) {
     music,
     inactive || manualPause || (modal && !playingIntro && !campaignMusic),
     playingIntro || district === "yard" || room === "terrace",
-    district === "memory" ||
-      playingIntro ||
-      !["hall", "electrical", "generator", "mechanical", "battery"].includes(
-        room ?? "",
-      )
+    playingIntro || district === "memory"
       ? 0
-      : facility(state).source === "external"
-        ? 0.077
-        : facility(state).source === "generator"
-          ? 0.055
-          : facility(state).cooling
-            ? 0.022
-            : 0,
+      : machineryLevel(facility(state), room),
   );
   if (now >= nextHud) {
     updateHud();
@@ -1473,6 +1467,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("test"))
       },
       get metrics() {
         return {
+          renderedFrames: view.renderer.info.render.frame,
           drawCalls: view.renderer.info.render.calls,
           triangles: view.renderer.info.render.triangles,
           buffer: [view.canvas.width, view.canvas.height],

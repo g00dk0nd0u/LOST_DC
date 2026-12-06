@@ -180,6 +180,8 @@ test("production campaign uses ordinary movement and saves all five earned endin
     console.info("Production route: Day 6");
     await scene(p, "records", 0, "Remembered Lab");
     await scene(p, "archive", 1, "Underground");
+    await p.reload();
+    await expect(p.locator("#location")).toContainText("UNDERGROUND ARCHIVE");
     await interact(p, /NEXT DAY/);
     console.info("Production route: Day 7");
     await scene(p, "isolation", 0, "Underground");
@@ -299,5 +301,64 @@ test("Japanese SURVIVAL production save crosses fuel and reserve cutoffs", async
     } finally {
       await context.close();
     }
+  }
+});
+
+test("SURVIVAL capture and checkpoint recovery in the production game", async ({
+  browser,
+}) => {
+  const context = await browser.newContext(input);
+  try {
+    const p = await context.newPage();
+    await p.addInitScript(() => {
+      if (localStorage.getItem("last-shift.save.v3")) return;
+      localStorage.setItem(
+        "last-shift.save.v3",
+        JSON.stringify({
+          version: 3,
+          difficulty: "survival",
+          checkpointTime: 0,
+          relay: false,
+          captures: 0,
+          x: 15,
+          z: 11,
+          hp: 1,
+          stamina: 100,
+          battery: 50,
+          night: false,
+          elapsed: 20,
+          stage: 1,
+          trust: 0,
+          choice: "",
+          recovered: false,
+          nvUsed: false,
+          found: [],
+          inventory: [],
+          history: [],
+          fuel: 71.66,
+          campaign: {
+            day: 1,
+            beat: 0,
+            flags: [],
+            ending: null,
+            finished: false,
+            food: 100,
+            fatigue: 0,
+          },
+        }),
+      );
+    });
+    await p.goto(base);
+    await expect(p.getByRole("heading", { name: "Tagged!" })).toBeVisible({
+      timeout: 21000,
+    });
+    await p.getByRole("button", { name: "Retry from checkpoint" }).tap();
+    await expect(p.locator("#location")).toHaveText("RECEPTION");
+    await expect(p.locator("#hp")).not.toHaveText("1");
+    await p.reload();
+    await expect(p.locator("#objective")).toContainText("relay");
+    await expect(p.getByRole("heading", { name: "Tagged!" })).toHaveCount(0);
+  } finally {
+    await context.close();
   }
 });

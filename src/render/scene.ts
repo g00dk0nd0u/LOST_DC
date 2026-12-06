@@ -146,11 +146,12 @@ export class View {
   private cubeGeometry = new T.BoxGeometry();
   private planeGeometry = new T.PlaneGeometry();
   private decals: { matrix: T.Matrix4; art: T.Texture }[] = [];
-  private pools = new Map<Circuit, T.BufferGeometry[]>();
+  private pools = new Map<number, T.BufferGeometry[]>();
   private poolMeshes = new Map<
-    Circuit,
+    number,
     T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
   >();
+  private readonly circuitLevels = { value: new T.Vector4(1, 1, 1, 1) };
   private powerTone = "";
   private readonly rackIndicators = new T.InstancedMesh(
     new T.BoxGeometry(0.15, 0.042, 0.05),
@@ -159,7 +160,7 @@ export class View {
   );
   private materials = new Map<string, T.MeshLambertMaterial>();
   private boxes: { matrix: T.Matrix4; color: string; floor: number }[] = [];
-  private floorBatches: { mesh: T.InstancedMesh; floor: number }[] = [];
+  private floorBatches: { mesh: T.Mesh; floor: number }[] = [];
   private activeFloor = -1;
   private renderScale = 1;
   private renderBudget = 1 / 30;
@@ -363,7 +364,8 @@ export class View {
         Math.floor(i / cols) * cellH,
       ),
     );
-    const parts = this.decals.map(({ art, matrix }) => {
+    const groups = new Map<number, T.BufferGeometry[]>();
+    for (const { art, matrix } of this.decals) {
       const index = sources.indexOf(art);
       const piece = this.planeGeometry.clone().applyMatrix4(matrix);
       const uv = piece.getAttribute("uv");
@@ -378,18 +380,22 @@ export class View {
               (1 - uv.getY(i)) * (art.image.height - 1)) /
               atlas.height,
         );
-      return piece;
-    });
-    this.scene.add(
-      new T.Mesh(
-        mergeGeometries(parts),
-        this.surfaces.attach(
-          new T.MeshBasicMaterial({ map: texture(atlas), color: "#d9d1d9" }),
-          true,
-        ),
-      ),
+      const floor = elevation(matrix.elements[12], matrix.elements[14]);
+      const group = groups.get(floor);
+      if (group) group.push(piece);
+      else groups.set(floor, [piece]);
+    }
+    const decals = this.surfaces.attach(
+      new T.MeshBasicMaterial({ map: texture(atlas), color: "#d9d1d9" }),
+      true,
     );
-    for (const [circuit, patches] of this.pools) {
+    for (const [floor, parts] of groups) {
+      const mesh = new T.Mesh(mergeGeometries(parts), decals);
+      this.floorBatches.push({ mesh, floor });
+      this.scene.add(mesh);
+      parts.forEach((part) => part.dispose());
+    }
+    for (const [floor, patches] of this.pools) {
       const mesh = new T.Mesh(
         mergeGeometries(patches),
         new T.MeshBasicMaterial({
@@ -398,11 +404,20 @@ export class View {
           depthWrite: false,
         }),
       );
-      this.poolMeshes.set(circuit, mesh);
+      mesh.material.onBeforeCompile = (shader) => {
+        shader.uniforms.circuitLevels = this.circuitLevels;
+        shader.vertexShader =
+          "attribute float fixtureCircuit; uniform vec4 circuitLevels;\n" +
+          shader.vertexShader.replace(
+            "#include <color_vertex>",
+            `#include <color_vertex>
+          vColor.a *= circuitLevels[int(fixtureCircuit)];`,
+          );
+      };
+      this.poolMeshes.set(floor, mesh);
       this.scene.add(mesh);
       patches.forEach((p) => p.dispose());
     }
-    parts.forEach((p) => p.dispose());
     sources.forEach((s) => s.dispose());
     this.decals = [];
     this.pools.clear();
@@ -892,9 +907,14 @@ export class View {
         colors[j + 3] = opacity / 3;
       }
       patch.setAttribute("color", new T.BufferAttribute(colors, 4));
-      const patches = this.pools.get(circuit);
+      const circuits = ["independent", "essential", "cooling", "it"];
+      const ids = new Float32Array(patch.getAttribute("position").count).fill(
+        circuits.indexOf(circuit),
+      );
+      patch.setAttribute("fixtureCircuit", new T.BufferAttribute(ids, 1));
+      const patches = this.pools.get(y);
       if (patches) patches.push(patch);
-      else this.pools.set(circuit, [patch]);
+      else this.pools.set(y, [patch]);
     }
   }
   private figure(art: ReturnType<ReturnType<typeof spriteAtlas>>): Figure {
@@ -1248,11 +1268,14 @@ export class View {
     }
     if (recompute || dt === 0 || powerChanged)
       this.emergencyAt(s, floor, power);
-    for (const [circuit, mesh] of this.poolMeshes) {
-      const level = circuitLevel(power, circuit);
-      mesh.visible = level > 0;
-      mesh.material.opacity = level;
-    }
+    for (const [meshFloor, mesh] of this.poolMeshes)
+      mesh.visible = floor === meshFloor;
+    this.circuitLevels.value.set(
+      1,
+      circuitLevel(power, "essential"),
+      circuitLevel(power, "cooling"),
+      circuitLevel(power, "it"),
+    );
     this.rackIndicators.visible = floor === 0 && power.it;
     for (const wall of this.wallMeshes) {
       const r = wall.rect;

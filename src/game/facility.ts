@@ -72,3 +72,15 @@ export function circuitLevel(power: Facility, circuit: Circuit) {
       ? 1
       : 0.74;
 }
+
+export function machineryLevel(power: Facility, room?: string) {
+  if (power.source === "offline") return 0;
+  if (room === "generator") return power.source === "generator" ? 0.055 : 0;
+  if (room === "mechanical")
+    return power.source === "external" ? 0.077 : power.cooling ? 0.03 : 0;
+  if (room === "hall")
+    return power.it ? (power.source === "external" ? 0.077 : 0.046) : 0;
+  if (room === "electrical" || room === "battery")
+    return power.source === "reserve" ? 0.012 : 0.025;
+  return 0;
+}
