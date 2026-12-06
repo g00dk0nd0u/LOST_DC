@@ -224,7 +224,7 @@ test("production campaign uses ordinary movement and saves all five earned endin
       expect(
         await q.evaluate(
           () =>
-            JSON.parse(localStorage.getItem("last-shift.save.v3")!).campaign
+            JSON.parse(localStorage.getItem("last-shift.save.v4")!).campaign
               .ending,
         ),
       ).toBe(id);

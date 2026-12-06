@@ -1,3 +1,4 @@
+import { isFriendly } from "./party";
 import { elevation } from "../data/campus";
 import {
   center,
@@ -196,7 +197,7 @@ export function toggleDoor(c: Chase, id: string, player: Point) {
   if (!door) return false;
   if (c.doors[id]) delete c.doors[id];
   else {
-    if ([player, ...c.enemies].some((p) => contains(door, p.x, p.z, 0.33)))
+    if ([player, ...c.enemies.filter((e) => e.active)].some((p) => contains(door, p.x, p.z, 0.33)))
       return false;
     c.doors[id] = SIM.doorSeconds;
   }
@@ -359,8 +360,9 @@ function patrol(e: Enemy, dt: number, obstacles: readonly Rect[], day: number) {
     e.repath = 0;
     brake(e, dt);
   } else travel(e, { x, z }, e.spec.walk, dt, obstacles);
-  e.sweep += dt * CHASE.patrolTempo;
-  aim(e, e.facing + Math.sin(e.sweep) * CHASE.patrolSweep, dt);
+  const pace = e.spec.id === "punk" ? 1.18 : e.spec.id === "thief" ? .8 : 1;
+  e.sweep += dt * CHASE.patrolTempo * pace;
+  aim(e, e.facing + Math.sin(e.sweep) * CHASE.patrolSweep * pace, dt);
 }
 
 function search(e: Enemy, c: Chase, s: State, dt: number, safe: boolean) {
@@ -379,7 +381,7 @@ function search(e: Enemy, c: Chase, s: State, dt: number, safe: boolean) {
     e.scanTime += dt;
     aim(
       e,
-      e.scanBase + Math.sin(e.scanTime * CHASE.searchTempo) * CHASE.searchSweep,
+      e.scanBase + Math.sin(e.scanTime * CHASE.searchTempo * (e.spec.id === "punk" ? 1.25 : 1)) * CHASE.searchSweep,
       dt,
     );
   }
@@ -436,19 +438,7 @@ export function tickChase(
   c.exposed = false;
   for (const e of c.enemies) {
     e.speed = 0;
-    if (
-      (s.campaign.day >= 4 &&
-        e.spec.id === "grandpa" &&
-        s.choice === "neighbors") ||
-      (s.campaign.day >= 5 &&
-        e.spec.id === "dog" &&
-        s.campaign.flags.includes("mutual")) ||
-      (s.campaign.day === 3 &&
-        e.spec.id === "punk" &&
-        s.campaign.flags.includes("passenger-list")) ||
-      (e.spec.id === "shopper" && s.campaign.flags.includes("mutual")) ||
-      (e.spec.id === "thief" && s.campaign.flags.includes("borrowed-cart"))
-    ) {
+    if (isFriendly(s, e.spec.id)) {
       e.active = false;
       e.mode = "wander";
       continue;

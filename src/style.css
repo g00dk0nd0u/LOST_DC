@@ -1171,3 +1171,44 @@ html[lang="ja"] .overline {
 @media (prefers-reduced-motion: reduce) {
   .screen-word, .handheld-screen.sample, .signals[data-response="echo"] i { animation: none; }
 }
+
+.party-members {
+  position: absolute;
+  z-index: 2;
+  top: 39px;
+  right: 12px;
+  max-width: 47%;
+  padding: 3px 7px;
+  color: #f2dcae;
+  background: #201a34de;
+  border: 1px solid #aa8979;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: right;
+  pointer-events: none;
+}
+.party-members[hidden], .in-chase .party-members { display: none; }
+#rpg-event {
+  position: absolute;
+  z-index: 3;
+  bottom: 13px;
+  left: 50%;
+  width: max-content;
+  max-width: min(51%, 250px);
+  opacity: 0;
+  padding: 5px 9px;
+  color: #ffedca;
+  background: #231d35ef;
+  border: 1px solid #c7a47e;
+  transform: translate(-50%, 5px);
+  transition: opacity .18s, transform .18s;
+  pointer-events: none;
+  text-align: center;
+  font-size: clamp(10px, 2.9vw, 13px);
+}
+#rpg-event.show { opacity: 1; transform: translate(-50%, 0); }
+#rpg-event[data-kind="party"], #rpg-event[data-kind="relief"] { border-color: #b8c899; }
+@media (max-width: 570px) {
+  .party-members { top: initial; bottom: 111px; right: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { #rpg-event { transition: none; } }

@@ -108,7 +108,8 @@ describe("opening chapter, resources and recovery", () => {
     };
     const migrated = decode(JSON.stringify(old));
     expect(migrated).toMatchObject({
-      version: 3,
+      version: 4,
+      party: ["mara"],
       elapsed: 10,
       stage: 3,
       choice: "team",
@@ -588,4 +589,49 @@ it("starts the third morning with separate patrols and keeps Jun on passenger du
   c.heat[1] = 1;
   tickChase(c, s, SIM.step, false);
   expect(c.enemies.find(({ spec }) => spec.id === "punk")?.active).toBe(false);
+});
+
+it("trails through doorways and corners in order before regrouping on a new floor", async () => {
+  const { Party } = await import("../src/game/party");
+  const p = new Party();
+  const ids = ["eli", "ren", "mara"] as const;
+  const player = { x: 5, z: 7 };
+  p.reset(player, ids);
+  const walk = (x: number, z: number) => {
+    const dx = x - player.x, dz = z - player.z;
+    const steps = Math.ceil(Math.hypot(dx, dz) / .1);
+    const heading = Math.atan2(dx, dz);
+    for (let i = 0; i < steps; i++) {
+      player.x += dx / steps;
+      player.z += dz / steps;
+      p.step(player, ids, heading, false, false, [], 1/30);
+      for (const follower of p.poses) expect(blocked(follower.x, follower.z, .18)).toBe(false);
+    }
+  };
+  walk(5, 11);
+  walk(15, 11);
+  walk(15, 16);
+  expect(p.poses.map((member) => member.id)).toEqual(ids);
+  expect(p.poses[0].z).toBeGreaterThan(p.poses[1].z);
+  expect(p.poses[1].z).toBeGreaterThan(p.poses[2].z);
+  const upper = { x: 67.5, z: 10 };
+  p.step(upper, ids, Math.PI / 2, false, false, [], 1/30);
+  expect(p.poses.every((pose) => areaAt(pose.x, pose.z) === "second")).toBe(true);
+});
+
+it("migrates the seven-day save into a story roster and round-trips companion order", async () => {
+  const { storyParty, isFriendly } = await import("../src/game/party");
+  const s = fresh();
+  s.stage = 4;
+  s.campaign.day = 3;
+  s.campaign.beat = 1;
+  s.campaign.flags = ["passenger-list", "mutual"];
+  const legacy = { ...s, version: 3, party: undefined };
+  const migrated = decode(JSON.stringify(legacy))!;
+  expect(migrated.version).toBe(4);
+  expect(migrated.party).toEqual(["jun", "arai", "eli"]);
+  expect(isFriendly(migrated, "punk")).toBe(true);
+  expect(storyParty(migrated)).toEqual(migrated.party);
+  expect(decode(JSON.stringify(migrated))?.party).toEqual(migrated.party);
+  expect(decode(JSON.stringify({ ...migrated, party: ["jun", "jun"] }))).toBeNull();
 });

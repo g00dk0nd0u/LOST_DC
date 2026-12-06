@@ -1,3 +1,5 @@
+import { companions, type CompanionId } from "./data/companions";
+import { Party, enemyCompanion, isFriendly, storyParty } from "./game/party";
 declare const __BUILD_ID__: string;
 import { experiment } from "./ui-experiment";
 import { facility, machineryLevel } from "./game/facility";
@@ -77,6 +79,8 @@ app.innerHTML = `<main class="game-shell">
       <div id="battery-row"><span>▣</span><span id="battery">100</span><small>NV</small></div>
     </div>
     <div id="alert" role="status"></div>
+    <div id="party-members" class="party-members" aria-label="Party" hidden></div>
+    <div id="rpg-event" role="status" aria-live="polite"></div>
     <div class="controls"><div id="stick" role="application" aria-label="Movement joystick. Drag to walk."><div class="stick-cross"></div><div id="thumb"></div></div>
       <div class="right-controls"><div class="minor-controls"><button id="night" aria-label="Toggle night vision" aria-pressed="false">◉<small>VISION</small></button><button id="sprint" aria-label="Hold to sprint">»<small>RUN</small></button></div>
       <button id="interact"><span>✦</span><small id="interact-label">LOOK</small></button></div>
@@ -139,6 +143,49 @@ if (state.campaign.finished)
   });
 const view = new View($("#scene") as HTMLCanvasElement);
 const modalRoot = $("#modal-root");
+const party = new Party();
+const activeMembers = () => areaAt(state.x, state.z) === "memory" ? [] : state.party;
+const companionText = (id: CompanionId) => companions[id].name[language === "ja" ? 1 : 0];
+const journeyRemarks = new Set<string>();
+let eventTimer = 0;
+let lastRemarkAt = 0;
+function showParty() {
+  const roster = $("#party-members");
+  const members = activeMembers();
+  const names = members.map(companionText).join(" · ");
+  if (roster.textContent !== names) roster.textContent = names;
+  roster.hidden = members.length === 0;
+  $("#world").dataset.partySize = String(members.length);
+}
+function rpgEvent(text: string, kind: "item" | "party" | "relief" | "talk") {
+  const box = $("#rpg-event");
+  box.textContent = text;
+  box.dataset.kind = kind;
+  box.classList.remove("show");
+  requestAnimationFrame(() => box.classList.add("show"));
+  clearTimeout(eventTimer);
+  eventTimer = window.setTimeout(() => box.classList.remove("show"), 3100);
+}
+function resetParty(heading = motion.heading) {
+  party.reset(state, activeMembers(), heading, chase.obstacles);
+  lastRemarkAt = 0;
+  showParty();
+}
+function syncParty() {
+  const next = storyParty(state);
+  if (next.length === state.party.length && next.every((id, index) => id === state.party[index])) return;
+  const joined = next.filter((id) => !state.party.includes(id)).map(companionText);
+  const left = state.party.filter((id) => !next.includes(id)).map(companionText);
+  state.party = next;
+  party.setMembers(activeMembers());
+  showParty();
+  if (joined.length) {
+    rpgEvent(localized(`Joined · ${joined.join(", ")}`, `合流 · ${joined.join("、")}`), "party");
+    audio.effect("item");
+  } else if (left.length) {
+    rpgEvent(localized(`Went ahead · ${left.join(", ")}`, `先に移動 · ${left.join("、")}`), "party");
+  }
+}
 function notify(text: string) {
   lastToast = text;
   $("#toast").textContent = t(text);
@@ -150,6 +197,7 @@ function notify(text: string) {
   );
 }
 function persist() {
+  syncParty();
   const ok = save(state);
   $("#save-status").textContent = ok ? "✓" : "!";
   return ok;
@@ -285,6 +333,8 @@ function playOpening() {
 function beginNewGame() {
   state = fresh(newGameDifficulty);
   chase = createChase();
+  journeyRemarks.clear();
+  resetParty();
   path = [];
   hasSave = true;
   onTitle = false;
@@ -614,7 +664,8 @@ function action() {
         state.z = stair.to.z;
         path = [];
         motion.speed = 0;
-        motion.heading = 0;
+        motion.heading = stair.heading;
+        resetParty(stair.heading);
         audio.effect("door");
         persist();
         notify(floorNames[stair.area]);
@@ -771,6 +822,7 @@ function switchLanguage() {
   setSetting("lost-dc.language", language);
   translateInterface(app, language);
   updateLanguageButtons();
+  showParty();
   $("#toast").textContent = t(lastToast);
   updateHud();
 }
@@ -832,6 +884,8 @@ function pause() {
     $("#confirm-restart").onclick = () => {
       state = fresh(state.difficulty);
       chase = createChase();
+      journeyRemarks.clear();
+      resetParty();
       path = [];
       persist();
       hasSave = false;
@@ -1366,6 +1420,7 @@ function showFailure() {
   $("#retry").onclick = () => {
     retry(state, reason);
     chase = dawnPatrols(state.campaign.day, SIM.attemptShield);
+    resetParty();
     path = [];
     capturePending = false;
     audio.effect("recover");
@@ -1441,7 +1496,20 @@ function step(dt: number) {
   }
   advance(state, dt, moved > 0.001, sprint);
   if (!state.campaign.finished)
-    tickChase(chase, state, dt, motion.running, (cue) => audio.effect(cue));
+    tickChase(chase, state, dt, motion.running, (cue) => {
+      audio.effect(cue);
+      if (cue === "escape") rpgEvent(localized("Everybody made it.", "みんな、逃げ切った。"), "relief");
+    });
+  party.step(state, activeMembers(), motion.heading, motion.running,
+    chase.contact && !chase.pursuing && moved < .01, chase.obstacles, dt);
+  if (moved > .01 && !chase.contact && party.travelled - lastRemarkAt > 17) {
+    const speaker = activeMembers().find((id) => !journeyRemarks.has(state.campaign.day + id));
+    if (speaker) {
+      lastRemarkAt = party.travelled;
+      journeyRemarks.add(state.campaign.day + speaker);
+      rpgEvent(companionText(speaker) + " · " + words(companions[speaker].remark, language), "talk");
+    }
+  }
   showFailure();
   const r = roomAt(state.x, state.z);
   if (r && !state.found.includes(r.id)) {
@@ -1475,7 +1543,7 @@ function frame(now: number) {
   } else acc = 0;
   if (!paused) view.balanceResolution(elapsed);
   if (!inactive && (!paused || !drewPaused || view.needsFrame)) {
-    view.draw(state, chase, motion, dt);
+    view.draw(state, chase, motion, dt, undefined, party.poses);
     drewPaused = paused;
   }
   if (!filmPlayer) {
@@ -1538,6 +1606,7 @@ window.addEventListener("keydown", wakeSound, { capture: true });
 document.documentElement.lang = language;
 translateInterface(app, language);
 updateLanguageButtons();
+resetParty();
 requestAnimationFrame(frame);
 showTitle();
 // The test harness is opt-in and excluded from normal play; no production shortcuts in the UI.
@@ -1547,6 +1616,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("test"))
       get state() {
         return state;
       },
+      get party() { return party.poses; },
       get guard() {
         return chase.enemies[0];
       },
@@ -1575,7 +1645,7 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("test"))
       freeze: () => {
         manualPause = true;
       },
-      renderFrame: () => view.draw(state, chase, motion, 0),
+      renderFrame: () => view.draw(state, chase, motion, 0, undefined, party.poses),
       resetChase: () => {
         chase = createChase();
       },

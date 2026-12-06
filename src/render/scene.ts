@@ -45,6 +45,8 @@ import {
 } from "./assets";
 import { furniture, sign } from "./props";
 import { SurfaceLighting, type SurfaceLight } from "./flashlights";
+import { enemyCompanion, isFriendly, type PartyPose } from "../game/party";
+import { characterFrames } from "./character-designs";
 
 export type Motion = { heading: number; speed: number; running: boolean };
 /** Framing for the offline opening render. Live gameplay follows the player. */
@@ -80,7 +82,7 @@ const tileColors: Record<string, string> = {
   lounge: "#c08e70",
   corridor: "#9b91a6",
 };
-const marks = ["?", "!", "…"];
+const marks = ["?", "!", "…", "♪", "✦"];
 const toneForGuest = (area: string) =>
   area === "memory" ? "#f9deb8" : "#e2ccd0";
 const roomLight = {
@@ -180,6 +182,14 @@ export class View {
   private enemies: Figure[] = [];
   private dogCue: Beam;
   private player: Figure;
+  private eventUntil = 0;
+  private eventGlyph = 4;
+
+  reaction(glyph: "item" | "pleased") {
+    this.eventUntil = this.age + 1.15;
+    this.eventGlyph = glyph === "item" ? 4 : 3;
+    this.needsFrame = true;
+  }
   private relay: T.Sprite;
   private markMaterials = marks.map(flag);
   private tone = "";
@@ -236,17 +246,11 @@ export class View {
     this.flushDecorations();
     const art = [playerArt, ...actors, ...cast.map((e) => enemyArt[e.id])];
     const atlas = spriteAtlas(art);
-    this.player = this.figure(atlas(0));
+    this.player = this.withMark(this.figure(atlas(0)));
     for (let i = 0; i < actors.length; i++)
-      this.people.push(this.figure(atlas(i + 1)));
-    for (let i = 0; i < cast.length; i++) {
-      const f = this.figure(atlas(i + actors.length + 1));
-      f.mark = new T.Sprite(this.markMaterials[0]);
-      f.mark.scale.set(0.69, 0.69, 1);
-      f.mark.renderOrder = 11;
-      this.enemies.push(f);
-      this.scene.add(f.mark);
-    }
+      this.people.push(this.withMark(this.figure(atlas(i + 1))));
+    for (let i = 0; i < cast.length; i++)
+      this.enemies.push(this.withMark(this.figure(atlas(i + actors.length + 1))));
     this.dogCue = this.beam("#e8c9a7");
     const guestNames = Object.keys(campaignCast);
     const guestAtlas = spriteAtlas(Object.values(campaignCast));
@@ -946,6 +950,19 @@ export class View {
     this.scene.add(sprite, shadow);
     return { sprite, shadow, set: art.set };
   }
+  private withMark(f: Figure) {
+    f.mark = new T.Sprite(this.markMaterials[0]);
+    f.mark.scale.set(0.69, 0.69, 1);
+    f.mark.renderOrder = 11;
+    f.mark.visible = false;
+    this.scene.add(f.mark);
+    return f;
+  }
+  private markAt(f: Figure, p: Point, symbol: number, small = false) {
+    f.mark!.visible = true;
+    f.mark!.position.set(p.x, elevation(p.x, p.z) + (small ? 1.2 : 2.05), p.z);
+    f.mark!.material = this.markMaterials[symbol];
+  }
   private paint(
     f: Figure,
     p: Point,
@@ -954,6 +971,8 @@ export class View {
     running: boolean,
     surprise = false,
     dog = false,
+    reaction?: "angry" | "search" | "tired" | "pleased",
+    tempo = 1,
   ) {
     const angle = Math.atan2(
       Math.sin(heading) - Math.cos(heading),
@@ -967,15 +986,14 @@ export class View {
           : angle <= -0.78 && angle > -2.36
             ? 3
             : 2;
-    const frame = surprise
-      ? 5
-      : speed > 0.12
-        ? (running ? [3, 8, 4, 9] : [1, 6, 2, 7])[
-            Math.floor(this.age * (running ? 14 : 9)) % 4
-          ]
-        : Math.floor(this.age * 1.6) % 5 === 4
-          ? 2
-          : 0;
+    const frame = surprise ? 5 :
+      reaction === "pleased" && speed <= .12 ? characterFrames.relieved[Math.floor(this.age * 5) % 2] :
+      reaction === "angry" ? characterFrames.angry[Math.floor(this.age * 14 * tempo) % 4] :
+      reaction === "search" && speed <= .12 ? characterFrames.search[Math.floor(this.age * 3 * tempo) % 2] :
+      reaction === "tired" && speed <= .12 ? 16 :
+      speed > .12 ? (running ? characterFrames.run : characterFrames.walk)[
+        Math.floor(this.age * (running ? 14 : 9) * tempo) % 4
+      ] : Math.floor(this.age * 1.6) % 5 === 4 ? 2 : 0;
     f.set(index, frame);
     const size = dog ? 1.48 : 2.05;
     f.sprite.position.set(p.x, 0.06 + elevation(p.x, p.z), p.z);
@@ -1065,7 +1083,7 @@ export class View {
     this.scaleCooldown = 1.3;
     this.resize();
   }
-  draw(s: State, c: Chase, m: Motion, dt: number, shot?: CinematicShot) {
+  draw(s: State, c: Chase, m: Motion, dt: number, shot?: CinematicShot, party: readonly PartyPose[] = []) {
     this.needsFrame = false;
     const floor = elevation(s.x, s.z);
     if (floor !== this.activeFloor) {
@@ -1158,7 +1176,12 @@ export class View {
       m.speed,
       m.running,
       c.contact && c.cooldown > 1.44,
+      false,
+      c.escaped > 0 || this.eventUntil > this.age ? "pleased" : undefined,
     );
+    this.player.mark!.visible = false;
+    if (this.eventUntil > this.age) this.markAt(this.player, s, this.eventGlyph);
+    else if (c.escaped > 1.9) this.markAt(this.player, s, 3);
     // Keep the player readable under foreground architecture without hiding the wall plan.
     this.player.sprite.material.depthTest = false;
     this.player.sprite.renderOrder = 8;
@@ -1168,21 +1191,29 @@ export class View {
       ),
     );
     actors.forEach((a, i) => {
-      const pose = shot?.staff[a.id];
+      const follower = party.find((p) => p.id === a.id);
+      const pose = follower ?? shot?.staff[a.id];
+      const f = this.people[i];
+      f.mark!.visible = false;
+      if (follower && (follower.joined > 0 || c.escaped > 1.9)) this.markAt(f, follower, 3);
       this.paint(
-        this.people[i],
+        f,
         pose || a,
         pose?.heading ?? Math.atan2(s.x - a.x, s.z - a.z),
         pose?.speed ?? 0,
         pose?.running ?? false,
-        c.contact && Math.hypot(a.x - s.x, a.z - s.z) < 3,
+        !follower && c.contact && Math.hypot(a.x - s.x, a.z - s.z) < 3,
+        false,
+        follower && (c.escaped > 0 || follower.joined > 0) ? "pleased" : undefined,
       );
     });
     const recompute = this.beamAge > 1 / 24;
     if (recompute) this.beamAge = 0;
     const lamps: SurfaceLight[] = [];
     c.enemies.forEach((e, i) => {
-      this.updateEnemy(e, this.enemies[i]);
+      const companion = enemyCompanion[e.spec.id];
+      const follower = companion && party.find((p) => p.id === companion);
+      this.updateEnemy(e, this.enemies[i], !shot && isFriendly(s, e.spec.id), follower || undefined);
       if (e.spec.id === "dog") {
         this.dogCue.visible =
           floor === 0 &&
@@ -1332,32 +1363,30 @@ export class View {
     });
   }
 
-  private updateEnemy(e: Enemy, f: Figure) {
-    const dog = e.spec.id === "dog",
-      warning = e.mode === "suspicious" || e.mode === "alert";
-    const danger = e.mode === "pursuit",
-      search = e.mode === "search";
-    f.sprite.visible = f.shadow.visible = e.active;
-    f.mark!.visible =
-      e.active && (warning || danger || search || e.distracted > 0);
-    if (!e.active) return;
+  private updateEnemy(e: Enemy, f: Figure, friendly: boolean, follower?: PartyPose) {
+    const dog = e.spec.id === "dog";
+    const warning = e.mode === "suspicious" || e.mode === "alert";
+    const danger = !friendly && e.mode === "pursuit";
+    const search = !friendly && e.mode === "search";
+    // Allied figures reuse the enemy slot and no longer emit a detection beam.
+    f.sprite.visible = f.shadow.visible = e.active || friendly || Boolean(follower);
+    f.mark!.visible = false;
+    if (!f.sprite.visible) return;
+    const pose = follower || e;
+    const tempo = e.spec.id === "thief" ? .75 : e.spec.id === "punk" ? 1.18 : 1;
     this.paint(
-      f,
-      e,
-      e.speed > 0.08 ? e.facing : e.heading,
-      e.speed,
-      danger,
-      e.surprised > 0,
-      dog,
+      f, pose, follower ? follower.heading : e.speed > .08 ? e.facing : e.heading,
+      follower?.speed ?? (friendly ? 0 : e.speed),
+      follower?.running ?? danger, !friendly && e.surprised > 0, dog,
+      friendly ? "pleased" : danger ? "angry" : search ? "search" :
+        e.mode === "return" || e.spec.id === "thief" ? "tired" : undefined,
+      tempo,
     );
-    f.sprite.material.color.set(
-      this.tone === "visor" ? "#b4ccbb" : danger ? "#dbb8b7" : "#b1a4ba",
-    );
-    f.mark!.position.set(e.x, dog ? 1.16 : 2.05, e.z);
-    f.mark!.material =
-      this.markMaterials[
-        danger || e.mode === "alert" ? 1 : search || e.distracted > 0 ? 2 : 0
-      ];
+    f.sprite.material.color.set(this.tone === "visor" ? "#b4ccbb" :
+      friendly ? "#f3d7b7" : danger ? "#f2c3b8" : "#b1a4ba");
+    if (follower?.joined) this.markAt(f, pose, 3, dog);
+    else if (!friendly && (warning || danger || search || e.distracted > 0))
+      this.markAt(f, e, danger || e.mode === "alert" ? 1 : search || e.distracted > 0 ? 2 : 0, dog);
   }
   ground(clientX: number, clientY: number): [number, number] | null {
     const r = this.canvas.getBoundingClientRect(),
