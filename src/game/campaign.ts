@@ -1,4 +1,11 @@
-import { chapters, endings, type Ending } from "../data/campaign";
+import { facility } from "./facility";
+import { SIM } from "./tuning";
+import {
+  chapters,
+  endings,
+  taskWithPower,
+  type Ending,
+} from "../data/campaign";
 import { spendTime, type State } from "./state";
 
 export type Campaign = {
@@ -58,13 +65,17 @@ export function advanceChapter(s: State) {
   c.beat = 0;
   c.food = Math.max(0, c.food - 9);
   c.fatigue = Math.max(0, c.fatigue - 25);
-  const morning = (c.day - 1) * 1440 + 7 * 60 - (19 * 60 + 14);
-  spendTime(s, Math.max(0, morning - s.elapsed));
-  if (c.day === 7) c.food = Math.max(20, c.food);
+  const start = SIM.startMinute;
+  const now = start + s.elapsed;
+  const nominalDawn = (c.day - 1) * 1440 + 7 * 60;
+  const todayDawn = Math.floor(now / 1440) * 1440 + 7 * 60;
+  const nextDawn = todayDawn > now ? todayDawn : todayDawn + 1440;
+  spendTime(s, Math.max(nominalDawn, nextDawn) - now);
   return true;
 }
 export function takeChoice(s: State, index: number) {
-  const task = goal(s);
+  const current = goal(s);
+  const task = current && taskWithPower(current, s.campaign.day, facility(s));
   const choice = task?.choices[index];
   if (!choice || !task) return;
   const c = s.campaign;

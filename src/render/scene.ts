@@ -1,3 +1,9 @@
+import {
+  circuitLevel,
+  facility,
+  type Circuit,
+  type Facility,
+} from "../game/facility";
 import { ArrayField } from "./array-field";
 import { finish, decorateLandmarks } from "./finishes";
 import * as T from "three";
@@ -134,12 +140,23 @@ export class View {
     tint: string;
     radius: number;
     intensity: number;
+    circuit: Circuit;
   }[] = [];
   private readonly playerTint = new T.Color();
   private cubeGeometry = new T.BoxGeometry();
   private planeGeometry = new T.PlaneGeometry();
   private decals: { matrix: T.Matrix4; art: T.Texture }[] = [];
-  private pools: T.BufferGeometry[] = [];
+  private pools = new Map<Circuit, T.BufferGeometry[]>();
+  private poolMeshes = new Map<
+    Circuit,
+    T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>
+  >();
+  private powerTone = "";
+  private readonly rackIndicators = new T.InstancedMesh(
+    new T.BoxGeometry(0.15, 0.042, 0.05),
+    new T.MeshBasicMaterial({ color: "#b0e7ba" }),
+    8,
+  );
   private materials = new Map<string, T.MeshLambertMaterial>();
   private boxes: { matrix: T.Matrix4; color: string; floor: number }[] = [];
   private floorBatches: { mesh: T.InstancedMesh; floor: number }[] = [];
@@ -175,6 +192,18 @@ export class View {
     this.rain = new Rain(rainCanvas);
     this.beacon.scale.set(0.9, 0.9, 1);
     this.scene.add(this.beacon, this.field);
+    const indicator = new T.Matrix4();
+    for (let i = 0; i < this.rackIndicators.count; ++i)
+      this.rackIndicators.setMatrixAt(
+        i,
+        indicator.makeTranslation(
+          34 + (i % 4) * 2,
+          2.05,
+          i < 4 ? 4.725 : 8.725,
+        ),
+      );
+    this.scene.add(this.rackIndicators);
+
     this.renderer = new T.WebGLRenderer({
       canvas,
       antialias: false,
@@ -360,21 +389,23 @@ export class View {
         ),
       ),
     );
-    this.scene.add(
-      new T.Mesh(
-        mergeGeometries(this.pools),
+    for (const [circuit, patches] of this.pools) {
+      const mesh = new T.Mesh(
+        mergeGeometries(patches),
         new T.MeshBasicMaterial({
           vertexColors: true,
           transparent: true,
           depthWrite: false,
         }),
-      ),
-    );
+      );
+      this.poolMeshes.set(circuit, mesh);
+      this.scene.add(mesh);
+      patches.forEach((p) => p.dispose());
+    }
     parts.forEach((p) => p.dispose());
-    this.pools.forEach((p) => p.dispose());
     sources.forEach((s) => s.dispose());
     this.decals = [];
-    this.pools = [];
+    this.pools.clear();
   }
   private buildGround() {
     this.box(17, -0.47, 11, 64, 0.56, 48, "#333d53");
@@ -825,7 +856,24 @@ export class View {
     opacity: number,
   ) {
     const y = elevation(x, z);
+    const room = roomAt(x, z)?.id;
+    const independent = [
+      "lounge",
+      "roadside",
+      "isolation",
+      "archive",
+      "bench",
+      "records",
+    ].includes(room ?? "");
+    const circuit: Circuit = independent
+      ? "independent"
+      : room === "hall"
+        ? "it"
+        : room === "bath-common" || room === "mechanical"
+          ? "cooling"
+          : "essential";
     this.fixtures.push({
+      circuit,
       point: new T.Vector3(x, y + 1.55, z),
       tint: color,
       radius: r * 1.23,
@@ -844,7 +892,9 @@ export class View {
         colors[j + 3] = opacity / 3;
       }
       patch.setAttribute("color", new T.BufferAttribute(colors, 4));
-      this.pools.push(patch);
+      const patches = this.pools.get(circuit);
+      if (patches) patches.push(patch);
+      else this.pools.set(circuit, [patch]);
     }
   }
   private figure(art: ReturnType<ReturnType<typeof spriteAtlas>>): Figure {
@@ -1025,6 +1075,7 @@ export class View {
     this.field.update(
       area === "lower" && s.campaign.day === 7,
       s.x,
+      s.z,
       this.age,
       reduced,
     );
@@ -1154,7 +1205,10 @@ export class View {
     }
     this.surfaces.update(lamps, c.obstacles, floor, s.night, s);
     const tone = s.night ? "visor" : area;
-    if (this.tone !== tone) {
+    const power = facility(s);
+    const powerChanged = this.powerTone !== power.source;
+    this.powerTone = power.source;
+    if (this.tone !== tone || powerChanged) {
       this.tone = tone;
       document.body.classList.toggle("night", s.night);
       const light = s.night
@@ -1175,14 +1229,31 @@ export class View {
               }
             : roomLight.blackout;
       this.light.color.set(light.ambientColor);
-      this.light.intensity = light.ambient;
+      const present = !s.night && area !== "memory";
+      const ambient = !present
+        ? 1
+        : power.source === "external"
+          ? 2.45
+          : power.source === "offline"
+            ? 0.69
+            : power.source === "reserve"
+              ? 0.84
+              : 1;
+      this.light.intensity = light.ambient * ambient;
       this.sun.color.set(light.fillColor);
-      this.sun.intensity = light.fill;
+      this.sun.intensity = light.fill * ambient;
       this.renderer.setClearColor(light.background);
       if (this.scene.fog instanceof T.Fog)
         this.scene.fog.color.set(light.background);
     }
-    if (recompute || dt === 0) this.emergencyAt(s, floor);
+    if (recompute || dt === 0 || powerChanged)
+      this.emergencyAt(s, floor, power);
+    for (const [circuit, mesh] of this.poolMeshes) {
+      const level = circuitLevel(power, circuit);
+      mesh.visible = level > 0;
+      mesh.material.opacity = level;
+    }
+    this.rackIndicators.visible = floor === 0 && power.it;
     for (const wall of this.wallMeshes) {
       const r = wall.rect;
       // A small isometric view ray against every wall segment in the player's foreground.
@@ -1207,9 +1278,11 @@ export class View {
     for (const [id, panel] of this.panels) panel.visible = !!c.doors[id];
     this.renderer.render(this.scene, this.camera);
   }
-  private emergencyAt(p: Point, floor: number) {
+  private emergencyAt(p: Point, floor: number, power: Facility) {
     const nearby = this.fixtures
-      .filter((f) => f.point.y === floor + 1.55)
+      .filter(
+        (f) => f.point.y === floor + 1.55 && circuitLevel(power, f.circuit) > 0,
+      )
       .map((f) => ({ f, d: Math.hypot(p.x - f.point.x, p.z - f.point.z) }))
       .sort((a, b) => a.d - b.d)
       .slice(0, 2);
@@ -1222,7 +1295,7 @@ export class View {
       lamp.position.copy(source.point);
       lamp.color.set(source.tint);
       lamp.distance = source.radius;
-      lamp.intensity = source.intensity;
+      lamp.intensity = source.intensity * circuitLevel(power, source.circuit);
     });
   }
 

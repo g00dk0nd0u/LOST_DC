@@ -504,3 +504,75 @@ it("uses full-length arrangements for the core score", async () => {
     expect(arrange(mood, 0)).not.toEqual(arrange(mood, 16));
   }
 });
+
+it("keeps a delayed chapter at the next actual dawn and spends fuel only on the campus clock", async () => {
+  const { advanceChapter } = await import("../src/game/campaign");
+  const { facility, circuitLevel } = await import("../src/game/facility");
+  const { spendTime } = await import("../src/game/state");
+  const s = fresh("survival");
+  s.stage = 4;
+  s.campaign.day = 2;
+  s.campaign.beat = 2;
+  spendTime(s, 72 * 60);
+  expect(clock(s)).toMatchObject({ day: 4, time: "19:14" });
+  expect(facility(s).source).toBe("offline");
+  expect(advanceChapter(s)).toBe(true);
+  expect(s.campaign.day).toBe(3);
+  expect(clock(s)).toMatchObject({ day: 5, time: "7:00" });
+  const before = s.elapsed;
+  s.x = 194.5;
+  s.z = 5.5;
+  s.night = true;
+  const battery = s.battery;
+  const food = s.campaign.food;
+  advance(s, 360, true, true);
+  expect(s.elapsed).toBe(before);
+  expect(s.battery).toBe(battery);
+  expect(s.campaign.food).toBe(food);
+  s.x = 5;
+  s.z = 16;
+  advance(s, 240, false, false);
+  const power = facility(s);
+  expect(power).toMatchObject({
+    fuelHours: 0,
+    backupHours: 0,
+    it: false,
+    communications: false,
+  });
+  expect(circuitLevel(power, "essential")).toBe(0);
+  expect(circuitLevel(power, "independent")).toBe(1);
+});
+
+it("keeps story records available without restarting IT or implying a live radio", async () => {
+  const { chapters, taskWithPower } = await import("../src/data/campaign");
+  const { facility } = await import("../src/game/facility");
+  const s = fresh();
+  s.stage = 4;
+  s.elapsed = 7000;
+  s.campaign.day = 3;
+  const power = facility(s);
+  expect(taskWithPower(chapters[3].tasks[1], 3, power).scene[0]).toContain(
+    "recording",
+  );
+  expect(
+    taskWithPower(chapters[6].tasks[1], 6, power).choices[2].text[0],
+  ).toContain("runner");
+});
+
+it("changes campus patrols after the third chapter and keeps unrelated floors out of pursuit", async () => {
+  const { patrolRoute } = await import("../src/game/chase");
+  const c = createChase();
+  const koga = c.enemies[0];
+  expect(patrolRoute(koga, 4)).not.toEqual(patrolRoute(koga, 3));
+  const s = fresh();
+  s.stage = 4;
+  s.campaign.day = 5;
+  s.choice = "neighbors";
+  s.x = 194.5;
+  s.z = 5.5;
+  const hp = s.hp;
+  elapsed(c, s, 12);
+  expect(koga.active).toBe(false);
+  expect(c.contact).toBe(false);
+  expect(s.hp).toBe(hp);
+});

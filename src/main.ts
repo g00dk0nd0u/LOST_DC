@@ -1,3 +1,4 @@
+declare const __BUILD_ID__: string;
 import { experiment } from "./ui-experiment";
 import { facility } from "./game/facility";
 import { finishEnding } from "./game/campaign";
@@ -130,6 +131,10 @@ audio.setChannels(
 );
 
 const $ = (s: string) => document.querySelector<HTMLElement>(s)!;
+if (state.campaign.finished)
+  chase.enemies.forEach((e) => {
+    e.active = false;
+  });
 const view = new View($("#scene") as HTMLCanvasElement);
 const modalRoot = $("#modal-root");
 function notify(text: string) {
@@ -402,7 +407,7 @@ function openCare() {
   );
 }
 function campaignAction() {
-  if (state.stage !== 4 || chase.pursuing) return;
+  if (state.stage !== 4 || chase.pursuing || state.campaign.finished) return;
   const c = state.campaign;
   const task = campaignGoal(state);
   const room = roomAt(state.x, state.z)?.id;
@@ -429,7 +434,7 @@ function campaignAction() {
           language,
           ui.panel,
           modalRoot,
-          (index) => audio.effect(index === 2 ? "link" : "dialogue"),
+          (index) => audio.signal(index, kind === "array"),
           () => {
             mark(c, kind === "array" ? "array-seen" : "console-seen");
             persist();
@@ -443,6 +448,10 @@ function campaignAction() {
       label: localized("EPILOGUE", "終幕"),
       run: () => {
         if (!finishEnding(state)) return;
+        chase = createChase();
+        chase.enemies.forEach((e) => {
+          e.active = false;
+        });
         persist();
         if (c.ending) presentEnding(campaignUi(), c.ending);
       },
@@ -517,7 +526,7 @@ function action() {
         persist();
       },
     };
-  if (near(SIM.charger, 1.45) && !chase.contact)
+  if (near(SIM.charger, 1.45) && !chase.contact && !state.campaign.finished)
     return {
       label: "RECHARGE",
       run: () => {
@@ -640,7 +649,7 @@ function pause() {
   panel(
     "Take a breath.",
     "LOST_DC / PAUSED",
-    `<p>Nothing moves while you’re away. Your shift can wait.</p><div class="menu-stack"><button id="resume" class="primary">Resume shift</button><button id="save">Save progress</button><button class="language" id="pause-language" aria-label="Language">EN / JP</button><button id="audio">Sound ${audio.muted ? "off" : "on"}</button><label>Volume<input id="volume" type="range" min="0" max="100" value="${audio.volume * 100}"></label><label>${localized("Music", "音楽")}<input id="bgm" type="range" min="0" max="100" value="${audio.bgm * 100}"></label><label>${localized("Effects", "効果音")}<input id="sfx" type="range" min="0" max="100" value="${audio.sfx * 100}"></label><label>Difficulty<select id="difficulty"><option value="story">Story</option><option value="survival">Survival</option></select></label><label>Text speed<select id="text-speed"><option value="40">Unhurried</option><option value="24">Standard</option><option value="5">Fast</option></select></label><label><input id="motion" type="checkbox" ${document.body.classList.contains("reduce-motion") ? "checked" : ""}> Reduce visual motion</label><button id="restart">Start a new shift…</button></div><p class="muted">Local saves stay in this browser. Keyboard: WASD / arrows to walk, E to talk, N for night vision, Shift to run, Esc to pause. Pinch or scroll to zoom.</p>`,
+    `<p>Nothing moves while you’re away. Your shift can wait.</p><div class="menu-stack"><button id="resume" class="primary">Resume shift</button><button id="save">Save progress</button><button class="language" id="pause-language" aria-label="Language">EN / JP</button><button id="audio">Sound ${audio.muted ? "off" : "on"}</button><label>Volume<input id="volume" type="range" min="0" max="100" value="${audio.volume * 100}"></label><label>${localized("Music", "音楽")}<input id="bgm" type="range" min="0" max="100" value="${audio.bgm * 100}"></label><label>${localized("Effects", "効果音")}<input id="sfx" type="range" min="0" max="100" value="${audio.sfx * 100}"></label><label>Difficulty<select id="difficulty"><option value="story">Story</option><option value="survival">Survival</option></select></label><label>Text speed<select id="text-speed"><option value="40">Unhurried</option><option value="24">Standard</option><option value="5">Fast</option></select></label><label><input id="motion" type="checkbox" ${document.body.classList.contains("reduce-motion") ? "checked" : ""}> Reduce visual motion</label>${state.campaign.finished ? `<button id="revisit-ending">${localized("Revisit the ending", "結末を見返す")}</button>` : ""}<button id="restart">Start a new shift…</button></div><p id="build-id" class="muted">${__BUILD_ID__}</p><p class="muted">Local saves stay in this browser. Keyboard: WASD / arrows to walk, E to talk, N for night vision, Shift to run, Esc to pause. Pinch or scroll to zoom.</p>`,
   );
   updateLanguageButtons();
   $("#pause-language").onclick = () => {
@@ -649,6 +658,12 @@ function pause() {
     $("#pause-language").focus();
   };
   $("#resume").onclick = close;
+  const revisit = modalRoot.querySelector<HTMLButtonElement>("#revisit-ending");
+  if (revisit)
+    revisit.onclick = () => {
+      const ending = state.campaign.ending;
+      if (ending) presentEnding(campaignUi(), ending);
+    };
   $("#save").onclick = () =>
     notify(
       persist()
@@ -1037,6 +1052,7 @@ window.onkeydown = (e) => {
 window.onkeyup = (e) => keys.delete(e.key.toLowerCase());
 window.onblur = () => {
   inactive = true;
+  audio.pauseNow();
   resetInput();
   persist();
 };
@@ -1047,6 +1063,7 @@ window.onfocus = () => {
 document.addEventListener("visibilitychange", () => {
   inactive = document.hidden;
   if (inactive) {
+    audio.pauseNow();
     persist();
     resetInput();
   }
@@ -1139,7 +1156,23 @@ function updateHud() {
           ? localized("OFFLINE", "停電")
           : time.fuel,
   );
-  label("clock", time.time);
+  const memory = areaAt(state.x, state.z) === "memory";
+  const delayed = state.stage === 4 && time.day !== state.campaign.day;
+  label(
+    "clock",
+    memory
+      ? "—:—"
+      : delayed
+        ? localized(
+            `D${time.day} · ${time.time}`,
+            `暦${time.day} · ${time.time}`,
+          )
+        : time.time,
+  );
+  hud.clock.title = localized(
+    `Campus calendar · day ${time.day}`,
+    `施設の暦・${time.day}日目`,
+  );
   label(
     "day",
     localized(
@@ -1265,11 +1298,18 @@ function step(dt: number) {
   motion.running = sprint && moved > 0.001;
   feet += moved;
   if (feet > (sprint ? 0.71 : 0.58)) {
-    audio.effect(sprint ? "run" : "walk");
+    audio.effect(
+      sprint
+        ? "run"
+        : areaAt(state.x, state.z) === "yard"
+          ? "wet-step"
+          : "walk",
+    );
     feet = 0;
   }
   advance(state, dt, moved > 0.001, sprint);
-  tickChase(chase, state, dt, motion.running, (cue) => audio.effect(cue));
+  if (!state.campaign.finished)
+    tickChase(chase, state, dt, motion.running, (cue) => audio.effect(cue));
   showFailure();
   const r = roomAt(state.x, state.z);
   if (r && !state.found.includes(r.id)) {
@@ -1346,6 +1386,19 @@ function frame(now: number) {
     music,
     inactive || manualPause || (modal && !playingIntro && !campaignMusic),
     playingIntro || district === "yard" || room === "terrace",
+    district === "memory" ||
+      playingIntro ||
+      !["hall", "electrical", "generator", "mechanical", "battery"].includes(
+        room ?? "",
+      )
+      ? 0
+      : facility(state).source === "external"
+        ? 0.077
+        : facility(state).source === "generator"
+          ? 0.055
+          : facility(state).cooling
+            ? 0.022
+            : 0,
   );
   if (now >= nextHud) {
     updateHud();

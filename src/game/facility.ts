@@ -58,3 +58,17 @@ export function facility(s: State) {
     recovery,
   };
 }
+
+export type Facility = ReturnType<typeof facility>;
+export type Circuit = "independent" | "essential" | "cooling" | "it";
+export function circuitLevel(power: Facility, circuit: Circuit) {
+  if (circuit === "independent") return 1;
+  if (!power.essentials) return 0;
+  if (circuit === "cooling" && !power.cooling) return 0;
+  if (circuit === "it" && !power.it) return 0;
+  return power.source === "reserve"
+    ? 0.48
+    : power.source === "external"
+      ? 1
+      : 0.74;
+}

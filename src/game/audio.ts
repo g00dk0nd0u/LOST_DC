@@ -6,6 +6,7 @@ const effects: Record<
   Cue,
   { notes: number[]; length: number; wave: OscillatorType; level: number }
 > = {
+  "wet-step": { notes: [54, 47], length: 0.039, wave: "sine", level: 0.14 },
   walk: { notes: [42], length: 0.045, wave: "triangle", level: 0.17 },
   run: { notes: [36, 40], length: 0.045, wave: "triangle", level: 0.22 },
   door: { notes: [47, 40, 35], length: 0.07, wave: "triangle", level: 0.31 },
@@ -52,6 +53,9 @@ export class Audio {
   private music?: GainNode;
   private effects?: GainNode;
   private ambience?: GainNode;
+  private plant?: GainNode;
+  private plantLevel = 0;
+  private readonly voices = new Map<OscillatorNode, GainNode>();
   private ambientKind = "";
   bgm = 0.8;
   sfx = 0.8;
@@ -106,6 +110,16 @@ export class Audio {
         filter.Q.value = 0.5;
         rain.connect(filter).connect(this.ambience);
         rain.start();
+        this.plant = this.context.createGain();
+        this.plant.gain.value = 0;
+        this.plant.connect(this.effects);
+        for (const hz of [47, 71]) {
+          const fan = this.context.createOscillator();
+          fan.type = "sine";
+          fan.frequency.value = hz;
+          fan.connect(this.plant);
+          fan.start();
+        }
         window.setInterval(() => this.schedule(), 35);
       }
       this.setLevel(this.volume);
@@ -156,6 +170,10 @@ export class Audio {
     osc.connect(gain).connect(channel);
     osc.start(when);
     osc.stop(when + length + 0.012);
+    if (music) {
+      this.voices.set(osc, gain);
+      osc.onended = () => this.voices.delete(osc);
+    }
   }
   effect(cue: Cue) {
     if (this.muted || this.context?.state !== "running") return;
@@ -171,7 +189,39 @@ export class Audio {
       ),
     );
   }
-  update(mood: Mood, paused: boolean, rain: boolean) {
+  signal(step: number, array: boolean) {
+    if (this.muted || this.context?.state !== "running") return;
+    const now = this.context.currentTime;
+    const notes = array ? [43 + step * 2, 60 - step * 3] : [76, 79 + step * 2];
+    notes.forEach((note, i) =>
+      this.tone(
+        note,
+        now + i * 0.14,
+        array ? 0.33 : 0.16,
+        array ? "sine" : "triangle",
+        0.15,
+      ),
+    );
+  }
+  pauseNow() {
+    const now = this.context?.currentTime;
+    if (now === undefined) return;
+    this.paused = true;
+    this.ambientKind = "";
+    this.plantLevel = 0;
+    this.ambience?.gain.setTargetAtTime(0, now, 0.055);
+    this.plant?.gain.setTargetAtTime(0, now, 0.055);
+    this.releasePhrase(now);
+  }
+  private releasePhrase(now: number) {
+    for (const [voice, volume] of this.voices) {
+      volume.gain.cancelScheduledValues(now);
+      volume.gain.setTargetAtTime(0, now, 0.025);
+      voice.stop(now + 0.12);
+    }
+    this.voices.clear();
+  }
+  update(mood: Mood, paused: boolean, rain: boolean, plant: number) {
     if (this.muted || this.context?.state !== "running") return;
     const now = this.context.currentTime;
     const weather = rain && !paused ? "rain" : "";
@@ -179,6 +229,12 @@ export class Audio {
       this.ambientKind = weather;
       this.ambience.gain.setTargetAtTime(weather ? 0.15 : 0, now, 0.3);
     }
+    const nextPlant = paused ? 0 : plant;
+    if (this.plant && this.plantLevel !== nextPlant) {
+      this.plantLevel = nextPlant;
+      this.plant.gain.setTargetAtTime(nextPlant, now, 0.28);
+    }
+    if (paused && !this.paused) this.releasePhrase(now);
     this.paused = paused;
     this.requestedMood = mood;
   }
@@ -190,6 +246,7 @@ export class Audio {
       return;
     }
     if (this.mood !== this.requestedMood) {
+      this.releasePhrase(now);
       this.mood = this.requestedMood;
       this.nextBeat = Math.max(now, Math.min(this.nextBeat, now + 0.065));
       this.beat = 0;

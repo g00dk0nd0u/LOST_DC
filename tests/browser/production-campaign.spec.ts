@@ -208,6 +208,11 @@ test("production campaign uses ordinary movement and saves all five earned endin
       await q.reload();
       await expect(q.locator("#objective")).toContainText("Campaign complete");
       await expect(q.locator("#interact")).not.toContainText("EPILOGUE");
+      await q.getByRole("button", { name: "Pause game" }).tap();
+      await expect(q.locator("#build-id")).toContainText("M2 RC");
+      await q.getByRole("button", { name: "Revisit the ending" }).tap();
+      await expect(q.getByRole("heading", { name: title })).toBeVisible();
+
       expect(
         await q.evaluate(
           () =>
@@ -222,5 +227,77 @@ test("production campaign uses ordinary movement and saves all five earned endin
   } finally {
     for (const branch of branches) await branch.close();
     await context.close();
+  }
+});
+
+test("Japanese SURVIVAL production save crosses fuel and reserve cutoffs", async ({
+  browser,
+}) => {
+  for (const [elapsed, expected] of [
+    [4318, /予備/],
+    [4319 + 22 * 60, /停電/],
+  ] as const) {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    try {
+      const page = await context.newPage();
+      // Boundary fixtures are separate from the ordinary-speed campaign above.
+      await page.addInitScript((elapsed) => {
+        if (sessionStorage.getItem("rc-boundary")) return;
+        localStorage.setItem("lost-dc.language", "ja");
+        localStorage.setItem(
+          "last-shift.save.v3",
+          JSON.stringify({
+            version: 3,
+            difficulty: "survival",
+            checkpointTime: 0,
+            relay: true,
+            captures: 0,
+            x: 5,
+            z: 16,
+            hp: 72,
+            stamina: 100,
+            battery: 55,
+            night: false,
+            elapsed,
+            stage: 4,
+            trust: 0,
+            choice: "team",
+            recovered: true,
+            nvUsed: false,
+            found: [],
+            inventory: [],
+            history: [],
+            fuel: Math.max(0, 4320 - elapsed) / 60,
+            campaign: {
+              day: 5,
+              beat: 0,
+              flags: ["reserve-cool"],
+              ending: null,
+              finished: false,
+              food: 70,
+              fatigue: 22,
+            },
+          }),
+        );
+        sessionStorage.setItem("rc-boundary", "1");
+      }, elapsed);
+      await page.goto(base);
+      await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+      await expect(page.locator("#fuel")).toHaveText(expected, {
+        timeout: 12000,
+      });
+      await page.reload();
+      await expect(page.locator("#fuel")).toHaveText(expected, {
+        timeout: 12000,
+      });
+      await page.locator("#pause").tap();
+      await expect(page.locator("#difficulty")).toHaveValue("survival");
+    } finally {
+      await context.close();
+    }
   }
 });

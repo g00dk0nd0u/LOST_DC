@@ -9,24 +9,24 @@ const scenes: Record<Experiment, Turn[]> = {
     {
       title: ["The spare cable", "余ったケーブル"],
       text: [
-        "Lina: The display is dead. Ethan, could you hold the wire steady? The little purple one was my sister’s. Be kind to it.",
-        "リナ「表示器が死んでる。イーサン、ケーブルを押さえてくれる？ 紫の小さいのは妹のもの。大事に扱ってね」",
+        "Lina: The display is dead. Ethan, could you hold the wire steady? My sister brought the purple one home from work. Be kind to it.",
+        "リナ「表示器が死んでる。イーサン、ケーブルを押さえてくれる？ 紫のは妹が職場から持ち帰ったもの。大事に扱ってね」",
       ],
       control: ["Connect the handheld", "ゲーム機をつなぐ"],
     },
     {
       title: ["The spare cable", "余ったケーブル"],
       text: [
-        "The console shows the same white square it always does when you turn it on. There should be music by now. Ethan reaches for Reset, then moves his thumb away.",
-        "ゲーム機に見慣れた白い四角が出る。もう音楽が鳴ってもいい頃だ。イーサンはリセットに親指を置き、すぐ離した。",
+        "Ethan reaches for Reset, then moves his thumb away. The screen stays lit.",
+        "イーサンはリセットに親指を置き、すぐ離した。画面は点いたままだ。",
       ],
       control: ["Wait for the next frame", "次の画面を待つ"],
     },
     {
       title: ["The spare cable", "余ったケーブル"],
       text: [
-        "WAIT / OTHER / RAIN. Lina turns her notebook over so you can’t see what she already wrote.",
-        "まて／ほかの／あめ。リナは先に書いたものが見えないよう、ノートを裏返した。",
+        "Lina turns her notebook over so you can’t see what she already wrote.",
+        "リナは先に書いたものが見えないよう、ノートを裏返した。",
       ],
       control: ["Compare what you saw", "見えたものを照合する"],
     },
@@ -35,8 +35,8 @@ const scenes: Record<Experiment, Turn[]> = {
     {
       title: ["The expansion joint", "建物の継ぎ目"],
       text: [
-        "Each step lights a point on the opposite lip of the joint. When you stop, the points go on without you. Iman takes a step. The points no longer answer in the same order.",
-        "一歩ごとに継ぎ目の反対側が一つ光る。止まっても光は続く。イマンが一歩踏み出すと、応答の順番が変わった。",
+        "Iman unclips the reader’s spare cell and the test lights stay on their own supply. Each step lights a point across the joint. When you stop, the points go on without you. Iman takes a step. The points no longer answer in the same order.",
+        "イマンが閲覧機の予備電池を外しても、試験灯は独立電源で動き続ける。一歩ごとに継ぎ目の反対側が一つ光る。止まっても光は続く。イマンが一歩踏み出すと、応答の順番が変わった。",
       ],
       control: ["Answer with a beat", "一拍で応える"],
     },
@@ -51,8 +51,8 @@ const scenes: Record<Experiment, Turn[]> = {
     {
       title: ["The expansion joint", "建物の継ぎ目"],
       text: [
-        "Neither group fills the gap. Through her radio Iman starts to say your name, then waits with you.",
-        "どちらの群れも間を埋めない。無線の向こうでイマンがあなたの名前を言いかけ、一緒に待った。",
+        "Neither group fills the gap. Beside you, Iman starts to say your name, then waits with you.",
+        "どちらの群れも間を埋めない。隣でイマンがあなたの名前を言いかけ、一緒に待った。",
       ],
       control: ["Step back together", "一緒に一歩下がる"],
     },
@@ -75,13 +75,49 @@ export function experiment(
       (_, i) =>
         `<i class="${(i * (step + 3) + Math.floor(i / 7)) % 7 < 2 + step ? "pulse" : ""}"></i>`,
     ).join("");
+    const display =
+      kind === "handheld"
+        ? `<div class="handheld-body"><div class="handheld-screen"><div class="screen-caption">L–02</div>${
+            step === 0
+              ? '<span class="screen-idle">· · ·</span>'
+              : step === 1
+                ? '<span class="screen-cursor">■</span>'
+                : (lang === "ja"
+                    ? ["まて", "ほかの", "あめ"]
+                    : ["WAIT", "OTHER", "RAIN"]
+                  )
+                    .map(
+                      (word, i) =>
+                        `<span class="screen-word" style="--letter-delay:${i * 0.26}s">${word}</span>`,
+                    )
+                    .join("")
+          }</div><div class="handheld-face"><span class="handheld-cross" aria-hidden="true">✚</span>
+        <button id="experiment-probe" aria-label="${lang === "ja" ? "画面を照合する" : "Probe the display"}">A</button></div></div>`
+        : `<div class="signals array" data-step="${step}" data-response="lead" aria-hidden="true">${dots}</div>
+         <button id="experiment-probe" aria-pressed="false">${lang === "ja" ? "もう一方の列に注目" : "Observe the other bank"}</button>`;
     panel(
       words(beat.title, lang),
       "",
-      `<div class="signals ${kind}" data-step="${step}" aria-hidden="true">${dots}</div>
+      `${display}
       <p class="lead">${words(beat.text, lang)}</p>
       <button class="primary" id="advance-experiment">${words(beat.control, lang)}</button>`,
     );
+    const probe = root.querySelector<HTMLButtonElement>("#experiment-probe")!;
+    probe.onclick = () => {
+      signal(step);
+      if (kind === "handheld") {
+        const screen = root.querySelector(".handheld-screen")!;
+        screen.classList.remove("sample");
+        void screen.getBoundingClientRect();
+        screen.classList.add("sample");
+      } else {
+        const pressed = probe.getAttribute("aria-pressed") === "true";
+        probe.setAttribute("aria-pressed", String(!pressed));
+        root.querySelector<HTMLElement>(".signals")!.dataset.response = pressed
+          ? "lead"
+          : "echo";
+      }
+    };
     root.querySelector<HTMLButtonElement>("#advance-experiment")!.onclick =
       () => {
         signal(step);

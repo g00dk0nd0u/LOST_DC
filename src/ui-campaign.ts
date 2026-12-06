@@ -1,6 +1,8 @@
+import { facility } from "./game/facility";
 import {
   chapters,
   endings,
+  taskWithPower,
   type Ending,
   type Line,
   type Task,
@@ -23,10 +25,11 @@ type Present = {
 export const words = (text: Line, lang: Language) =>
   text[lang === "ja" ? 1 : 0];
 
-export function presentTask(ui: Present, task: Task) {
+export function presentTask(ui: Present, current: Task) {
   const { state, lang, panel, persist, root, close, cue } = ui;
   const w = (text: Line) => words(text, lang);
   const chapter = w(chapters[state.campaign.day].title);
+  const task = taskWithPower(current, state.campaign.day, facility(state));
   const art = campaignCast[task.speaker];
   const picture = art ? `<img src="${portrait(art)}" alt="">` : "";
   const scene = (narration: Line) =>
@@ -66,7 +69,7 @@ export function presentTask(ui: Present, task: Task) {
   });
 }
 
-function epilogueArt(ending: Ending) {
+function epilogueArt(ending: Ending, frame: number) {
   const colors: Record<Ending, [string, string, string]> = {
     convoy: ["#343651", "#d08d6b", "#eac9a1"],
     air: ["#344863", "#829faf", "#f0c8a3"],
@@ -96,11 +99,28 @@ function epilogueArt(ending: Ending) {
     listen: [74, 101],
     partial: [17, 60],
   };
-  for (const x of centers[ending]) {
-    box(x, 25, 13, 5, dark);
-    box(x + (ending === "air" ? 5 : 10), 25, 4, 2, light);
-    if (ending === "air") box(x - 8, 22, 25, 1, light);
-    if (ending === "listen") box(x + 3, 19, 5, 3, light);
+  for (const [i, center] of centers[ending].entries()) {
+    const motion = Math.max(0, frame - i);
+    const x =
+      center +
+      (ending === "convoy"
+        ? motion * 9
+        : ending === "air"
+          ? motion * 5
+          : ending === "partial"
+            ? motion * 3
+            : 0);
+    const y = ending === "air" ? 25 - motion * 3 : 25;
+    box(x, y, 13, 5, dark);
+    if (ending === "restart") {
+      for (let row = 0; row < 3; row++)
+        box(x + row * 3, y - 4, 2, 3, frame >= i ? light : dark);
+    } else if (ending !== "listen" || (frame + i) % 3 !== 2)
+      box(x + (ending === "air" ? 5 : 10), y, 4, 2, light);
+    if (ending === "air")
+      box(x - (frame % 2 ? 4 : 8), y - 3, frame % 2 ? 17 : 25, 1, light);
+    if (ending === "listen")
+      box(x + 3, y - 6 - (frame % 3), 4 + (frame % 2), 2, light);
   }
   return c.toDataURL();
 }
@@ -112,9 +132,20 @@ export function presentEnding(ui: Present, ending: Ending) {
   panel(
     w(result.title),
     lang === "ja" ? "終幕" : "EPILOGUE",
-    `<img class="epilogue-art" src="${epilogueArt(ending)}" alt=""><p class="lead">${w(result.scene)}</p>
+    `<img class="epilogue-art" src="${epilogueArt(ending, 0)}" alt=""><p class="lead">${w(result.scene)}</p>
     <p class="muted">${lang === "ja" ? "企画・シナリオ・ビジュアル・音楽　LOST_DC" : "Story, artwork and music by the LOST_DC project"}</p>
     <button id="campaign-continue" class="primary">${lang === "ja" ? "もう少しここにいる" : "Stay a little longer"}</button>`,
   );
+  const art = root.querySelector<HTMLImageElement>(".epilogue-art")!;
+  if (
+    !document.body.classList.contains("reduce-motion") &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    for (let frame = 1; frame <= 6; frame++)
+      window.setTimeout(() => {
+        if (art.isConnected && !document.hidden)
+          art.src = epilogueArt(ending, frame);
+      }, frame * 235);
+  }
   root.querySelector<HTMLButtonElement>("#campaign-continue")!.onclick = close;
 }

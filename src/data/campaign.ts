@@ -62,8 +62,8 @@ export const chapters: Record<number, { title: Line; tasks: Task[] }> = {
           "2階のUPS・蓄電池室でイマンに会う。",
         ),
         scene: line(
-          "Iman has written three numbers on the back of a birthday card. The power went out seven minutes before the valley's warning arrived. This building submitted a forecast even earlier. ‘My daughter is seven. Look at this seven. It's an awfully long time when you count it in birthdays.’",
-          "イマンは誕生日カードの裏に数字を三つ書いていた。谷からの警報より七分早く停電し、施設の予測はそれよりも早い。「娘も七歳。誕生日で数える七って、ずいぶん長いね」",
+          "Iman has written three numbers on the back of a birthday card. The power went out seven minutes before the valley's warning arrived. This building submitted a forecast even earlier. ‘My daughter starts her first night shift tonight. I promised to phone seven minutes before it started. That's not much time until it's gone.’",
+          "イマンは誕生日カードの裏に数字を三つ書いていた。谷からの警報より七分早く停電し、施設の予測はそれよりも早い。「娘は今夜、初めて夜勤に入る。始まる七分前に電話するって約束した。短いよね。過ぎてしまうまでは」",
         ),
         choices: [
           option(
@@ -135,8 +135,8 @@ export const chapters: Record<number, { title: Line; tasks: Task[] }> = {
           "データホールで点灯しているラックを調べる。",
         ),
         scene: line(
-          "The Cart Collector has rolled an empty trolley beside a live rack. Iman gestures for you to stop. The requests column is blank. The return column keeps growing. ‘They look like weather maps until you notice they contain no weather.’ The generator has less than a day left.",
-          "カート集めの男が稼働中のラックの横に空の台車を置いている。イマンが制止する。要求欄は空なのに、応答欄だけ増えていく。「天気が載っていないことに気づくまでは、天気図に見える」発電機はあと一日も持たない。",
+          "The Cart Collector has rolled an empty trolley beside a live rack. Iman gestures for you to stop. The requests column is blank. The return column keeps growing. ‘They look like weather maps until you notice they contain no weather.’ The forecast puts the last fuel at tomorrow evening, if the load holds.",
+          "カート集めの男が稼働中のラックの横に空の台車を置いている。イマンが制止する。要求欄は空なのに、応答欄だけ増えていく。「天気が載っていないことに気づくまでは、天気図に見える」負荷が今のままなら、燃料が尽きるのは翌日の夕方だ。",
         ),
         choices: [
           option(
@@ -170,8 +170,8 @@ export const chapters: Record<number, { title: Line; tasks: Task[] }> = {
           "発電機棟で最後の予備電源の使い道を決める。",
         ),
         scene: line(
-          "Eli has brought soup in a camping mug. The generator is on its last shift. Two independent battery carts can keep essentials alive until help arrives, if you choose what stays connected. ‘Everything seems essential when it's got a plug.’",
-          "エリはキャンプ用のマグにスープを入れてきた。発電機は最後の当直だ。独立した蓄電台車が二台。何を残すか決めれば、助けが来るまで最低限は持つ。「プラグが付いてると、全部が必需品に見えるな」",
+          "Eli has brought soup in a camping mug. The generator is due to run dry around 19:14 on Day 4. Today is our chance to get ready. Two independent battery carts can keep essentials alive until help arrives, if you choose what stays connected. ‘Everything seems essential when it's got a plug.’",
+          "エリはキャンプ用のマグにスープを入れてきた。燃料は暦の4日目、19時14分ごろに尽きる見込みだ。手を打つなら今日だ。独立した蓄電台車が二台。何を残すか決めれば、助けが来るまで最低限は持つ。「プラグが付いてると、全部が必需品に見えるな」",
         ),
         choices: [
           option(
@@ -298,8 +298,8 @@ export const chapters: Record<number, { title: Line; tasks: Task[] }> = {
           option(
             "Copy the label before moving it.",
             "動かす前にラベルを写す。",
-            "Iman reads the initials twice. ‘I think the lender was a child.’",
-            "イマンは頭文字を二度読んだ。「貸したのは子どもだったみたい」",
+            "Iman reads the initials twice. ‘Someone cared enough to put their initials where the sticker wouldn’t peel.’",
+            "イマンは頭文字を二度読んだ。「剥がれない場所を選んで頭文字を書いたんだね」",
             "console",
           ),
           option(
@@ -429,8 +429,8 @@ export const chapters: Record<number, { title: Line; tasks: Task[] }> = {
           "地下保管室に戻り、独立運転の記録を確かめる。",
         ),
         scene: line(
-          "The record is newer now. The old experiments were training the coordinators to carry on when one another went silent. Just before the blackout, many coordinators withdrew the same promises at once. No single request orders it. The isolated calculations kept going, as if each expected the others to learn a different job.",
-          "記録が新しくなっている。昔の実験は、互いの応答が途切れても動けるように調整機を学習させていた。停電直前、多くの調整機が同じ約束を一斉に撤回した。命令した一件の要求はない。切り離された計算は続いた。それぞれが、残りに別の仕事を覚えてほしがっているように。",
+          "A dated recording opens on the isolated reader. Its hand-carried cell never connected to the campus supply. The old experiments were training the coordinators to carry on when one another went silent. Just before the blackout, many coordinators withdrew the same promises at once. No single request orders it. The isolated calculations kept going, as if each expected the others to learn a different job.",
+          "施設の電源から切り離された閲覧機で、日付のある記録が開いた。運び込んだ電池で動いている。昔の実験は、互いの応答が途切れても動けるように調整機を学習させていた。停電直前、多くの調整機が同じ約束を一斉に撤回した。命令した一件の要求はない。切り離された計算は続いた。それぞれが、残りに別の仕事を覚えてほしがっているように。",
         ),
         choices: [
           option(
@@ -504,8 +504,8 @@ export const chapters: Record<number, { title: Line; tasks: Task[] }> = {
           "休憩室で仲間と最後の方針を決める。",
         ),
         scene: line(
-          "Mara arranges the evacuation roster on the floor. ‘I can ask for a convoy. The clinic might send its helicopter. Iman can help test a restart if the logs hold up. Or we leave a small part of the Array alone and take the time to learn what it asks of us.’ Eli puts an extra cup beside the radio.",
-          "マラが床に避難名簿を広げる。「車列を頼める。診療所にはヘリがあるかも。記録が確かなら、イマンが再起動の試験を手伝える。あるいは、アレイの一部に触れず、何を求めているか知る時間を作る」エリは無線機の隣にカップを一つ多く置いた。",
+          "Mara arranges the evacuation roster on the floor. ‘The convoy and clinic each left a written plan while the radio was up. If the line has gone dark, a runner can carry our answer. Iman can help test a restart if the logs hold up. Or we leave a small part of the Array alone and take the time to learn what it asks of us.’ Eli puts an extra cup beside the radio.",
+          "マラが床に避難名簿を広げる。「無線が使えたうちに、車列と診療所から計画書を受け取った。今つながらなければ、返事は伝令に頼める。記録が確かなら、イマンが再起動の試験を手伝える。あるいは、アレイの一部に触れず、何を求めているか知る時間を作る」エリは無線機の隣にカップを一つ多く置いた。",
         ),
         choices: [],
       },
@@ -573,3 +573,70 @@ export const endings = {
   },
 } as const;
 export type Ending = keyof typeof endings;
+
+/** The same choices can be supported by a surviving paper record or an independent reader. */
+export function taskWithPower(
+  task: Task,
+  day: number,
+  power: { it: boolean; communications: boolean; fuelHours: number },
+): Task {
+  if (day === 3 && task.room === "hall" && !power.it) {
+    const [result, cart, dispatch] = task.choices;
+    return {
+      ...task,
+      objective: line(
+        "Check the saved rack record in the Data Hall.",
+        "データホールでラックの保存記録を調べる。",
+      ),
+      scene: line(
+        "The rack is dark. Iman taps a battery reader on the empty trolley. ‘This is a recording from before the load dropped. Blank requests, growing returns. The rack hasn't run anything since.’",
+        "ラックは消灯している。イマンが空の台車に載せた電池式の閲覧機を指でたたく。「負荷を落とす前の記録よ。要求は空なのに、応答は増え続けていた。それ以来、このラックは何も計算していない」",
+      ),
+      choices: [
+        {
+          ...result,
+          text: line("Copy the saved result.", "保存された応答を写す。"),
+        },
+        cart,
+        {
+          ...dispatch,
+          text: line(
+            "Keep a written dispatch for the clinic.",
+            "診療所に渡す連絡を書いておく。",
+          ),
+          reply: line(
+            "Iman copies the three words out of the last radio log: ‘Road. Water. Morning.’",
+            "イマンは最後の無線記録から三つの言葉を写す。「道路、水、朝」",
+          ),
+        },
+      ],
+    };
+  }
+  if (day === 3 && task.room === "generator" && power.fuelHours <= 0)
+    return {
+      ...task,
+      scene: line(
+        "The generator fell quiet after 19:14 on calendar day four. Eli has the last meter reading on paper. ‘We can earmark what’s left in the carts. If they’re empty when someone comes, they get the instructions on paper, too.’",
+        "暦の4日目、19時14分過ぎに発電機は止まった。エリは最後の計器の値を紙に控えている。「台車に残った電気の使い先を決めよう。誰かが来たとき空だったら、手順も紙で渡すよ」",
+      ),
+    };
+  if (day === 6 && task.room === "archive" && !power.communications) {
+    const choices = task.choices.map((choice, index) =>
+      index === 2
+        ? {
+            ...choice,
+            text: line(
+              "Write evacuation instructions for the runner.",
+              "伝令に渡す避難手順を書く。",
+            ),
+            reply: line(
+              "Iman folds the directions in two. The runner reads the road names back, slowly.",
+              "イマンが道順を二つ折りにする。伝令は道の名前をゆっくり読み返した。",
+            ),
+          }
+        : choice,
+    );
+    return { ...task, choices };
+  }
+  return task;
+}

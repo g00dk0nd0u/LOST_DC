@@ -138,7 +138,7 @@ export function conversation(id: string, stage: number): Conversation {
     eli: {
       speaker: "eli",
       eyebrow: "A SMALL KINDNESS",
-      text: "I found soup, a working kettle, and a chair that only squeaks in one direction. Luxury. There’s a family outside the gate. The little boy asked if our building ate all the electricity. I didn’t know what to say.",
+      text: "I found soup, a working kettle, and a chair that only squeaks in one direction. Luxury. There’s a family outside the gate. One of the adults asked if our building ate all the electricity. I didn’t know what to say.",
       choices: [
         {
           label: "Sit down. Have soup together.",
@@ -147,9 +147,9 @@ export function conversation(id: string, stage: number): Conversation {
             "There you go. Rest is maintenance too. The Waste Heat Spa is closed until heat recovery is back, but I have named this kettle “Spa Junior.”",
         },
         {
-          label: "What did you tell the boy?",
+          label: "What did you tell them?",
           reply:
-            "That buildings don’t get hungry. People do. Then I gave him my rice crackers. Don’t tell inventory.",
+            "That buildings don’t get hungry. People do. Then I shared my rice crackers. Don’t tell inventory.",
         },
         {
           label: "You noticed anything strange?",

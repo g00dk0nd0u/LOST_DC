@@ -10,26 +10,34 @@ export class ArrayField extends T.InstancedMesh<
   private readonly shade = new T.Color("#30465e");
   private readonly transform = new T.Matrix4();
   private lastTick = -1;
-  private lastResponsive = false;
+  private lastResponse = -1;
 
   constructor() {
     super(new T.BoxGeometry(0.17, 0.86, 0.17), new T.MeshBasicMaterial(), 24);
     this.visible = false;
   }
 
-  update(enabled: boolean, x: number, time: number, reduced: boolean) {
+  update(
+    enabled: boolean,
+    x: number,
+    z: number,
+    time: number,
+    reduced: boolean,
+  ) {
     this.visible = enabled;
     if (!enabled) return;
     const tick = reduced ? 0 : Math.floor(time * 4);
-    const responsive = x > 158.8;
-    if (tick === this.lastTick && responsive === this.lastResponsive) return;
+    const response = x <= 158.8 ? 0 : z >= 4 ? 1 : 2;
+    if (tick === this.lastTick && response === this.lastResponse) return;
     this.lastTick = tick;
-    this.lastResponsive = responsive;
+    this.lastResponse = response;
     for (let i = 0; i < this.count; i++) {
       const row = Math.floor(i / 6);
       const active =
         (i + tick * (row < 2 ? 1 : -1)) % 6 === 0 ||
-        (responsive && row >= 2 && (i + tick) % 3 === 0);
+        (response > 0 &&
+          row >= 2 &&
+          (i + tick * response) % (response === 1 ? 3 : 4) === 0);
       this.setColorAt(
         i,
         active ? (row < 2 ? this.lit : this.echo) : this.shade,

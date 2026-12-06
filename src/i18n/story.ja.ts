@@ -79,13 +79,13 @@ export const story: Record<string, string> = {
   "Power without cooling is a very short party. The UPS bridges interruptions; generators last longer, but fuel and heat are still limits.":
     "冷却なしで電源を入れても、お祭りはすぐ終わる。UPSは停電の切れ目をつないで、発電機はもっと長くもつ。でも燃料と熱には限りがあるから。",
   "A SMALL KINDNESS": "小さな親切",
-  "I found soup, a working kettle, and a chair that only squeaks in one direction. Luxury. There’s a family outside the gate. The little boy asked if our building ate all the electricity. I didn’t know what to say.":
-    "スープと、使えるケトルと、片方に座ったときだけきしむ椅子を見つけたよ。ぜいたくだろ。門の外に家族がいてね、男の子に『この建物が電気を全部食べちゃったの？』って聞かれて、返事に困った。",
+  "I found soup, a working kettle, and a chair that only squeaks in one direction. Luxury. There’s a family outside the gate. One of the adults asked if our building ate all the electricity. I didn’t know what to say.":
+    "スープと、使えるケトルと、片方に座ったときだけきしむ椅子を見つけたよ。ぜいたくだろ。門の外に家族がいてね、大人の一人に『この建物が電気を全部食べちゃったの？』って聞かれて、返事に困った。",
   "Sit down. Have soup together.": "座って、一緒にスープを飲もう。",
   "There you go. Rest is maintenance too. The Waste Heat Spa is closed until heat recovery is back, but I have named this kettle “Spa Junior.”":
     "はい、どうぞ。休むのもメンテナンスだよ。廃熱スパは熱回収が戻るまでお休みだけど、このケトルには『スパ・ジュニア』って名前をつけた。",
-  "What did you tell the boy?": "その子になんて答えたの？",
-  "That buildings don’t get hungry. People do. Then I gave him my rice crackers. Don’t tell inventory.":
+  "What did you tell them?": "その人になんて答えたの？",
+  "That buildings don’t get hungry. People do. Then I shared my rice crackers. Don’t tell inventory.":
     "建物はおなかがすかないけど、人はすくよ、って。それでせんべいをあげた。棚卸し担当には内緒な。",
   "You noticed anything strange?": "何か変わったことに気づいた？",
   "A delivery seal was already broken this morning. Could be a rushed inspection. Could be something else. People make mistakes when they’re tired.":

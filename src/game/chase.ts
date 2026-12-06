@@ -1,3 +1,4 @@
+import { elevation } from "../data/campus";
 import {
   center,
   clearLine,
@@ -123,6 +124,7 @@ export type Chase = {
   cooldown: number;
 };
 export type Cue =
+  | "wet-step"
   | "notice"
   | "discover"
   | "lost"
@@ -314,8 +316,24 @@ function travel(
   }
 }
 
-function patrol(e: Enemy, dt: number, obstacles: readonly Rect[]) {
-  const [x, z] = e.spec.route[e.routeIndex % e.spec.route.length];
+const gateRounds = [
+  [-6.5, 11],
+  [-18, 11.5],
+  [-22, 10.5],
+] as const;
+const nightWatch = [
+  [25.5, 11],
+  [27, 15.5],
+  [23.5, 16],
+] as const;
+export function patrolRoute(e: Enemy, day: number) {
+  if (e.spec.id === "grandpa" && day >= 4) return gateRounds;
+  if (e.spec.id === "punk" && day >= 4) return nightWatch;
+  return e.spec.route;
+}
+function patrol(e: Enemy, dt: number, obstacles: readonly Rect[], day: number) {
+  const route = patrolRoute(e, day);
+  const [x, z] = route[e.routeIndex % route.length];
   if (gap(e, { x, z }) < 0.24) {
     e.routeIndex++;
     e.mode = "wander";
@@ -394,11 +412,18 @@ export function tickChase(
     }
   for (const i of [0, 1] as const)
     c.heat[i] = Math.max(0, c.heat[i] - dt * 0.035);
+  const floor = elevation(s.x, s.z);
   const safe = refuge(s) || s.stage === 0 || c.shield > 0;
   c.exposed = false;
   for (const e of c.enemies) {
     e.speed = 0;
     if (
+      (s.campaign.day >= 4 &&
+        e.spec.id === "grandpa" &&
+        s.choice === "neighbors") ||
+      (s.campaign.day >= 5 &&
+        e.spec.id === "dog" &&
+        s.campaign.flags.includes("mutual")) ||
       (e.spec.id === "shopper" && s.campaign.flags.includes("mutual")) ||
       (e.spec.id === "thief" && s.campaign.flags.includes("borrowed-cart"))
     ) {
@@ -417,7 +442,10 @@ export function tickChase(
     }
 
     const dog = e.spec.id === "dog";
-    const sees = !safe && detects(e, s, c.obstacles, sprint);
+    const sees =
+      !safe &&
+      elevation(e.x, e.z) === floor &&
+      detects(e, s, c.obstacles, sprint);
     if (sees) {
       c.exposed ||= !dog;
       e.timer = 0;
@@ -480,7 +508,7 @@ export function tickChase(
         break;
       case "return":
       case "wander":
-        patrol(e, dt, c.obstacles);
+        patrol(e, dt, c.obstacles, s.campaign.day);
         break;
       default:
         brake(e, dt);

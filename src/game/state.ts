@@ -1,3 +1,4 @@
+import { areaAt } from "../data/campus";
 import { facility } from "./facility";
 import { newCampaign, validCampaign, type Campaign } from "./campaign";
 import { blocked, radius, type Point, type Rect } from "../data/world";
@@ -61,6 +62,8 @@ export function advance(
   sprint: boolean,
 ) {
   const settings = difficulty[s.difficulty];
+  if (s.campaign.finished) return;
+  if (areaAt(s.x, s.z) === "memory") return;
   spendTime(s, dt * SIM.gameMinutesPerSecond);
   if (s.campaign.day > 1 && moving) {
     s.campaign.food = Math.max(
@@ -91,6 +94,7 @@ export function advance(
   );
 }
 export function spendTime(s: State, minutes: number) {
+  if (s.campaign.finished) return;
   s.elapsed += minutes;
   s.fuel = facility(s).fuelHours;
 }
@@ -122,6 +126,7 @@ export function recharge(s: State) {
   spendTime(s, SIM.rechargeMinutes);
 }
 export function failure(s: State) {
+  if (s.campaign.finished) return null;
   return s.hp <= 0
     ? "captured"
     : !facility(s).essentials && s.stage < 2
@@ -226,7 +231,7 @@ export function decode(raw: string): State | null {
       return null;
     const v: State = { ...fresh(), ...s };
     if (blocked(v.x, v.z)) [v.x, v.z] = [5, 7];
-    spendTime(v, 0);
+    v.fuel = facility(v).fuelHours;
     for (const k of ["hp", "stamina", "battery"] as const)
       if (!Number.isFinite(v[k]) || v[k] < 0 || v[k] > 100) return null;
     return v;
