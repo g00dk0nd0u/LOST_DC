@@ -4,9 +4,9 @@
 
 **[▶ ブラウザーで遊ぶ / Play in your browser](https://g00dk0nd0u.github.io/LOST_DC/)**
 
-九州の架空のデータセンターが、停電で外の世界とつながらなくなった。非常灯を頼りに施設を探索し、仲間と話しながら通信の復旧を目指す短編RPGです。
+九州の架空のデータセンターが、停電で外の世界とつながらなくなった。非常灯を頼りに施設を探索し、通信を復旧させ、雨の谷で七日間を過ごす物語RPGです。誰を助け、どの記録を残すかによって、最後に選べる道が変わります。
 
-**第1章の体験版 · 日本語／English対応**
+**全7章・複数の結末 · 日本語／English対応**
 
 インストールやアカウント登録は不要です。iPhoneではSafariで、横向きにすると施設を見渡しやすくなります。
 
@@ -29,12 +29,14 @@
 | 一時停止 | 右上の一時停止ボタン | Esc |
 | ズーム | ピンチ | マウスホイール |
 
-**Map** で行き先の部屋を選ぶと、通れる経路を自動で歩きます。廊下では懐中電灯の向きに注意。見つかったらダッシュで角を曲がり、視界を切りましょう。受付と休憩室ではひと息つけます。暗視の電池が切れたら休憩室の充電台へ。ムギにせんべいをあげると、しばらくおやつに夢中になります。
+**Map** で行き先の部屋を選ぶと、通れる経路を自動で歩きます。廊下では懐中電灯の向きに注意。見つかったら角やラックの陰で視界を切りましょう。人間の追跡者より、あなたの徒歩の方が速く設定されています。受付と休憩室ではひと息つけます。暗視の電池が切れたら休憩室の充電台へ。ムギにせんべいをあげると、しばらくおやつに夢中になります。
 
 **地図（Map）** では屋外と1〜3階を見られます。西側の出入口から守衛室や発電機棟へ。階段の踊り場では星ボタンで階を移れます。
+
+第1章の終わりに **2日目を始める** を選べます。以前のセーブで第1章を終えている場合は、休憩室の星ボタンから続けられます。**日誌** では食料と疲労も確認できます。休憩室で食事や休憩を取りましょう。
 
 進行は自動保存されます。手動で保存するには、一時停止メニューの **Save progress** を選びます。続きから遊ぶときは、同じブラウザーでこのプレイURLを開いてください。
 
 ## Quick start in English
 
-Play the opening chapter of a short RPG set in a fictional data center in Kyushu during a blackout. Use **EN / JP** to change the interface and dialogue language. Choose **Begin the last shift**, then talk to **Mara** in Reception. Drag the left stick or tap the floor to move, tap the star to talk, and check **Journal** for your next objective. On a keyboard, use WASD or the arrow keys to move and E to interact. Progress saves in your browser.
+Play a seven-chapter narrative RPG set in a fictional data center in Kyushu during a blackout. Use **EN / JP** to change the interface and dialogue language. Choose **Begin the last shift**, then talk to **Mara** in Reception. Drag the left stick or tap the floor to move, tap the star to talk, and check **Journal** for your next objective. On a keyboard, use WASD or the arrow keys to move and E to interact. Progress saves in your browser.

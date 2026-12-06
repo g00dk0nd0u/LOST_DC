@@ -1,12 +1,7 @@
 import type { Cue } from "./chase";
 
-export type Mood = "explore" | "suspicion" | "pursuit" | "rest";
-const motifs: Record<Mood, number[]> = {
-  explore: [57, 0, 64, 67, 62, 0, 64, 0, 55, 0, 62, 64, 60, 0, 57, 0],
-  suspicion: [52, 0, 53, 0, 52, 0, 55, 0],
-  pursuit: [52, 64, 52, 67, 53, 65, 53, 68, 55, 67, 55, 70, 53, 65, 50, 62],
-  rest: [60, 64, 67, 72, 0, 69, 67, 0, 62, 65, 69, 74, 0, 72, 67, 0],
-};
+import { score, type Mood } from "../data/score";
+
 const effects: Record<
   Cue,
   { notes: number[]; length: number; wave: OscillatorType; level: number }
@@ -54,6 +49,12 @@ const effects: Record<
 export class Audio {
   private context?: AudioContext;
   private mix?: GainNode;
+  private music?: GainNode;
+  private effects?: GainNode;
+  private ambience?: GainNode;
+  private ambientKind = "";
+  bgm = 0.8;
+  sfx = 0.8;
   private nextBeat = 0;
   private beat = 0;
   private mood: Mood = "explore";
@@ -71,6 +72,34 @@ export class Audio {
         this.context = new AudioContext();
         this.mix = this.context.createGain();
         this.mix.connect(this.context.destination);
+        this.music = this.context.createGain();
+        this.effects = this.context.createGain();
+        this.music.connect(this.mix);
+        this.effects.connect(this.mix);
+        this.setChannels(this.bgm, this.sfx);
+        this.ambience = this.context.createGain();
+        this.ambience.gain.value = 0;
+        this.ambience.connect(this.effects);
+        const noise = this.context.createBuffer(
+          1,
+          this.context.sampleRate * 2,
+          this.context.sampleRate,
+        );
+        const samples = noise.getChannelData(0);
+        let random = 41;
+        for (let i = 0; i < samples.length; i++) {
+          random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
+          samples[i] = random / 2147483648 - 1;
+        }
+        const rain = this.context.createBufferSource();
+        rain.buffer = noise;
+        rain.loop = true;
+        const filter = this.context.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.value = 610;
+        filter.Q.value = 0.5;
+        rain.connect(filter).connect(this.ambience);
+        rain.start();
       }
       this.setLevel(this.volume);
       await this.context.resume();
@@ -87,6 +116,14 @@ export class Audio {
         0.04,
       );
   }
+  setChannels(bgm: number, sfx: number) {
+    this.bgm = bgm;
+    this.sfx = sfx;
+    if (this.context && this.music && this.effects) {
+      this.music.gain.setTargetAtTime(bgm, this.context.currentTime, 0.035);
+      this.effects.gain.setTargetAtTime(sfx, this.context.currentTime, 0.035);
+    }
+  }
   toggle() {
     this.muted = !this.muted;
     if (this.muted) this.setLevel(this.volume);
@@ -98,8 +135,10 @@ export class Audio {
     length: number,
     wave: OscillatorType,
     level: number,
+    music = false,
   ) {
-    if (!note || !this.context || !this.mix) return;
+    const channel = music ? this.music : this.effects;
+    if (!note || !this.context || !channel) return;
     const osc = this.context.createOscillator(),
       gain = this.context.createGain();
     osc.type = wave;
@@ -107,7 +146,7 @@ export class Audio {
     gain.gain.setValueAtTime(0.001, when);
     gain.gain.exponentialRampToValueAtTime(level, when + 0.013);
     gain.gain.exponentialRampToValueAtTime(0.001, when + length);
-    osc.connect(gain).connect(this.mix);
+    osc.connect(gain).connect(channel);
     osc.start(when);
     osc.stop(when + length + 0.012);
   }
@@ -125,9 +164,14 @@ export class Audio {
       ),
     );
   }
-  update(mood: Mood, paused: boolean) {
+  update(mood: Mood, paused: boolean, rain: boolean) {
     if (this.muted || this.context?.state !== "running") return;
     const now = this.context.currentTime;
+    const weather = rain && !paused ? "rain" : "";
+    if (this.ambientKind !== weather && this.ambience) {
+      this.ambientKind = weather;
+      this.ambience.gain.setTargetAtTime(weather ? 0.15 : 0, now, 0.3);
+    }
     if (paused) {
       this.nextBeat = now + 0.08;
       return;
@@ -138,25 +182,27 @@ export class Audio {
       this.beat = 0;
     }
     if (now + 0.04 < this.nextBeat) return;
-    const pattern = motifs[mood];
-    const length = {
-      explore: 0.36,
-      suspicion: 0.26,
-      pursuit: 0.15,
-      rest: 0.46,
-    }[mood];
-    const next = Math.max(now, this.nextBeat),
-      note = pattern[this.beat % pattern.length];
-    this.tone(
-      note,
-      next,
-      length * 0.87,
-      mood === "pursuit" ? "square" : "triangle",
-      mood === "pursuit" ? 0.065 : 0.1,
-    );
-    if (this.beat % 4 === 0)
-      this.tone(note - 12, next, length * 1.5, "sine", 0.12);
-    this.nextBeat = next + length;
+    const phrase = score[mood];
+    const time = Math.max(now, this.nextBeat);
+    const step = this.beat % phrase.melody.length;
+    const note = phrase.melody[step];
+    const bass = phrase.bass[Math.floor(step / 4) % phrase.bass.length];
+    this.tone(note, time, phrase.beat * 0.88, "triangle", 0.1, true);
+    if (step % 4 === 0) {
+      this.tone(bass, time, phrase.beat * 2.2, "sine", 0.17, true);
+      this.tone(
+        bass + 12 + phrase.chord,
+        time + 0.02,
+        phrase.beat * 2.8,
+        "triangle",
+        0.042,
+        true,
+      );
+    } else if (step % 4 === 2)
+      this.tone(bass + 12, time, phrase.beat * 0.7, "sine", 0.085, true);
+    if ("pulse" in phrase && step % 2 === 1)
+      this.tone(step % 4 === 3 ? 39 : 34, time, 0.045, "square", 0.033, true);
+    this.nextBeat = time + phrase.beat;
     this.beat++;
   }
 }

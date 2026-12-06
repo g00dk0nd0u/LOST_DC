@@ -5,6 +5,9 @@ export const campusAreas = [
   { id: "ground", x: 0, z: 0, w: 30, d: 22, elevation: 0 },
   { id: "ground", x: 30, z: 0, w: 12, d: 13, elevation: 0 },
   { id: "second", x: 64, z: 0, w: 24, d: 18, elevation: 3.5 },
+  { id: "yard", x: -39, z: 1, w: 13, d: 21, elevation: 0 },
+  { id: "lower", x: 154, z: 0, w: 20, d: 17, elevation: -3.5 },
+  { id: "memory", x: 190, z: 0, w: 17, d: 13, elevation: 10.5 },
   { id: "third", x: 114, z: 0, w: 24, d: 18, elevation: 7 },
 ] as const;
 
@@ -14,6 +17,8 @@ export const floorNames: Record<Area, string> = {
   second: "Second Floor",
   third: "Third Floor",
   yard: "Campus Yard",
+  lower: "Underground",
+  memory: "Remembered Lab",
 };
 export function areaAt(x: number, z: number): Area {
   return (
@@ -78,6 +83,38 @@ export const stairs: Landing[] = [
     to: { x: 85.55, z: 9.75 },
     area: "second",
     heading: Math.PI,
+  },
+  {
+    x: 8.45,
+    z: 16.5,
+    label: "STAIRS · B1",
+    to: { x: 155.5, z: 8.5 },
+    area: "lower",
+    heading: Math.PI,
+  },
+  {
+    x: 155.5,
+    z: 7,
+    label: "STAIRS · 1F",
+    to: { x: 6.8, z: 16.5 },
+    area: "ground",
+    heading: 0,
+  },
+  {
+    x: 170,
+    z: 7,
+    label: "ENTER RECORD",
+    to: { x: 191.5, z: 7.5 },
+    area: "memory",
+    heading: Math.PI,
+  },
+  {
+    x: 191.5,
+    z: 6,
+    label: "LEAVE RECORD",
+    to: { x: 168.5, z: 7 },
+    area: "lower",
+    heading: 0,
   },
 ];
 
@@ -253,6 +290,102 @@ export const campusRooms = [
     [131.5, 13],
     "From the third floor, you can see the dark valley. A few farmhouses still have lights.",
   ),
+  room(
+    "roadside",
+    "Roadside Shelter",
+    "Y6",
+    -38,
+    6,
+    10,
+    8,
+    "#688487",
+    [-33, 11],
+    "The shuttle stopped here. Neighbors left blankets on an old bench.",
+  ),
+  room(
+    "isolation",
+    "Isolation Gallery",
+    "B1",
+    154,
+    0,
+    10,
+    6,
+    "#555776",
+    [159, 4.5],
+    "Cold air slips around the columns and rings in the gap under your shoes.",
+  ),
+  room(
+    "archive",
+    "Underground Archive",
+    "B2",
+    164,
+    0,
+    10,
+    9,
+    "#766b83",
+    [169, 5.5],
+    "A dry table holds borrowed things that nobody signed back in.",
+  ),
+  room(
+    "bath-a",
+    "Men’s Bath",
+    "B3",
+    154,
+    10,
+    6,
+    7,
+    "#597b7e",
+    [157, 12],
+    "Faded tiles tell you where the old waterline used to be.",
+  ),
+  room(
+    "bath-common",
+    "Waste-Heat Rest Room",
+    "B4",
+    160,
+    10,
+    8,
+    7,
+    "#9b8676",
+    [164, 12],
+    "There are fresh towels next to the kettle underneath a seriously crooked clock.",
+  ),
+  room(
+    "bath-b",
+    "Women’s Bath",
+    "B5",
+    168,
+    10,
+    6,
+    7,
+    "#7b6d81",
+    [171, 12],
+    "Rain sounds far away in here.",
+  ),
+  room(
+    "bench",
+    "Ethan’s Bench",
+    "R1",
+    190,
+    0,
+    9,
+    9.5,
+    "#af946f",
+    [194.5, 5.5],
+    "The second monitor is missing its cable. The work lamp smells of hot dust.",
+  ),
+  room(
+    "records",
+    "Lina’s Records",
+    "R2",
+    199,
+    0,
+    8,
+    9.5,
+    "#907f79",
+    [203.5, 5.5],
+    "Lina has written a question on every folder tab.",
+  ),
 ];
 
 export const campusProps: Prop[] = [
@@ -296,6 +429,22 @@ export const campusProps: Prop[] = [
   { x: 132.2, z: 15.2, w: 1.7, d: 1.05, kind: "table" },
   { x: 136.1, z: 14.8, w: 0.92, d: 0.91, kind: "plant" },
   { x: 135.6, z: 12.1, w: 0.92, d: 0.91, kind: "plant" },
+  { x: -37, z: 7, w: 3, d: 1.2, kind: "sofa" },
+  { x: -33, z: 7.5, w: 2.6, d: 3, kind: "car" },
+  { x: -30, z: 12, w: 1.5, d: 1.1, kind: "crate" },
+  { x: 155, z: 1.5, w: 1.5, d: 1.5, kind: "bearing" },
+  { x: 158, z: 1.5, w: 1.5, d: 1.5, kind: "bearing" },
+  { x: 161, z: 1.5, w: 1.5, d: 1.5, kind: "bearing" },
+  { x: 165, z: 1.1, w: 2.3, d: 1.2, kind: "desk" },
+  { x: 170.5, z: 1.2, w: 2.5, d: 1.4, kind: "network" },
+  { x: 155, z: 14, w: 4, d: 2, kind: "bath" },
+  { x: 169, z: 14, w: 4, d: 2, kind: "bath" },
+  { x: 160.7, z: 14.1, w: 3, d: 1.2, kind: "sofa" },
+  { x: 166, z: 14.4, w: 1, d: 1.1, kind: "plant" },
+  { x: 191.5, z: 1.5, w: 5.5, d: 1.4, kind: "console" },
+  { x: 193.5, z: 3.4, w: 1, d: 0.8, kind: "seat" },
+  { x: 200, z: 1.4, w: 5.4, d: 1.3, kind: "desk" },
+  { x: 205, z: 3.2, w: 0.9, d: 0.9, kind: "plant" },
 ];
 
 type CampusDoor = Rect & { id: string; name: string };
@@ -349,3 +498,24 @@ campusDoors.push({
   w: 0.32,
   d: 2.2,
 });
+
+for (const [x, width, length] of [
+  [154, 20, 17],
+  [190, 17, 13],
+]) {
+  wall(x, -0.22, width, 0.22);
+  wall(x, length, width, 0.22);
+  wall(x - 0.22, 0, 0.22, length);
+  wall(x + width, 0, 0.22, length);
+}
+wall(164, 0, 0.22, 6);
+wall(199, 0, 0.22, 4);
+wall(160, 10, 0.22, 7);
+wall(168, 10, 0.22, 7);
+for (const [x, end, gap] of [
+  [154, 160, 157],
+  [160, 168, 164],
+  [168, 174, 171],
+]) {
+  frontage(`bath-${x}`, x, end, 10, gap);
+}

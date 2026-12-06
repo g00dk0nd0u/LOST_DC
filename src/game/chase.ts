@@ -398,6 +398,11 @@ export function tickChase(
   c.exposed = false;
   for (const e of c.enemies) {
     e.speed = 0;
+    if (e.spec.id === "shopper" && s.campaign.flags.includes("mutual")) {
+      e.active = false;
+      e.mode = "wander";
+      continue;
+    }
     if (!e.active && c.heat[region(e)] >= cfg.heat) e.active = true;
     if (!e.active) continue;
     e.repath -= dt;

@@ -21,7 +21,11 @@ import {
   type Enemy,
 } from "../game/chase";
 import { SIM } from "../game/tuning";
-import { campusAreas, elevation, stairs } from "../data/campus";
+import { areaAt, campusAreas, elevation, stairs } from "../data/campus";
+import { Rain } from "./weather";
+import { goal } from "../game/campaign";
+import { endings } from "../data/campaign";
+import { campaignCast } from "../data/campaign-cast";
 import type { State } from "../game/state";
 import {
   canvas as artCanvas,
@@ -63,6 +67,8 @@ const tileColors: Record<string, string> = {
   corridor: "#9b91a6",
 };
 const marks = ["?", "!", "…"];
+const toneForGuest = (area: string) =>
+  area === "memory" ? "#f9deb8" : "#e2ccd0";
 const roomLight = {
   blackout: {
     ambient: 0.7,
@@ -147,12 +153,22 @@ export class View {
   private player: Figure;
   private relay: T.Sprite;
   private markMaterials = marks.map(flag);
-  private night = false;
+  private tone = "";
+  private readonly rain: Rain;
+  private readonly guests = new Map<string, Figure>();
+  private readonly beacon = new T.Sprite(flag("◆"));
   private first = true;
   private age = 0;
   private beamAge = 0;
 
   constructor(public canvas: HTMLCanvasElement) {
+    const rainCanvas = document.createElement("canvas");
+    rainCanvas.className = "rain-sheet";
+    rainCanvas.setAttribute("aria-hidden", "true");
+    canvas.after(rainCanvas);
+    this.rain = new Rain(rainCanvas);
+    this.beacon.scale.set(0.9, 0.9, 1);
+    this.scene.add(this.beacon);
     this.renderer = new T.WebGLRenderer({
       canvas,
       antialias: false,
@@ -189,6 +205,11 @@ export class View {
       this.scene.add(f.mark);
     }
     this.dogCue = this.beam("#e8c9a7");
+    const guestNames = Object.keys(campaignCast);
+    const guestAtlas = spriteAtlas(Object.values(campaignCast));
+    guestNames.forEach((name, i) =>
+      this.guests.set(name, this.figure(guestAtlas(i))),
+    );
     const tile = artCanvas(20, 20),
       p = tile.getContext("2d")!;
     p.fillStyle = "#473052";
@@ -406,6 +427,8 @@ export class View {
       );
       mesh.computeBoundingSphere();
       this.scene.add(mesh);
+      const [x, z] = cells[0];
+      this.floorBatches.push({ mesh, floor: elevation(x + 0.5, z + 0.5) });
     }
     for (let x = 1; x < 30; x += 2)
       this.box(x, 0.019, 11.94, 1.05, 0.014, 0.07, "#c6ab91");
@@ -650,6 +673,28 @@ export class View {
       this.pool(x, 10.65, 1.85, "#faca86", 0.13);
   }
   private buildCampusDetails() {
+    for (const [x, z, w, d] of [
+      [-34, 11.9, 2.2, 0.94],
+      [-28, 10.1, 1.7, 0.61],
+      [-19, 9.8, 1.4, 0.72],
+      [-6, 11.4, 2.1, 0.81],
+    ]) {
+      this.box(x, 0.027, z, w, 0.012, d, "#3e5266");
+      this.box(x + 0.14, 0.042, z, w * 0.8, 0.012, d * 0.82, "#526781");
+      this.box(x - 0.1, 0.055, z + 0.1, w * 0.58, 0.01, 0.048, "#998a9e");
+    }
+    this.box(-33.2, 2.8, 7.6, 7.7, 0.28, 2.2, "#737f97");
+    for (const x of [-37, -29.5])
+      this.box(x, 1.35, 8.32, 0.21, 2.7, 0.27, "#8895a7");
+    this.pool(-33, 9.1, 3.6, "#ffcf87", 0.31);
+    this.pool(194.5, 4.7, 4.9, "#ffe1a2", 0.36);
+    this.pool(203.5, 5, 4.7, "#ffce87", 0.31);
+    this.pool(159, 4.5, 2.8, "#9ea3ef", 0.2);
+    this.pool(169, 4.5, 3.8, "#e0b085", 0.28);
+    this.pool(164, 12.7, 4.3, "#ffba86", 0.34);
+    this.pool(157, 13, 3.1, "#c2af9b", 0.24);
+    this.pool(171, 13, 3.1, "#d4aea9", 0.25);
+
     for (const x of [-23, -13.1])
       for (const z of [16, 20.6]) {
         this.box(x, 1.29, z, 0.17, 2.58, 0.17, "#999aab");
@@ -948,6 +993,44 @@ export class View {
       this.target.z + 24,
     );
     this.camera.lookAt(this.target);
+    const area = areaAt(s.x, s.z);
+    this.rain.draw(
+      this.age,
+      area === "yard" || roomAt(s.x, s.z)?.id === "terrace",
+      reduced,
+    );
+    const task = goal(s);
+    const objective =
+      task?.room ??
+      (s.campaign.ending && !s.campaign.finished
+        ? endings[s.campaign.ending].room
+        : null);
+    const destination = objective && rooms.find((r) => r.id === objective);
+    this.beacon.visible = !!destination && !c.contact;
+    if (destination) {
+      const [x, z] = destination.entry;
+      this.beacon.position.set(
+        x,
+        elevation(x, z) + 1.35 + (reduced ? 0 : 0.14 * Math.sin(this.age * 3)),
+        z,
+      );
+    }
+    for (const [name, guest] of this.guests) {
+      guest.sprite.visible = guest.shadow.visible = false;
+      if (task?.speaker !== name || !destination || destination.id === "lounge")
+        continue;
+      const [x, z] = destination.entry;
+      if (elevation(x, z) !== floor) continue;
+      guest.sprite.visible = guest.shadow.visible = true;
+      this.paint(
+        guest,
+        { x: x + 0.8, z: z - 0.9 },
+        Math.atan2(s.x - x, s.z - z),
+        0,
+        false,
+      );
+      guest.sprite.material.color.set(toneForGuest(area));
+    }
     this.relay.visible = s.stage === 1 && !s.relay;
     this.relay.position.set(
       SIM.relay.x,
@@ -1036,10 +1119,27 @@ export class View {
       });
     }
     this.surfaces.update(lamps, c.obstacles, floor, s.night);
-    if (this.night !== s.night) {
-      this.night = s.night;
+    const tone = s.night ? "visor" : area;
+    if (this.tone !== tone) {
+      this.tone = tone;
       document.body.classList.toggle("night", s.night);
-      const light = s.night ? roomLight.visor : roomLight.blackout;
+      const light = s.night
+        ? roomLight.visor
+        : area === "memory"
+          ? {
+              ambientColor: "#ffdfad",
+              fillColor: "#f1bd86",
+              ambient: 1.25,
+              fill: 1.4,
+              background: "#332535",
+            }
+          : area === "lower"
+            ? {
+                ...roomLight.blackout,
+                ambientColor: "#918dc8",
+                background: "#0b0c19",
+              }
+            : roomLight.blackout;
       this.light.color.set(light.ambientColor);
       this.light.intensity = light.ambient;
       this.sun.color.set(light.fillColor);
@@ -1111,7 +1211,7 @@ export class View {
       dog,
     );
     f.sprite.material.color.set(
-      this.night ? "#b4ccbb" : danger ? "#dbb8b7" : "#b1a4ba",
+      this.tone === "visor" ? "#b4ccbb" : danger ? "#dbb8b7" : "#b1a4ba",
     );
     f.mark!.position.set(e.x, dog ? 1.16 : 2.05, e.z);
     f.mark!.material =

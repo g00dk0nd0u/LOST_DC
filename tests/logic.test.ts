@@ -107,7 +107,7 @@ describe("opening chapter, resources and recovery", () => {
     };
     const migrated = decode(JSON.stringify(old));
     expect(migrated).toMatchObject({
-      version: 2,
+      version: 3,
       elapsed: 10,
       stage: 3,
       choice: "team",
@@ -164,7 +164,11 @@ describe("navigation, doors and occlusion", () => {
           ? [66.5, 9.5]
           : area === "third"
             ? [117, 9.5]
-            : [5, 7];
+            : area === "lower"
+              ? [155.5, 8.5]
+              : area === "memory"
+                ? [191.5, 7.5]
+                : [5, 7];
       const path = pathfind(origin, r.entry);
       expect(path.length, r.name).toBeGreaterThan(0);
       expect(path.at(-1)).toEqual(r.entry.map((v) => Math.round(v * 2) / 2));
@@ -416,4 +420,21 @@ it("translates every opening scene, chapter objective and dialogue branch withou
     expect(translate(source, "ja"), source).not.toBe(source);
     expect(translate(source, "en")).toBe(source);
   }
+});
+
+it("migrates the M1.2 checkpoint and preserves campaign choices and finale on reload", async () => {
+  const { advanceChapter, goal, takeChoice, chooseEnding, options } =
+    await import("../src/game/campaign");
+  const legacy = { ...fresh(), version: 2, stage: 4, choice: "neighbors" };
+  const s = decode(JSON.stringify(legacy))!;
+  expect(s.campaign.day).toBe(1);
+  expect(s.choice).toBe("neighbors");
+  while (advanceChapter(s)) {
+    while (goal(s)?.choices.length) expect(takeChoice(s, 0)).toBeTruthy();
+  }
+  expect(s.campaign.day).toBe(7);
+  expect(options(s)).toEqual(["convoy", "listen", "partial"]);
+  expect(chooseEnding(s, "air")).toBe(false);
+  expect(chooseEnding(s, "listen")).toBe(true);
+  expect(decode(JSON.stringify(s))!.campaign).toEqual(s.campaign);
 });

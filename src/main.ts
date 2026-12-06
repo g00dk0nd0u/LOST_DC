@@ -47,6 +47,14 @@ import { SIM } from "./game/tuning";
 import { Audio } from "./game/audio";
 import { areaAt, floorNames, stairs, type Area } from "./data/campus";
 import { translate, translateInterface, type Language } from "./i18n";
+import { chapters, endings } from "./data/campaign";
+import {
+  advanceChapter,
+  goal as campaignGoal,
+  mark,
+  provisions,
+} from "./game/campaign";
+import { presentEnding, presentTask, words } from "./ui-campaign";
 const app = document.querySelector<HTMLDivElement>("#app")!;
 app.innerHTML = `<main class="game-shell">
   <header><a class="brand" href="#" aria-label="LOST_DC home"><span class="brand-icon">ϟ</span><span>LOST_DC</span></a>
@@ -113,6 +121,11 @@ let chase = createChase(),
 const audio = new Audio();
 audio.muted = setting("lost-dc.mute", "true") === "true";
 audio.volume = Number(setting("lost-dc.volume", ".48"));
+audio.setChannels(
+  Number(setting("lost-dc.bgm", ".8")),
+  Number(setting("lost-dc.sfx", ".8")),
+);
+
 const $ = (s: string) => document.querySelector<HTMLElement>(s)!;
 const view = new View($("#scene") as HTMLCanvasElement);
 const modalRoot = $("#modal-root");
@@ -135,6 +148,7 @@ function close() {
   clearInterval(textTimer);
   modalRoot.innerHTML = "";
   modal = false;
+  campaignMusic = false;
   resetInput();
   last = performance.now();
 }
@@ -147,9 +161,12 @@ function panel(title: string, kicker: string, body: string) {
   $(".close").focus();
 }
 let openingShot = 0;
+let playingIntro = false;
+let campaignMusic = false;
 const introImages = opening.map((_, shot) => introArt(shot));
 function showOpening(shot = 0) {
   openingShot = shot;
+  playingIntro = true;
   modal = true;
   resetInput();
   const beat = opening[shot];
@@ -183,6 +200,7 @@ function showOpening(shot = 0) {
   };
   $("#intro-begin").onclick = () => {
     void audio.unlock();
+    playingIntro = false;
     state.history.push(...opening.map((b) => `Opening: ${b.text}`));
     close();
     persist();
@@ -274,9 +292,10 @@ function checkpoint() {
   panel(
     "A little light.",
     "DAY 1 / CHAPTER CHECKPOINT",
-    `<p class="lead">${localized(`At ${clock(state).time}, a voice answers from the valley.`, `${clock(state).time}、谷の向こうから返事が届いた。`)}</p><p>It isn’t a rescue. Not yet. But it is a person who knows you’re here. In the lounge, someone laughs for the first time since the lights went out.</p><blockquote>${state.choice === "neighbors" ? "Mara adds three names to the head count. Nobody objects." : state.choice === "team" ? "Mara folds the staff list carefully. Outside, Eli takes another cup of soup to the gate." : "Eli goes to the gate with a notebook and two cups of soup. First, he listens."}</blockquote><div class="checkpoint-stats"><span>LINK<br><b>RESTORED</b></span><span>TEAM<br><b>TOGETHER</b></span><span>YOU<br><b>STILL HERE</b></span></div><p class="muted">The opening chapter ends here. Your progress is saved. Days 2–7 are planned for a future milestone.</p><button class="primary" id="keep">Stay a little longer</button>`,
+    `<p class="lead">${localized(`At ${clock(state).time}, a voice answers from the valley.`, `${clock(state).time}、谷の向こうから返事が届いた。`)}</p><p>It isn’t a rescue. Not yet. But it is a person who knows you’re here. In the lounge, someone laughs for the first time since the lights went out.</p><blockquote>${state.choice === "neighbors" ? "Mara adds three names to the head count. Nobody objects." : state.choice === "team" ? "Mara folds the staff list carefully. Outside, Eli takes another cup of soup to the gate." : "Eli goes to the gate with a notebook and two cups of soup. First, he listens."}</blockquote><div class="checkpoint-stats"><span>LINK<br><b>RESTORED</b></span><span>TEAM<br><b>TOGETHER</b></span><span>YOU<br><b>STILL HERE</b></span></div><p class="muted">Your progress is saved. Stay in the lounge or start Day 2.</p><button class="primary" id="keep">Stay a little longer</button><button id="next-day" class="primary">${localized("Begin Day 2", "2日目を始める")}</button>`,
   );
   $("#keep").onclick = close;
+  $("#next-day").onclick = nextDay;
 }
 function puzzle() {
   if (state.stage !== 1) {
@@ -335,13 +354,106 @@ function near(point: Point, range: number) {
     clearLine(state, point, chase.obstacles)
   );
 }
+const campaignUi = () => ({
+  state,
+  lang: language,
+  root: modalRoot,
+  persist,
+  close,
+  panel: (title: string, kicker: string, body: string) => {
+    campaignMusic = true;
+    panel(title, kicker, body);
+  },
+  cue: () => audio.effect("dialogue"),
+});
+function nextDay() {
+  if (!advanceChapter(state)) return;
+  advance(state, 0, false, false);
+  close();
+  persist();
+  notify(words(chapters[state.campaign.day].title, language));
+}
+const taskPoint = (room: string) => {
+  const [x, z] = rooms.find((candidate) => candidate.id === room)!.entry;
+  return { x, z };
+};
+function openCare() {
+  const local = localized;
+  panel(
+    local("Something warm.", "温かいものを。"),
+    local("RECOVERY", "休息"),
+    `<p>${local("Eli: Someone needs to test the soup. I’ve twice sacrificed myself for science.", "エリ「誰かスープの味見を。科学のために、もう二度も犠牲になったよ」")}</p>
+    <button data-care="meal">${local("Have a meal", "食事を取る")}</button>
+    <button data-care="rest">${local("Take a short rest", "ひと休みする")}</button>
+    ${roomAt(state.x, state.z)?.id === "bath-common" && state.campaign.flags.includes("cool") ? `<button data-care="bath">${local("Use the waste-heat bath", "廃熱のお湯を使う")}</button>` : ""}`,
+  );
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-care]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        provisions(state, b.dataset.care as "meal" | "rest" | "bath");
+        advance(state, 5, false, false);
+        audio.effect("recover");
+        persist();
+        close();
+      }),
+  );
+}
+function campaignAction() {
+  if (state.stage !== 4 || chase.contact) return;
+  const c = state.campaign;
+  const task = campaignGoal(state);
+  const room = roomAt(state.x, state.z)?.id;
+  if (task && near(taskPoint(task.room), 1.7))
+    return {
+      label: localized("CONTINUE STORY", "物語を進める"),
+      run: () => presentTask(campaignUi(), task),
+    };
+  if (c.ending && near(taskPoint(endings[c.ending].room), 1.7))
+    return {
+      label: localized("EPILOGUE", "終幕"),
+      run: () => {
+        c.finished = true;
+        persist();
+        if (c.ending) presentEnding(campaignUi(), c.ending);
+      },
+    };
+  if (!task && c.day < 7 && (c.day > 1 || room === "lounge"))
+    return { label: localized("NEXT DAY", "翌日へ"), run: nextDay };
+  if (["lounge", "bath-common", "workshop"].includes(room ?? ""))
+    return { label: localized("RECOVER", "休息する"), run: openCare };
+  if (room === "stores" && c.day >= 2 && !c.flags.includes("supplies"))
+    return {
+      label: localized("SHARE SUPPLIES", "備蓄を分ける"),
+      run: () => {
+        panel(
+          localized("The tea tin", "紅茶の缶"),
+          t("Spare Parts Store"),
+          `<p>${localized("Arai labeled this shelf for anyone stuck on the road. There’s space for another care package.", "アライが道路で立ち往生した人向けに棚を用意した。もう一箱置けそうだ。")}</p><button id="store-share">${localized("Put together a care package", "支援物資を一箱まとめる")}</button>`,
+        );
+        $("#store-share").onclick = () => {
+          mark(c, "supplies");
+          mark(c, "clinic");
+          c.food = Math.max(0, c.food - 10);
+          persist();
+          close();
+        };
+      },
+    };
+}
+function canUseLanding(label: string) {
+  return label === "ENTER RECORD"
+    ? state.campaign.flags.includes("memory")
+    : label === "STAIRS · B1"
+      ? state.campaign.day >= 5
+      : true;
+}
 function action() {
   const door = doors.find(
     (d) =>
       Math.hypot(doorCenter(d).x - state.x, doorCenter(d).z - state.z) < 1.55,
   );
   const staff = actors.find((a) => near(a, 2.45));
-  const stair = stairs.find((s) => near(s, 1.55));
+  const stair = stairs.find((s) => canUseLanding(s.label) && near(s, 1.1));
   if (stair)
     return {
       label: stair.label,
@@ -386,6 +498,8 @@ function action() {
         notify("Battery charged. 12 in-game minutes passed.");
       },
     };
+  const activity = campaignAction();
+  if (activity) return activity;
   if (staff && !chase.contact)
     return {
       label: localized(
@@ -453,6 +567,8 @@ $("#pause").onclick = pause;
 function saveAudio() {
   setSetting("lost-dc.mute", String(audio.muted));
   setSetting("lost-dc.volume", String(audio.volume));
+  setSetting("lost-dc.bgm", String(audio.bgm));
+  setSetting("lost-dc.sfx", String(audio.sfx));
 }
 function updateLanguageButtons() {
   document
@@ -479,7 +595,7 @@ function pause() {
   panel(
     "Take a breath.",
     "LOST_DC / PAUSED",
-    `<p>Nothing moves while you’re away. Your shift can wait.</p><div class="menu-stack"><button id="resume" class="primary">Resume shift</button><button id="save">Save progress</button><button class="language" id="pause-language" aria-label="Language">EN / JP</button><button id="audio">Sound ${audio.muted ? "off" : "on"}</button><label>Volume<input id="volume" type="range" min="0" max="100" value="${audio.volume * 100}"></label><label>Difficulty<select id="difficulty"><option value="story">Story</option><option value="survival">Survival</option></select></label><label>Text speed<select id="text-speed"><option value="40">Unhurried</option><option value="24">Standard</option><option value="5">Fast</option></select></label><label><input id="motion" type="checkbox" ${document.body.classList.contains("reduce-motion") ? "checked" : ""}> Reduce visual motion</label><button id="restart">Start a new shift…</button></div><p class="muted">Local saves stay in this browser. Keyboard: WASD / arrows to walk, E to talk, N for night vision, Shift to run, Esc to pause. Pinch or scroll to zoom.</p>`,
+    `<p>Nothing moves while you’re away. Your shift can wait.</p><div class="menu-stack"><button id="resume" class="primary">Resume shift</button><button id="save">Save progress</button><button class="language" id="pause-language" aria-label="Language">EN / JP</button><button id="audio">Sound ${audio.muted ? "off" : "on"}</button><label>Volume<input id="volume" type="range" min="0" max="100" value="${audio.volume * 100}"></label><label>${localized("Music", "音楽")}<input id="bgm" type="range" min="0" max="100" value="${audio.bgm * 100}"></label><label>${localized("Effects", "効果音")}<input id="sfx" type="range" min="0" max="100" value="${audio.sfx * 100}"></label><label>Difficulty<select id="difficulty"><option value="story">Story</option><option value="survival">Survival</option></select></label><label>Text speed<select id="text-speed"><option value="40">Unhurried</option><option value="24">Standard</option><option value="5">Fast</option></select></label><label><input id="motion" type="checkbox" ${document.body.classList.contains("reduce-motion") ? "checked" : ""}> Reduce visual motion</label><button id="restart">Start a new shift…</button></div><p class="muted">Local saves stay in this browser. Keyboard: WASD / arrows to walk, E to talk, N for night vision, Shift to run, Esc to pause. Pinch or scroll to zoom.</p>`,
   );
   updateLanguageButtons();
   $("#pause-language").onclick = () => {
@@ -513,6 +629,15 @@ function pause() {
     audio.setLevel(Number((e.target as HTMLInputElement).value) / 100);
     saveAudio();
   };
+  for (const key of ["bgm", "sfx"] as const)
+    $(`#${key}`).oninput = (e) => {
+      const value = Number((e.target as HTMLInputElement).value) / 100;
+      audio.setChannels(
+        key === "bgm" ? value : audio.bgm,
+        key === "sfx" ? value : audio.sfx,
+      );
+      saveAudio();
+    };
   ($("#difficulty") as HTMLSelectElement).value = state.difficulty;
   $("#difficulty").onchange = (e) => {
     state.difficulty =
@@ -548,7 +673,14 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   const stops = rooms.filter(
     (r) => areaAt(r.x + r.w / 2, r.z + r.d / 2) === area,
   );
-  const tabs = (["yard", "ground", "second", "third"] as const)
+  const tabs = (
+    ["yard", "ground", "second", "third", "lower", "memory"] as const
+  )
+    .filter(
+      (id) =>
+        (id !== "memory" || state.campaign.flags.includes("memory")) &&
+        (id !== "lower" || state.campaign.day >= 5),
+    )
     .map(
       (id) =>
         `<button data-area="${id}" aria-pressed="${id === area}">${t(floorNames[id])}</button>`,
@@ -563,7 +695,7 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
          .map((r) => mapRoom(r, connected))
          .join("")}`
       : stops.map((r) => mapRoom(r, connected)).join("");
-  const levelOrder: Area[] = ["ground", "second", "third"];
+  const levelOrder: Area[] = ["memory", "lower", "ground", "second", "third"];
   const here = current === "yard" ? "ground" : current;
   const there = area === "yard" ? "ground" : area;
   const adjacent =
@@ -572,7 +704,10 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
         Math.sign(levelOrder.indexOf(there) - levelOrder.indexOf(here))
     ];
   const access = stairs.find(
-    (s) => areaAt(s.x, s.z) === here && s.area === adjacent,
+    (s) =>
+      canUseLanding(s.label) &&
+      areaAt(s.x, s.z) === here &&
+      s.area === adjacent,
   );
   panel(
     "Know your way back.",
@@ -628,7 +763,7 @@ $("#journal").onclick = () => {
   panel(
     "The shift so far.",
     "QUEST & CONVERSATION JOURNAL",
-    `<ol class="quest-list">${objectives.map((o, i) => `<li class="${i < state.stage ? "done" : i === state.stage ? "active" : ""}">${i < state.stage ? "✓ " : ""}${t(o)}</li>`).join("")}</ol><h3>Conversation history</h3><div class="history"></div><p class="muted">Choices affect trust and the chapter’s closing scene. A missing signature is evidence of uncertainty, not guilt.</p>`,
+    `${state.stage === 4 ? `<p class="lead">${campaignObjective() || ""}</p><p>${localized("Food", "食料")} ${Math.round(state.campaign.food)}% · ${localized("Fatigue", "疲労")} ${Math.round(state.campaign.fatigue)}%</p>` : ""}<ol class="quest-list">${objectives.map((o, i) => `<li class="${i < state.stage ? "done" : i === state.stage ? "active" : ""}">${i < state.stage ? "✓ " : ""}${t(o)}</li>`).join("")}</ol><h3>Conversation history</h3><div class="history"></div><p class="muted">Choices affect trust and the chapter’s closing scene. A missing signature is evidence of uncertainty, not guilt.</p>`,
   );
   const h = $(".history");
   if (!state.history.length) h.textContent = t("The story is just beginning.");
@@ -891,11 +1026,30 @@ function label(id: string, value: string) {
   const text = t(value);
   if (hud[id].textContent !== text) hud[id].textContent = text;
 }
+function campaignObjective() {
+  if (state.campaign.day === 1) return null;
+  const c = state.campaign;
+  if (c.finished) return localized("Campaign complete", "物語完結");
+  const task = campaignGoal(state);
+  if (task) return words(task.objective, language);
+  if (c.ending) {
+    const room = rooms.find((r) => r.id === endings[c.ending!].room)!;
+    return localized(
+      `Reach ${room.name} to finish your shift.`,
+      `${t(room.name)}で最後の当直を終える。`,
+    );
+  }
+  return localized(
+    "When ready, use the star to begin the next day.",
+    "準備ができたら星ボタンで翌日へ。",
+  );
+}
 function updateHud() {
   const goal =
-    state.stage === 1 && !state.relay
+    campaignObjective() ??
+    (state.stage === 1 && !state.relay
       ? "Restore the link · find the Data Hall relay tile"
-      : objectives[state.stage];
+      : objectives[state.stage]);
   label("objective", goal);
   label("hp", String(Math.ceil(state.hp)));
   label("battery", String(Math.ceil(state.battery)));
@@ -912,7 +1066,10 @@ function updateHud() {
   label("clock", time.time);
   label(
     "day",
-    localized(`DAY ${String(time.day).padStart(2, "0")}`, `${time.day}日目`),
+    localized(
+      `DAY ${String(state.stage === 4 ? state.campaign.day : time.day).padStart(2, "0")}`,
+      `${state.stage === 4 ? state.campaign.day : time.day}日目`,
+    ),
   );
   const district = areaAt(state.x, state.z);
   const room = t(
@@ -1070,18 +1227,46 @@ function frame(now: number) {
     view.draw(state, chase, motion, dt);
     drewPaused = paused;
   }
-  audio.update(
-    chase.pursuing
-      ? "pursuit"
+  const district = areaAt(state.x, state.z);
+  const room = roomAt(state.x, state.z)?.id;
+  const music = playingIntro
+    ? openingShot === 0
+      ? "title"
+      : "rain"
+    : chase.pursuing
+      ? chase.heat[region(state)] > 0.8
+        ? "heat"
+        : "pursuit"
       : chase.contact ||
           chase.enemies.some(
             (e) => e.mode === "suspicious" || e.mode === "alert",
           )
         ? "suspicion"
-        : refuge(state) && state.z > 13
-          ? "rest"
-          : "explore",
-    paused,
+        : state.campaign.finished
+          ? state.campaign.ending === "partial"
+            ? "close"
+            : "dawn"
+          : state.campaign.day === 7 && campaignMusic
+            ? district === "lower"
+              ? "array"
+              : "choice"
+            : district === "memory"
+              ? "ethan"
+              : district === "lower"
+                ? room === "bath-common"
+                  ? "rest"
+                  : "lower"
+                : district === "yard" || room === "terrace"
+                  ? "rain"
+                  : room === "lounge"
+                    ? "rest"
+                    : room === "hall" || room === "mechanical"
+                      ? "industrial"
+                      : "explore";
+  audio.update(
+    music,
+    inactive || manualPause || (modal && !playingIntro && !campaignMusic),
+    playingIntro || district === "yard" || room === "terrace",
   );
   if (now >= nextHud) {
     updateHud();
