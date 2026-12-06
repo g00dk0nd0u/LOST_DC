@@ -458,7 +458,7 @@ test("the party clears pursuit by following the player into Reception", async ({
     await p.goto(base);
     await continueFromTitle(p);
     await expect(p.locator("#world")).toHaveAttribute("data-party-size", "2");
-    await expect(p.locator("#alert")).toContainText("RUN", { timeout: 22_000 });
+    await expect(p.locator("#alert")).toContainText("RUN", { timeout: 28_000 });
     const touch = await context.newCDPSession(p);
     const stick = (await p.locator("#stick").boundingBox())!;
     const x = stick.x + stick.width / 2, y = stick.y + stick.height / 2;

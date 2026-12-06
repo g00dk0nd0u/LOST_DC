@@ -1621,7 +1621,9 @@ function step(dt: number) {
   if (!state.campaign.finished)
     tickChase(chase, state, dt, motion.running, (cue) => {
       audio.effect(cue);
-      if (cue === "escape") rpgEvent(localized("Everybody made it.", "みんな、逃げ切った。"), "relief");
+      if (cue === "escape")
+        rpgEvent(activeMembers().length ? localized("Everybody made it.", "みんな、逃げ切った。") :
+          localized("That was close.", "危なかった。"), "relief");
     });
   party.step(state, activeMembers(), motion.heading, motion.running,
     chase.contact && !chase.pursuing && moved < .01, chase.obstacles, dt);

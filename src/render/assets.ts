@@ -200,6 +200,46 @@ function hair(p: Paint, a: Palette, back: boolean) {
     poly(p, c, [5, 10, 9, 6, 22, 6, 26, 10, 25, 17, 21, 20, 10, 20, 6, 17]);
     rect(p, "#ffffff18", 9, 9, 13, 3);
   }
+  switch (a.id) {
+    case "grandpa":
+      // Oversize grey temples under a soft cap, with a short neck below.
+      poly(p, ink, [1,14,3,8,6,7,8,5,22,4,27,7,30,11,30,17,24,16,24,11,8,11,7,17,2,17]);
+      poly(p, "#c9bea8", [3,14,5,10,8,9,8,15,6,17,3,16]);
+      poly(p, "#c9bea8", [23,9,28,11,28,16,25,15,24,13]);
+      poly(p, "#b18a58", [6,9,8,6,14,5,21,5,25,7,27,10,20,10,15,9,10,10]);
+      rect(p, "#dccc9b", 11, 6, 8, 2);
+      break;
+    case "punk":
+      poly(p, ink, [4,14,5,7,9,6,10,2,14,4,17,0,22,2,26,1,29,5,27,9,25,11,20,9,15,12,11,9,7,15]);
+      poly(p, "#f06977", [7,10,9,6,12,6,13,4,16,5,18,2,21,4,26,3,27,5,25,8,22,7,19,9,15,10,11,8,8,12]);
+      rect(p, "#ffc3a1", 17, 4, 6, 2);
+      rect(p, "#f4bc7d", 5, 14, 3, 2);
+      break;
+    case "shopper":
+      poly(p, ink, [19,5,21,3,24,3,25,0,28,1,30,4,31,8,29,12,26,12,23,10]);
+      poly(p, "#71434d", [22,5,26,4,27,1,29,4,29,8,27,10,25,10,24,8,22,8]);
+      rect(p, "#f2b874", 24, 6, 4, 2);
+      break;
+    case "thief":
+      poly(p, ink, [3,12,3,6,8,3,17,2,25,4,28,7,29,13,25,13,22,10,10,9,4,13]);
+      poly(p, "#667583", [5,9,6,6,12,4,18,3,25,6,26,9,22,10,15,8,8,8]);
+      rect(p, "#958a95", 7, 7, 8, 2);
+      break;
+    case "mara":
+      poly(p, ink, [20,7,25,5,28,7,29,10,31,12,30,16,27,18,23,16,23,12]);
+      poly(p, "#65526b", [24,8,26,7,28,9,28,12,30,13,29,16,26,16,25,13]);
+      rect(p, "#e6bc77", 24, 12, 2, 4);
+      break;
+    case "iman":
+      poly(p, ink, [10,6,11,2,15,0,19,0,23,2,25,7,22,11,16,10]);
+      poly(p, "#614962", [12,5,14,2,18,1,21,2,23,6,21,8,16,8]);
+      rect(p, "#e3b56c", 14, 6, 7, 2);
+      break;
+    case "player":
+      rect(p, "#26314b", 4, 8, 20, 3);
+      rect(p, "#84aaa6", 7, 8, 14, 2);
+      break;
+  }
 }
 function head(p: Paint, a: Palette, facing: number, expression: Expression) {
   const shock = expression === "startled";
@@ -255,8 +295,8 @@ function head(p: Paint, a: Palette, facing: number, expression: Expression) {
     rect(p, "#6a524d", 9, 15, 2, 1);
   }
   if (a.id === "thief") {
-    rect(p, "#8d7885", 10, 13, 6, 2);
-    rect(p, "#8d7885", 20, 13, 5, 2);
+    rect(p, "#846d7f", 8, 13, 8, 2);
+    rect(p, "#846d7f", 19, 13, 7, 2);
     rect(p, "#79717b", 13, 18, 8, 2);
   }
   if (a.id === "shopper") {
