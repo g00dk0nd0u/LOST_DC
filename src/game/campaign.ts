@@ -80,6 +80,8 @@ export function takeChoice(s: State, index: number) {
   if (!choice || !task) return;
   const c = s.campaign;
   mark(c, choice.flag);
+  if (c.day === 3 && task.room === "roadside" && index === 0)
+    mark(c, "passenger-list");
   if (c.day === 3 && task.room === "hall" && index === 1)
     mark(c, "borrowed-cart");
   if (c.day === 3 && task.room === "generator") {

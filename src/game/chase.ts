@@ -443,6 +443,9 @@ export function tickChase(
       (s.campaign.day >= 5 &&
         e.spec.id === "dog" &&
         s.campaign.flags.includes("mutual")) ||
+      (s.campaign.day === 3 &&
+        e.spec.id === "punk" &&
+        s.campaign.flags.includes("passenger-list")) ||
       (e.spec.id === "shopper" && s.campaign.flags.includes("mutual")) ||
       (e.spec.id === "thief" && s.campaign.flags.includes("borrowed-cart"))
     ) {

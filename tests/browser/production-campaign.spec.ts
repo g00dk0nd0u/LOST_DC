@@ -79,19 +79,42 @@ async function fallBackFromHall(page: Page) {
       type: "touchMove",
       touchPoints: [{ x: x - 32, y: y - 32, id: 1 }, sprint],
     });
-    await page.waitForTimeout(1080);
+    // Clear the whole door threshold before reaching for the latch.
+    await page.waitForTimeout(1350);
+    const door = page.getByRole("button", { name: /SHUT DOOR/ });
+    const running = page.locator("#alert").filter({ hasText: "RUN" });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    if (await door.isVisible()) {
+      await door.tap();
+      if (await page.getByRole("button", { name: /OPEN DOOR/ }).isVisible())
+        return;
+    }
+    // A visitor can still be in the doorway. Keep moving instead of waiting
+    // in the beam for the map control to become available.
+    if (await running.isVisible()) {
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [center],
+      });
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [center, sprint],
+      });
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: x - 32, y: y - 32, id: 1 }, sprint],
+      });
+      await expect(running).toBeHidden({ timeout: 6500 });
+    }
   } finally {
     await touch.send("Input.dispatchTouchEvent", {
       type: "touchEnd",
       touchPoints: [],
     });
     await touch.detach();
-  }
-  const door = page.getByRole("button", { name: /SHUT DOOR/ });
-  if (await door.isVisible()) {
-    await door.tap();
-    // Wait for the temporary closure to clear before trying the approach again.
-    await expect(door).toBeVisible({ timeout: 12000 });
   }
 }
 async function reachHallStory(page: Page) {
