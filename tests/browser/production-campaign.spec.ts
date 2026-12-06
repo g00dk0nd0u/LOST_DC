@@ -20,13 +20,17 @@ async function arrived(page: Page) {
 }
 async function map(page: Page) {
   const button = page.getByRole("button", { name: "Map", exact: false });
-  await expect(page.locator("#alert")).not.toContainText("RUN", {
-    timeout: 20000,
-  });
-  await button.tap();
-  await expect(
-    page.getByRole("heading", { name: "Know your way back." }),
-  ).toBeVisible();
+  const heading = page.getByRole("heading", { name: "Know your way back." });
+  const snack = page.getByRole("button", { name: /OFFER SNACK/ });
+  await expect(async () => {
+    if (await heading.isVisible()) return;
+    if (await snack.isVisible()) await snack.tap();
+    await expect(page.locator("#alert")).not.toContainText("RUN", {
+      timeout: 1500,
+    });
+    await button.tap();
+    await expect(heading).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 20000 });
 }
 async function travel(page: Page, room: string, area = "First Floor") {
   for (let i = 0; i < 5; i++) {
@@ -165,7 +169,8 @@ test("production campaign uses ordinary movement and saves all five earned endin
     await interact(p, /NEXT DAY/);
     console.info("Production route: Day 3");
     await scene(p, "roadside", 0, "Campus Yard");
-    await scene(p, "hall", 0);
+    // Borrow the trolley so the Collector lets us carry the supplies out.
+    await scene(p, "hall", 1);
     await scene(p, "generator", 0, "Campus Yard");
     await interact(p, /NEXT DAY/);
     console.info("Production route: Day 4");
