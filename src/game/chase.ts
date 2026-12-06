@@ -326,10 +326,29 @@ const nightWatch = [
   [27, 15.5],
   [23.5, 16],
 ] as const;
+const loadingAisle = [
+  [40, 9.3],
+  [41.2, 6.3],
+  [38.5, 6.3],
+] as const;
 export function patrolRoute(e: Enemy, day: number) {
   if (e.spec.id === "grandpa" && day >= 4) return gateRounds;
   if (e.spec.id === "punk" && day >= 4) return nightWatch;
+  if (e.spec.id === "thief" && day === 3) return loadingAisle;
   return e.spec.route;
+}
+export function dawnPatrols(day: number, shield = 0) {
+  const chase = createChase(shield);
+  if (day === 1) return chase;
+  for (const enemy of chase.enemies) {
+    const [first, next] = patrolRoute(enemy, day);
+    [enemy.x, enemy.z] = first;
+    enemy.heading = enemy.facing = Math.atan2(
+      next[0] - first[0],
+      next[1] - first[1],
+    );
+  }
+  return chase;
 }
 function patrol(e: Enemy, dt: number, obstacles: readonly Rect[], day: number) {
   const route = patrolRoute(e, day);

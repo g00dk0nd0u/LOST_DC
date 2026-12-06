@@ -18,6 +18,7 @@ import {
 import { SIM, difficulty } from "../src/game/tuning";
 import {
   createChase,
+  dawnPatrols,
   tickChase,
   detects,
   beamPoint,
@@ -575,4 +576,15 @@ it("changes campus patrols after the third chapter and keeps unrelated floors ou
   expect(koga.active).toBe(false);
   expect(c.contact).toBe(false);
   expect(s.hp).toBe(hp);
+});
+
+it("starts the third morning with a separate Cart Collector patrol and no carried alarm", () => {
+  const c = dawnPatrols(3);
+  const collector = c.enemies.find(({ spec }) => spec.id === "thief")!;
+  const mugi = c.enemies.find(({ spec }) => spec.id === "dog")!;
+  expect(c.heat).toEqual([0, 0]);
+  expect(c.shield).toBe(0);
+  expect(collector).toMatchObject({ x: 40, z: 9.3, mode: "wander" });
+  expect(mugi).toMatchObject({ x: 33, z: 6, active: true });
+  expect(detects(collector, { x: 34, z: 10 }, c.obstacles, false)).toBe(false);
 });

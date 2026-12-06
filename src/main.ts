@@ -42,6 +42,7 @@ import {
   toggleDoor,
   doorCenter,
   roomStatus,
+  dawnPatrols,
   distractDog,
   refuge,
   threat,
@@ -104,7 +105,7 @@ let lastToast = "";
 let state: State = load() || fresh();
 const resumed =
   state.elapsed > 0 || state.stage > 0 || state.history.length > 0;
-let chase = createChase(),
+let chase = dawnPatrols(state.campaign.day),
   motion: Motion = { heading: Math.PI / 2, speed: 0, running: false },
   feet = 0,
   winded = false,
@@ -376,6 +377,7 @@ const campaignUi = () => ({
 });
 function nextDay() {
   if (!advanceChapter(state)) return;
+  chase = dawnPatrols(state.campaign.day);
   advance(state, 0, false, false);
   close();
   persist();
@@ -1237,7 +1239,7 @@ function showFailure() {
   $(".close").hidden = true;
   $("#retry").onclick = () => {
     retry(state, reason);
-    chase = createChase(SIM.attemptShield);
+    chase = dawnPatrols(state.campaign.day, SIM.attemptShield);
     path = [];
     capturePending = false;
     audio.effect("recover");
