@@ -413,7 +413,12 @@ function campaignAction() {
   const c = state.campaign;
   const task = campaignGoal(state);
   const room = roomAt(state.x, state.z)?.id;
-  if (task && near(taskPoint(task.room), 1.7))
+  const loungeCopy =
+    task?.room === "hall" &&
+    c.day === 3 &&
+    c.flags.includes("passenger-list") &&
+    near(taskPoint("lounge"), 1.7);
+  if (task && (loungeCopy || near(taskPoint(task.room), 1.7)))
     return {
       label: localized("CONTINUE STORY", "物語を進める"),
       run: () => {
@@ -427,7 +432,7 @@ function campaignAction() {
           !kind ||
           c.flags.includes(kind === "array" ? "array-seen" : "console-seen")
         ) {
-          presentTask(campaignUi(), task);
+          presentTask(campaignUi(), task, loungeCopy);
           return;
         }
         const ui = campaignUi();
@@ -1110,6 +1115,11 @@ function campaignObjective() {
   const c = state.campaign;
   if (c.finished) return localized("Campaign complete", "物語完結");
   const task = campaignGoal(state);
+  if (c.day === 3 && task?.room === "hall" && c.flags.includes("passenger-list"))
+    return localized(
+      "Check the Data Hall rack or meet Iman in the Staff Lounge.",
+      "データホールのラックか、職員休憩室のイマンを訪ねる。",
+    );
   if (task)
     return words(
       taskWithPower(task, c.day, facility(state)).objective,

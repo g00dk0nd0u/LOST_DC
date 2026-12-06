@@ -73,9 +73,10 @@ export function advanceChapter(s: State) {
   spendTime(s, Math.max(nominalDawn, nextDawn) - now);
   return true;
 }
-export function takeChoice(s: State, index: number) {
+export function takeChoice(s: State, index: number, loungeCopy = false) {
   const current = goal(s);
-  const task = current && taskWithPower(current, s.campaign.day, facility(s));
+  const task =
+    current && taskWithPower(current, s.campaign.day, facility(s), loungeCopy);
   const choice = task?.choices[index];
   if (!choice || !task) return;
   const c = s.campaign;

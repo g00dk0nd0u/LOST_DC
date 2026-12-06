@@ -579,7 +579,43 @@ export function taskWithPower(
   task: Task,
   day: number,
   power: { it: boolean; communications: boolean; fuelHours: number },
+  loungeCopy = false,
 ): Task {
+  if (day === 3 && task.room === "hall" && loungeCopy) {
+    const [result, cart, dispatch] = task.choices;
+    return {
+      ...task,
+      scene: line(
+        "Iman sets a battery reader on the lounge table. ‘Jun helped me carry out a copy before the aisle got busy. Blank requests, growing returns.’ A note is taped to the trolley: ‘Borrow if needed. Bring it back dry.’",
+        "イマンが談話室のテーブルに電池式の閲覧機を置く。「通路が騒がしくなる前に、ジュンが記録のコピーを運び出してくれた。要求は空なのに、応答が増えてる」台車には『必要なら使って。濡らさず返して』とメモが貼ってある。",
+      ),
+      choices: [
+        {
+          ...result,
+          text: line("Copy the saved result.", "保存された応答を写す。"),
+          reply: line(
+            "On the paused screen, the distances in the map still don't add up.",
+            "静止した画面でも、地図の距離は辻褄が合わない。",
+          ),
+        },
+        {
+          ...cart,
+          reply: line(
+            "Iman leaves the trolley by the door and covers it with a spare raincoat.",
+            "イマンは台車をドアのそばに置き、予備のレインコートをかぶせた。",
+          ),
+        },
+        {
+          ...dispatch,
+          text: line("Write a dispatch for the clinic.", "診療所に渡す連絡を書く。"),
+          reply: line(
+            "Iman copies the three words from the last radio log: ‘Road. Water. Morning.’",
+            "イマンは最後の無線記録から三つの言葉を写す。「道路、水、朝」",
+          ),
+        },
+      ],
+    };
+  }
   if (day === 3 && task.room === "hall" && !power.it) {
     const [result, cart, dispatch] = task.choices;
     return {

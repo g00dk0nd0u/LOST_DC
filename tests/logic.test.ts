@@ -558,6 +558,11 @@ it("keeps story records available without restarting IT or implying a live radio
   expect(
     taskWithPower(chapters[6].tasks[1], 6, power).choices[2].text[0],
   ).toContain("runner");
+  const copy = taskWithPower(chapters[3].tasks[1], 3, power, true);
+  expect(copy.scene[0]).toContain("lounge table");
+  expect(copy.choices.map(({ flag }) => flag)).toEqual(
+    chapters[3].tasks[1].choices.map(({ flag }) => flag),
+  );
 });
 
 it("changes campus patrols after the third chapter and keeps unrelated floors out of pursuit", async () => {

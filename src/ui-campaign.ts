@@ -25,11 +25,16 @@ type Present = {
 export const words = (text: Line, lang: Language) =>
   text[lang === "ja" ? 1 : 0];
 
-export function presentTask(ui: Present, current: Task) {
+export function presentTask(ui: Present, current: Task, loungeCopy = false) {
   const { state, lang, panel, persist, root, close, cue } = ui;
   const w = (text: Line) => words(text, lang);
   const chapter = w(chapters[state.campaign.day].title);
-  const task = taskWithPower(current, state.campaign.day, facility(state));
+  const task = taskWithPower(
+    current,
+    state.campaign.day,
+    facility(state),
+    loungeCopy,
+  );
   const art = campaignCast[task.speaker];
   const picture = art ? `<img src="${portrait(art)}" alt="">` : "";
   const scene = (narration: Line) =>
@@ -54,7 +59,7 @@ export function presentTask(ui: Present, current: Task) {
         close();
         return;
       }
-      const result = takeChoice(state, index);
+      const result = takeChoice(state, index, loungeCopy);
       if (!result) return;
       cue();
       persist();
