@@ -1,6 +1,6 @@
 import type { Cue } from "./chase";
 
-import { score, type Mood } from "../data/score";
+import { arrange, score, type Mood } from "../data/score";
 
 const effects: Record<
   Cue,
@@ -56,6 +56,8 @@ export class Audio {
   bgm = 0.8;
   sfx = 0.8;
   private nextBeat = 0;
+  private paused = true;
+  private requestedMood: Mood = "explore";
   private beat = 0;
   private mood: Mood = "explore";
   muted = true;
@@ -100,6 +102,7 @@ export class Audio {
         filter.Q.value = 0.5;
         rain.connect(filter).connect(this.ambience);
         rain.start();
+        window.setInterval(() => this.schedule(), 35);
       }
       this.setLevel(this.volume);
       if (!this.running) await this.context.resume();
@@ -172,37 +175,29 @@ export class Audio {
       this.ambientKind = weather;
       this.ambience.gain.setTargetAtTime(weather ? 0.15 : 0, now, 0.3);
     }
-    if (paused) {
-      this.nextBeat = now + 0.08;
+    this.paused = paused;
+    this.requestedMood = mood;
+  }
+  private schedule() {
+    if (this.muted || this.context?.state !== "running") return;
+    const now = this.context.currentTime;
+    if (this.paused || document.hidden) {
+      this.nextBeat = now + .08;
       return;
     }
-    if (this.mood !== mood) {
-      this.mood = mood;
-      this.nextBeat = now;
+    if (this.mood !== this.requestedMood) {
+      this.mood = this.requestedMood;
+      this.nextBeat = Math.max(now, Math.min(this.nextBeat, now + .065));
       this.beat = 0;
     }
-    if (now + 0.04 < this.nextBeat) return;
-    const phrase = score[mood];
-    const time = Math.max(now, this.nextBeat);
-    const step = this.beat % phrase.melody.length;
-    const note = phrase.melody[step];
-    const bass = phrase.bass[Math.floor(step / 4) % phrase.bass.length];
-    this.tone(note, time, phrase.beat * 0.88, "triangle", 0.1, true);
-    if (step % 4 === 0) {
-      this.tone(bass, time, phrase.beat * 2.2, "sine", 0.17, true);
-      this.tone(
-        bass + 12 + phrase.chord,
-        time + 0.02,
-        phrase.beat * 2.8,
-        "triangle",
-        0.042,
-        true,
-      );
-    } else if (step % 4 === 2)
-      this.tone(bass + 12, time, phrase.beat * 0.7, "sine", 0.085, true);
-    if ("pulse" in phrase && step % 2 === 1)
-      this.tone(step % 4 === 3 ? 39 : 34, time, 0.045, "square", 0.033, true);
-    this.nextBeat = time + phrase.beat;
-    this.beat++;
+    const interval = score[this.mood].beat;
+    if (this.nextBeat < now - interval*2) this.nextBeat = now;
+    while (this.nextBeat < now + .12) {
+      const time = Math.max(now, this.nextBeat);
+      for (const note of arrange(this.mood,this.beat))
+        this.tone(note.note, time + note.delay*interval, note.length*interval, note.wave, note.gain, true);
+      this.nextBeat = time + interval;
+      this.beat++;
+    }
   }
 }

@@ -1,3 +1,4 @@
+import { ArrayField } from "./array-field";
 import { finish, decorateLandmarks } from "./finishes";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -160,6 +161,7 @@ export class View {
   private tone = "";
   private readonly rain: Rain;
   private readonly guests = new Map<string, Figure>();
+  private readonly field = new ArrayField();
   private readonly beacon = new T.Sprite(flag("◆"));
   private first = true;
   private age = 0;
@@ -172,7 +174,7 @@ export class View {
     canvas.after(rainCanvas);
     this.rain = new Rain(rainCanvas);
     this.beacon.scale.set(0.9, 0.9, 1);
-    this.scene.add(this.beacon);
+    this.scene.add(this.beacon, this.field);
     this.renderer = new T.WebGLRenderer({
       canvas,
       antialias: false,
@@ -1012,6 +1014,7 @@ export class View {
     );
     this.camera.lookAt(this.target);
     const area = areaAt(s.x, s.z);
+    this.field.update(area === "lower" && s.campaign.day === 7, s.x, this.age, reduced);
     this.rain.draw(
       this.age,
       area === "yard" || roomAt(s.x, s.z)?.id === "terrace",

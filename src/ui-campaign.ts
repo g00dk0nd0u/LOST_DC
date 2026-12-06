@@ -8,7 +8,7 @@ import {
 import { chooseEnding, options, takeChoice } from "./game/campaign";
 import type { State } from "./game/state";
 import { campaignCast } from "./data/campaign-cast";
-import { portrait } from "./render/assets";
+import { canvas, portrait } from "./render/assets";
 import type { Language } from "./i18n";
 
 type Present = {
@@ -66,6 +66,34 @@ export function presentTask(ui: Present, task: Task) {
   });
 }
 
+function epilogueArt(ending: Ending) {
+  const colors: Record<Ending, [string,string,string]> = {
+    convoy:["#343651","#d08d6b","#eac9a1"],
+    air:["#344863","#829faf","#f0c8a3"],
+    restart:["#3f4356","#839689","#ebe5ac"],
+    listen:["#2c284b","#8470a4","#afdac2"],
+    partial:["#34364d","#776b83","#bd8c90"],
+  };
+  const [dark, mid, light] = colors[ending];
+  const c=canvas(176,36),p=c.getContext("2d")!;
+  const box=(x:number,y:number,w:number,h:number,color:string)=>{p.fillStyle=color;p.fillRect(x,y,w,h);};
+  box(0,0,176,36,dark);
+  box(0,24,176,12,mid);
+  for (let i=0;i<11;i++) {
+    const x=i*16, top=12+Math.round(Math.sin(i*.76)*7);
+    box(x,top,16,24-top,mid);
+    box(x,top-1,16,1,light);
+  }
+  const centers: Record<Ending,number[]> = {convoy:[18,55,91],air:[92],restart:[45,75,105,135],listen:[74,101],partial:[17,60]};
+  for (const x of centers[ending]) {
+    box(x,25,13,5,dark);
+    box(x+(ending === "air" ? 5 : 10),25,4,2,light);
+    if (ending === "air") box(x-8,22,25,1,light);
+    if (ending === "listen") box(x+3,19,5,3,light);
+  }
+  return c.toDataURL();
+}
+
 export function presentEnding(ui: Present, ending: Ending) {
   const { lang, panel, root, close } = ui;
   const w = (text: Line) => words(text, lang);
@@ -73,7 +101,7 @@ export function presentEnding(ui: Present, ending: Ending) {
   panel(
     w(result.title),
     lang === "ja" ? "終幕" : "EPILOGUE",
-    `<p class="lead">${w(result.scene)}</p>
+    `<img class="epilogue-art" src="${epilogueArt(ending)}" alt=""><p class="lead">${w(result.scene)}</p>
     <p class="muted">${lang === "ja" ? "企画・シナリオ・ビジュアル・音楽　LOST_DC" : "Story, artwork and music by the LOST_DC project"}</p>
     <button id="campaign-continue" class="primary">${lang === "ja" ? "もう少しここにいる" : "Stay a little longer"}</button>`,
   );

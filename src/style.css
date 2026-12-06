@@ -1053,3 +1053,30 @@ html[lang="ja"] .overline {
   flex: none;
 }
 .campaign-scene p { margin-top: 0; }
+
+.signals {
+  position: relative;
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  width: min(230px, 90%);
+  margin: 0 auto 14px;
+  background: #141e30;
+  border: 3px double #6ca99c;
+}
+.signals.handheld {
+  border: 6px solid #8d6893;
+  border-radius: 4px 4px 12px 4px;
+  background: #344746;
+}
+.signals i { height: 12px; background: #213c4d; }
+.signals.handheld i { background: #556b54; }
+.signals i.pulse { animation: signal 1.6s steps(2,end) infinite; background: #a3e7be; }
+.signals i:nth-child(3n) { animation-delay: -.45s; }
+.signals i:nth-child(5n) { animation-delay: -.9s; }
+.signals[data-step="2"] i:nth-child(7n) { background: #606996; }
+@keyframes signal { 65% { opacity: .45; } }
+.reduce-motion .signals i, .reduce-motion .signals i.pulse { animation: none; }
+@media (prefers-reduced-motion: reduce) { .signals i, .signals i.pulse { animation: none; } }
+.epilogue-art { width: 100%; height: auto; max-height: 100px; object-fit: cover; image-rendering: pixelated; }

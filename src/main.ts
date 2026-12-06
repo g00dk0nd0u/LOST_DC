@@ -1,3 +1,4 @@
+import { experiment } from "./ui-experiment";
 import { facility } from "./game/facility";
 import { finishEnding } from "./game/campaign";
 import "./style.css";
@@ -408,7 +409,20 @@ function campaignAction() {
   if (task && near(taskPoint(task.room), 1.7))
     return {
       label: localized("CONTINUE STORY", "物語を進める"),
-      run: () => presentTask(campaignUi(), task),
+      run: () => {
+        const kind = c.day === 5 && task.room === "bench" ? "handheld"
+          : c.day === 7 && task.room === "isolation" ? "array" : null;
+        if (!kind || c.flags.includes(kind === "array" ? "array-seen" : "console-seen")) {
+          presentTask(campaignUi(), task);
+          return;
+        }
+        const ui = campaignUi();
+        experiment(kind, language, ui.panel, modalRoot, index => audio.effect(index === 2 ? "link" : "dialogue"), () => {
+          mark(c, kind === "array" ? "array-seen" : "console-seen");
+          persist();
+          presentTask(ui, task);
+        });
+      },
     };
   if (!c.finished && c.ending && near(taskPoint(endings[c.ending].room), 1.7))
     return {
