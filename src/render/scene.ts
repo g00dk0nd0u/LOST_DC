@@ -1,3 +1,4 @@
+import { finish, decorateLandmarks } from "./finishes";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
@@ -192,6 +193,7 @@ export class View {
     furniture(this.box.bind(this), this.decal.bind(this), props);
     this.buildOutside();
     this.buildCampusDetails();
+    decorateLandmarks(this.box.bind(this), this.decal.bind(this));
     this.flushBoxes();
     this.flushDecorations();
     const art = [playerArt, ...actors, ...cast.map((e) => enemyArt[e.id])];
@@ -402,7 +404,7 @@ export class View {
         geometry,
         this.surfaces.attach(
           new T.MeshLambertMaterial({
-            map: floorTexture(
+            map: finish(id) ?? floorTexture(
               id.startsWith("corridor") || id === "yard"
                 ? "corridor"
                 : id === "terrace"
@@ -887,7 +889,7 @@ export class View {
     const frame = surprise
       ? 5
       : speed > 0.12
-        ? (running ? 3 : 1) + (Math.floor(this.age * (running ? 12 : 7)) % 2)
+        ? (running ? [3, 8, 4, 9] : [1, 6, 2, 7])[Math.floor(this.age * (running ? 14 : 9)) % 4]
         : Math.floor(this.age * 1.6) % 5 === 4
           ? 2
           : 0;
