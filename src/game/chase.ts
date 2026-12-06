@@ -1,4 +1,5 @@
 import { isFriendly } from "./party";
+import { isDogSnack } from "./items";
 import { elevation } from "../data/campus";
 import {
   center,
@@ -397,12 +398,14 @@ function search(e: Enemy, c: Chase, s: State, dt: number, safe: boolean) {
   }
 }
 
-export function distractDog(c: Chase, s: State) {
+export function distractDog(c: Chase, s: State, preference?: string) {
   const dog = c.enemies.find((e) => e.spec.id === "dog")!;
-  const item = s.inventory.indexOf("Half a rice cracker");
+  const item = s.inventory.findIndex((name) => isDogSnack(name) && (!preference || name === preference));
   if (item < 0 || gap(s, dog) > 5.8 || !clearLine(s, dog, c.obstacles))
     return false;
-  s.inventory.splice(item, 1);
+  const [snack] = s.inventory.splice(item, 1);
+  if (s.campaign.day > 1 && snack === "Mugi's biscuit" && !s.campaign.flags.includes("mugi-friend"))
+    s.campaign.flags.push("mugi-friend");
   dog.distracted = SIM.distractionSeconds;
   dog.mode = "wander";
   dog.attention = 0;

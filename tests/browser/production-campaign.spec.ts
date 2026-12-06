@@ -153,8 +153,14 @@ test("production campaign uses ordinary movement and saves all five earned endin
     await btn("End the shift").tap();
     await btn("Begin Day 2").tap();
     console.info("Production route: Day 2");
+    await expect(p.locator("#party-members")).toHaveText("Eli · Ren · Mara");
+    await p.reload();
+    await continueFromTitle(p);
+    await expect(p.locator("#world")).toHaveAttribute("data-party-size", "3");
     await scene(p, "carport", 0, "Campus Yard");
     await scene(p, "battery", 0, "Second Floor");
+    await expect(p.locator("#location")).toContainText("2F");
+    await expect(p.locator("#party-members")).toHaveText("Eli");
     await travel(p, "stores", "Second Floor");
     // The optional supplies interaction remains available after wrapping up a day.
     await interact(p, /SHARE SUPPLIES/);
@@ -162,6 +168,7 @@ test("production campaign uses ordinary movement and saves all five earned endin
     await interact(p, /NEXT DAY/);
     console.info("Production route: Day 3");
     await scene(p, "roadside", 0, "Campus Yard");
+    await expect(p.locator("#party-members")).toHaveText("Jun · Arai · Eli");
     await expect(p.locator("#objective")).toContainText("meet Iman in the Staff Lounge");
     await travel(p, "lounge");
     await interact(p, /CONTINUE STORY/);
@@ -217,7 +224,7 @@ test("production campaign uses ordinary movement and saves all five earned endin
       await expect(q.locator("#objective")).toContainText("Campaign complete");
       await expect(q.locator("#interact")).not.toContainText("EPILOGUE");
       await q.getByRole("button", { name: "Pause game" }).tap();
-      await expect(q.locator("#build-id")).toContainText("M2.1");
+      await expect(q.locator("#build-id")).toContainText("M2.2");
       await q.getByRole("button", { name: "Revisit the ending" }).tap();
       await expect(q.getByRole("heading", { name: title })).toBeVisible();
 
@@ -394,6 +401,79 @@ test("a failed ambience fetch retries at the same level after cooldown", async (
     await expect.poll(() => attempts, { timeout: 7000 }).toBe(2);
     await p.waitForTimeout(300);
     expect(attempts).toBe(2);
+  } finally {
+    await context.close();
+  }
+});
+
+test("finds a first-aid kit in the workshop and uses it from Pack", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const p = await context.newPage();
+    await p.addInitScript(() => {
+      if (localStorage.getItem("last-shift.save.v4")) return;
+      localStorage.setItem("last-shift.save.v3", JSON.stringify({
+        version: 3, difficulty: "story", x: 71, z: 13, stage: 4,
+        elapsed: 100, checkpointTime: 0, fuel: 70, relay: true, captures: 0,
+        hp: 49, stamina: 100, battery: 35, night: false, trust: 2,
+        recovered: true, nvUsed: false, choice: "neighbors", found: [], inventory: [], history: [],
+        campaign: { day: 2, beat: 1, ending: null, finished: false, flags: [], food: 85, fatigue: 0 },
+      }));
+    });
+    await p.goto(base);
+    await continueFromTitle(p);
+    await expect(p.locator("#party-members")).toHaveText("Eli · Iman · Ren");
+    await p.locator("#inventory").tap();
+    await p.getByRole("button", { name: "First-aid cabinet" }).tap();
+    await p.locator("#take-discovery").tap();
+    await expect(p.locator("#rpg-event")).toContainText("Found · Pocket first aid");
+    await p.locator("#inventory").tap();
+    await p.locator(".pack-list li").filter({ hasText: "Pocket first aid" }).getByRole("button", { name: "Use" }).tap();
+    await expect(p.locator("#hp")).toHaveText("77");
+    await p.reload();
+    await continueFromTitle(p);
+    await expect(p.locator("#hp")).toHaveText("77");
+    await expect(p.locator("#party-members")).toHaveText("Eli · Iman · Ren");
+    await p.locator("#inventory").tap();
+    await expect(p.getByRole("button", { name: "First-aid cabinet" })).toHaveCount(0);
+    await expect(p.locator(".pack-list")).not.toContainText("Pocket first aid");
+  } finally {
+    await context.close();
+  }
+});
+
+test("the party clears pursuit by following the player into Reception", async ({ browser }) => {
+  const context = await browser.newContext(input);
+  try {
+    const p = await context.newPage();
+    await p.addInitScript(() => {
+      localStorage.setItem("last-shift.save.v3", JSON.stringify({
+        version: 3, difficulty: "story", x: 5.91, z: 11.0, stage: 2,
+        elapsed: 55, checkpointTime: 0, fuel: 71.1, relay: true, captures: 0,
+        hp: 93, stamina: 100, battery: 80, night: false, trust: 2,
+        recovered: false, nvUsed: false, choice: "", found: ["reception"], inventory: [], history: [],
+        campaign: { day: 1, beat: 0, ending: null, finished: false, flags: [], food: 100, fatigue: 0 },
+      }));
+    });
+    await p.goto(base);
+    await continueFromTitle(p);
+    await expect(p.locator("#world")).toHaveAttribute("data-party-size", "2");
+    await expect(p.locator("#alert")).toContainText("RUN", { timeout: 22_000 });
+    const touch = await context.newCDPSession(p);
+    const stick = (await p.locator("#stick").boundingBox())!;
+    const x = stick.x + stick.width / 2, y = stick.y + stick.height / 2;
+    try {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ id: 1, x, y }] });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ id: 1, x: x + 25, y: y - 25 }] });
+      await expect(p.locator("#location")).toHaveText("RECEPTION", { timeout: 3500 });
+      await p.waitForTimeout(900);
+    } finally {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await touch.detach();
+    }
+    await expect(p.locator("#rpg-event")).toContainText("Everybody made it");
+    await expect(p.locator("#party-members")).toHaveText("Iman · Ren");
+    await expect(p.getByRole("heading", { name: "Tagged!" })).toHaveCount(0);
   } finally {
     await context.close();
   }

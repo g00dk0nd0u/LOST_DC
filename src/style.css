@@ -1212,3 +1212,25 @@ html[lang="ja"] .overline {
   .party-members { top: initial; bottom: 111px; right: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { #rpg-event { transition: none; } }
+
+.pack-list img, .found-item img {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+.pack-list li { padding-block: 3px; }
+.pack-list div { min-width: 0; flex: 1; }
+.pack-list small, .found-item small { display: block; font-size: 11px; color: #decbcb; }
+.pack-list button { min-height: 42px; }
+.pack-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.pack-actions button { min-height: 44px; }
+.found-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  margin-bottom: 10px;
+  background: #261e39;
+  border: 1px solid #a58379;
+}

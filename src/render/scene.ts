@@ -1195,6 +1195,7 @@ export class View {
       const pose = follower ?? shot?.staff[a.id];
       const f = this.people[i];
       f.mark!.visible = false;
+      f.sprite.material.opacity = follower?.leaving ? Math.min(1, follower.leaving / .4) : 1;
       if (follower && (follower.joined > 0 || c.escaped > 1.9)) this.markAt(f, follower, 3);
       this.paint(
         f,
@@ -1371,6 +1372,7 @@ export class View {
     // Allied figures reuse the enemy slot and no longer emit a detection beam.
     f.sprite.visible = f.shadow.visible = e.active || friendly || Boolean(follower);
     f.mark!.visible = false;
+    f.sprite.material.opacity = follower?.leaving ? Math.min(1, follower.leaving / .4) : 1;
     if (!f.sprite.visible) return;
     const pose = follower || e;
     const tempo = e.spec.id === "thief" ? .75 : e.spec.id === "punk" ? 1.18 : 1;

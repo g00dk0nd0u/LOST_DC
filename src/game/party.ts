@@ -39,6 +39,7 @@ export type PartyPose = Point & {
   speed: number;
   running: boolean;
   joined: number;
+  leaving: number;
 };
 type Follower = PartyPose & { along: number; stuck: number };
 const spacing = 1.04;
@@ -49,9 +50,10 @@ const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 export class Party {
   private marks: Mark[] = [];
   private followers: Follower[] = [];
+  private departed: Follower[] = [];
   private district?: number;
   private distance = 0;
-  get poses(): readonly PartyPose[] { return this.followers; }
+  get poses(): readonly PartyPose[] { return this.departed.length ? [...this.followers, ...this.departed] : this.followers; }
   get travelled() { return this.distance; }
 
   reset(player: Point, ids: readonly CompanionId[], heading = 0, obstacles: readonly Rect[] = []) {
@@ -71,16 +73,22 @@ export class Party {
     }
     this.marks = [...trail.reverse(), { x: player.x, z: player.z, along: 0, heading, running: false }];
     this.followers = [];
+    this.departed = [];
     this.setMembers(ids, false);
   }
 
   setMembers(ids: readonly CompanionId[], animate = true) {
     if (!this.marks.length) return;
+    this.departed = this.departed.filter((f) => !ids.includes(f.id));
+    if (animate) {
+      this.departed.push(...this.followers.filter((f) => !ids.includes(f.id))
+        .map((f) => ({ ...f, speed: 0, joined: 0, leaving: .56 })));
+    }
     this.followers = ids.map((id, index) => {
       const old = this.followers.find((member) => member.id === id);
       if (old) return old;
       const at = this.sample(this.distance - spacing * (index + 1));
-      return { ...at, id, stuck: 0, speed: 0, joined: animate ? .85 : 0 };
+      return { ...at, id, stuck: 0, speed: 0, joined: animate ? .85 : 0, leaving: 0 };
     });
   }
 
@@ -112,6 +120,9 @@ export class Party {
       this.marks.push({ x: player.x, z: player.z, along: this.distance, heading, running });
       while (this.marks[1].along < this.distance - retention) this.marks.shift();
     }
+    for (const f of this.departed) f.leaving -= dt;
+    if (this.departed.some((f) => f.leaving <= 0))
+      this.departed = this.departed.filter((f) => f.leaving > 0);
     let preceding = this.distance;
     for (const f of this.followers) {
       f.joined = Math.max(0, f.joined - dt);

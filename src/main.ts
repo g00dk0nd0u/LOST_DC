@@ -1,3 +1,6 @@
+import { discoveries, items, knownItem } from "./data/items";
+import { itemIcon } from "./render/item-icons";
+import { isDogSnack, useItem } from "./game/items";
 import { companions, type CompanionId } from "./data/companions";
 import { Party, enemyCompanion, isFriendly, storyParty } from "./game/party";
 declare const __BUILD_ID__: string;
@@ -8,7 +11,7 @@ import "./style.css";
 import { View, type Motion } from "./render/scene";
 import { Opening, introPoster } from "./render/intro";
 import type { Track } from "./data/score";
-import { portrait } from "./render/assets";
+import { enemyArt, portrait } from "./render/assets";
 import {
   rooms,
   actors,
@@ -161,6 +164,7 @@ function rpgEvent(text: string, kind: "item" | "party" | "relief" | "talk") {
   const box = $("#rpg-event");
   box.textContent = text;
   box.dataset.kind = kind;
+  if (kind !== "talk") view.reaction(kind === "item" ? "item" : "pleased");
   box.classList.remove("show");
   requestAnimationFrame(() => box.classList.add("show"));
   clearTimeout(eventTimer);
@@ -371,7 +375,9 @@ function talk(c: Conversation) {
   clearInterval(textTimer);
   resetInput();
   const a = actors.find((a) => a.id === c.speaker);
-  const pic = a ? portrait(a, chase.contact) : "";
+  const pic = a ? portrait(a, chase.contact ? "startled" :
+    state.inventory.includes("Paper crane") && a.id === "mara" || state.recovered && a.id === "eli" ? "pleased" :
+    state.hp < 32 ? "tired" : "neutral") : "";
   audio.effect("dialogue");
   modalRoot.innerHTML = `<div class="dialogue-scrim"><section class="dialogue" role="dialog" aria-modal="true" aria-label="${a?.name || "The blackout"}"><div class="dialogue-top">${a ? `<img class="portrait" src="${pic}" alt="${localized(`Portrait of ${a.name}`, `${t(a.name)}の肖像`)}">` : '<span class="opening-mark">ϟ</span>'}<div><span class="overline">${c.eyebrow}</span><h2>${a?.name || "When the valley went quiet."}</h2><small>${a?.role || "DAY 1 — THE BLACKOUT"}</small></div><button class="skip" aria-label="Show full text">»</button></div><p class="dialogue-text"></p><div class="choices"></div><div class="dialogue-foot">${a ? `“${t(a.line)}”` : "An original story. A fictional facility."}<span>TIME IS PAUSED</span></div></section></div>`;
   const textEl = $(".dialogue-text");
@@ -554,6 +560,12 @@ function openCare() {
         provisions(state, b.dataset.care as "meal" | "rest" | "bath");
         advance(state, 5, false, false);
         audio.effect("recover");
+        rpgEvent(
+          b.dataset.care === "bath" ? localized("Warmth returns to your hands.", "手に温かさが戻った。") :
+            b.dataset.care === "meal" ? localized("Eli insists this counts as dinner.", "エリはこれで夕食だと言い張っている。") :
+            localized("For a moment, the rain is all you hear.", "ひととき、聞こえるのは雨だけだった。"),
+          "relief",
+        );
         persist();
         close();
       }),
@@ -649,12 +661,65 @@ function canUseLanding(label: string) {
       ? state.campaign.day >= 5
       : true;
 }
+function roomDiscoveries() {
+  const room = roomAt(state.x, state.z)?.id;
+  return discoveries.filter((entry) =>
+    entry.room === room && !state.campaign.flags.includes(`found-${entry.id}`));
+}
+function inspectDiscovery(entry: (typeof discoveries)[number]) {
+  const title = words(entry.label, language);
+  const item = items[entry.item];
+  panel(title, localized("A small discovery", "小さな発見"), `
+    <p>${words(entry.scene, language)}</p>
+    <div class="found-item"><img alt="" src="${itemIcon(entry.item)}">
+      <div><strong>${words(item.name, language)}</strong><small>${words(item.detail, language)}</small></div>
+    </div>
+    <button id="take-discovery" class="primary">${localized("Take it", "持っていく")}</button>`);
+  $("#take-discovery").onclick = () => {
+    const flag = `found-${entry.id}`;
+    if (!state.campaign.flags.includes(flag)) {
+      mark(state.campaign, flag);
+      state.inventory.push(entry.item);
+      state.history.push(`${entry.label[0]}: ${entry.scene[0]}`);
+      audio.effect(entry.id === "vending" ? "vending" : "item");
+      rpgEvent(localized(`Found · ${item.name[0]}`, `入手 · ${item.name[1]}`), "item");
+      persist();
+    }
+    close();
+  };
+}
+function companionTalk(id: CompanionId) {
+  const art = actors.find((a) => a.id === id) ??
+    enemyArt[id === "jun" ? "punk" : id === "arai" ? "shopper" : "dog"];
+  const remark = companions[id].remark;
+  panel(companionText(id), localized("Walking together", "道すがら"), `
+    <div class="campaign-scene"><img class="portrait" alt="" src="${portrait(art, "pleased")}">
+    <p>${words(remark, language)}</p></div>
+    <button id="companion-continue" class="primary">${localized("Keep walking", "歩き続ける")}</button>`);
+  audio.effect("dialogue");
+  $("#companion-continue").onclick = () => {
+    const note = companionText(id) + ": " + words(remark, language);
+    if (!state.history.includes(note)) state.history.push(note);
+    rpgEvent(companionText(id), "relief");
+    close();
+    persist();
+  };
+}
+function talkWithVisitor(id: "grandpa" | "thief") {
+  const koga = id === "grandpa";
+  const name = koga ? localized("Mr. Koga", "古賀さん") : localized("Cart Collector", "台車の男");
+  panel(name, localized("A moment to talk", "少し立ち話"), `
+    <div class="campaign-scene"><img class="portrait" alt="" src="${portrait(enemyArt[id], "pleased")}">
+      <p>${koga ? localized("The flashlight stays pointed at the pavement. ‘My hearing’s fine. I just wanted someone to answer.’", "懐中電灯は地面を向いたままだ。「耳は悪くない。返事が聞きたかっただけだ」") :
+        localized("‘I wanted one trolley. Funny how quickly that sounded like a crime.’ He leaves the handle facing you.", "「台車が一台ほしかっただけだ。あっという間に犯罪みたいになったな」取っ手をこちらへ向けてくれた。")}</p></div>`);
+  audio.effect("dialogue");
+}
 function action() {
   const door = doors.find(
     (d) =>
       Math.hypot(doorCenter(d).x - state.x, doorCenter(d).z - state.z) < 1.55,
   );
-  const staff = actors.find((a) => near(a, 2.45));
+  const staff = actors.find((a) => !state.party.includes(a.id as CompanionId) && near(a, 2.45));
   const stair = stairs.find((s) => canUseLanding(s.label) && near(s, 1.1));
   if (stair)
     return {
@@ -723,13 +788,33 @@ function action() {
       ),
       run: () => talk(conversation(staff.id, state.stage)),
     };
+  if (!chase.contact) {
+    const friendly = chase.enemies.find((e) => {
+      const id = enemyCompanion[e.spec.id];
+      return isFriendly(state, e.spec.id) && (!id || !activeMembers().includes(id)) && near(e, 1.55);
+    });
+    if (friendly) {
+      const id = friendly.spec.id;
+      const companion = enemyCompanion[id];
+      if (companion) return {
+        label: localized(`TALK · ${companionText(companion).toUpperCase()}`, `${companionText(companion)}と話す`),
+        run: () => companionTalk(companion),
+      };
+      if (id === "grandpa" || id === "thief") return {
+        label: id === "grandpa" ? localized("TALK · KOGA", "古賀と話す") : localized("TALK · COLLECTOR", "台車の男と話す"),
+        run: () => talkWithVisitor(id),
+      };
+    }
+    const discovery = roomDiscoveries().find(({point: [x,z]}) => near({x,z}, 1.5));
+    if (discovery) return { label: localized("INSPECT", "調べる"), run: () => inspectDiscovery(discovery) };
+  }
   if (door)
     return {
       label: chase.doors[door.id] ? "OPEN DOOR" : "SHUT DOOR",
       run: () => useDoor(door.id),
     };
   const dog = chase.enemies.find((e) => e.spec.id === "dog")!;
-  if (state.inventory.includes("Half a rice cracker") && near(dog, 5.79))
+  if (!isFriendly(state, "dog") && state.inventory.some(isDogSnack) && near(dog, 5.79))
     return { label: "OFFER SNACK", run: offerSnack };
   return {
     label: "LOOK",
@@ -751,8 +836,12 @@ function useDoor(id: string) {
     chase.doors[id] ? "Door shut. It opens again in a moment." : "Door open.",
   );
 }
-function offerSnack() {
-  if (!distractDog(chase, state)) {
+function offerSnack(preference?: string) {
+  if (isFriendly(state, "dog")) {
+    notify(localized("Mugi is already on your side.", "ムギはもう味方だ。"));
+    return;
+  }
+  if (!distractDog(chase, state, preference)) {
     notify("Mugi has to be close enough to notice the cracker.");
     return;
   }
@@ -1025,23 +1114,57 @@ $("#journal").onclick = () => {
     h.append(p);
   }
 };
-$("#inventory").onclick = () => {
+function openPack() {
   if (chase.contact) {
     offerSnack();
     return;
   }
-  panel(
-    "What you carry.",
-    "PACK",
-    `<ul class="pack-list">${state.inventory.map((item, i) => `<li><span>${["▣", "◉", "✦", "◆"][i % 4]}</span>${item}</li>`).join("")}</ul>${state.inventory.includes("Half a rice cracker") ? '<button id="snack" class="primary">Offer Mugi a cracker</button><p>The dog needs to be nearby. Give him a moment to chew.</p>' : ""}`,
-  );
-  const snack = modalRoot.querySelector<HTMLButtonElement>("#snack");
-  if (snack)
-    snack.onclick = () => {
-      offerSnack();
-      close();
+  const nearby = roomDiscoveries();
+  const walking = activeMembers();
+  panel("What you carry.", "PACK", `
+    <ul class="pack-list">${state.inventory.map((name, i) => {
+      const item = knownItem(name) ? items[name] : undefined;
+      const usable = item && item.kind !== "keepsake";
+      return `<li>${knownItem(name) ? `<img alt="" src="${itemIcon(name)}">` : "<span>▣</span>"}
+        <div><strong>${item ? words(item.name, language) : t(name)}</strong>
+        ${item ? `<small>${words(item.detail, language)}</small>` : ""}</div>
+        ${usable ? `<button data-use="${i}">${item.kind === "treat" ? localized("Offer", "渡す") : localized("Use", "使う")}</button>` : ""}</li>`;
+    }).join("")}</ul>
+    ${state.inventory.includes("Half a rice cracker") ? `<button id="snack">${localized("Offer Mugi a cracker", "ムギにせんべいを渡す")}</button>` : ""}
+    ${nearby.length ? `<h3>${localized("Look nearby", "周囲を調べる")}</h3>
+      <div class="pack-actions">${nearby.map((entry, i) => `<button data-discovery="${i}">${words(entry.label, language)}</button>`).join("")}</div>` : ""}
+    ${walking.length ? `<h3>${localized("Walking with you", "同行中")}</h3>
+      <div class="pack-actions">${walking.map((id, i) => `<button data-companion="${i}">${companionText(id)}</button>`).join("")}</div>` : ""}`);
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-use]").forEach((button) => {
+    button.onclick = () => {
+      const name = state.inventory[Number(button.dataset.use)];
+      if (!name || !knownItem(name)) return;
+      if (isDogSnack(name)) {
+        offerSnack(name);
+        close();
+        return;
+      }
+      if (useItem(state, name) === "used") {
+        const item = items[name];
+        close();
+        audio.effect(item.kind === "cell" ? "link" : "recover");
+        rpgEvent(localized(`Used · ${item.name[0]}`, `使用 · ${item.name[1]}`), "item");
+        persist();
+      } else {
+        button.textContent = localized("Already full", "満タン");
+      }
     };
-};
+  });
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-discovery]").forEach((button) => {
+    button.onclick = () => inspectDiscovery(nearby[Number(button.dataset.discovery)]);
+  });
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-companion]").forEach((button) => {
+    button.onclick = () => companionTalk(walking[Number(button.dataset.companion)]);
+  });
+  const snack = modalRoot.querySelector<HTMLButtonElement>("#snack");
+  if (snack) snack.onclick = () => { offerSnack("Half a rice cracker"); close(); };
+}
+$("#inventory").onclick = openPack;
 $("#encyclopedia").onclick = () => {
   if (chase.contact) return notify("Read the notes once you’re clear.");
   const entries = [

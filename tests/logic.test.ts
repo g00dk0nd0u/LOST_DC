@@ -635,3 +635,17 @@ it("migrates the seven-day save into a story roster and round-trips companion or
   expect(decode(JSON.stringify(migrated))?.party).toEqual(migrated.party);
   expect(decode(JSON.stringify({ ...migrated, party: ["jun", "jun"] }))).toBeNull();
 });
+
+it("uses a first-aid kit and cell once without consuming full resources", async () => {
+  const { useItem } = await import("../src/game/items");
+  const s = fresh();
+  s.hp = 51;
+  s.inventory.push("Pocket first aid", "Spare monocular cell");
+  expect(useItem(s, "Pocket first aid")).toBe("used");
+  expect(s.hp).toBe(79);
+  expect(useItem(s, "Pocket first aid")).toBe("unusable");
+  expect(useItem(s, "Spare monocular cell")).toBe("full");
+  s.battery = 30;
+  expect(useItem(s, "Spare monocular cell")).toBe("used");
+  expect(s.battery).toBe(75);
+});
