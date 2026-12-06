@@ -1,5 +1,5 @@
 import * as T from "three";
-import { solids, rayDistance, type Point, type Rect } from "../data/world";
+import { localSolids, rayDistance, type Point, type Rect } from "../data/world";
 import type { Flashlight } from "../game/chase";
 
 export type SurfaceLight = Flashlight & { strength: number; warm: number };
@@ -144,7 +144,7 @@ export class SurfaceLighting {
     const { origin, forward, cutoff, range, warm, strength } = lamp;
     const heading = Math.atan2(forward.z, forward.x);
     const half = Math.acos(cutoff);
-    const blockers = [...solids, ...extra].filter((r) =>
+    const blockers = [...localSolids(origin.x, origin.z), ...extra].filter((r) =>
       nearby(origin, range, r),
     );
     // Rays on both sides of each corner retain the hard, directional shadow.

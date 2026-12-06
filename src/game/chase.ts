@@ -1,3 +1,4 @@
+import { districtAt, local, restPoint, type District } from "../data/region";
 import { isFriendly } from "./party";
 import { isDogSnack } from "./items";
 import { elevation } from "../data/campus";
@@ -92,7 +93,7 @@ export type EnemyId = (typeof cast)[number]["id"];
 type Phase =
   "wander" | "suspicious" | "alert" | "pursuit" | "search" | "return";
 export type Enemy = Point & {
-  spec: (typeof cast)[number];
+  spec: Omit<(typeof cast)[number], "route"> & { route: readonly (readonly [number, number])[] };
   // Lamp heading is authoritative for both perception and the surface shader.
   heading: number;
   facing: number;
@@ -177,8 +178,14 @@ export function createChase(shield = 0): Chase {
   };
 }
 
-export const refuge = (p: Point) =>
-  (p.x >= 0 && p.x < 9.5 && (p.z > 13.55 || p.z < 8.45)) || p.x >= 64;
+export function refuge(p: Point) {
+  const district = districtAt(p.x, p.z);
+  if (district) {
+    const rest = restPoint(district);
+    return !district.patrol || Boolean(district.rest && gap(p, rest) < 3.5);
+  }
+  return (p.x >= 0 && p.x < 9.5 && (p.z > 13.55 || p.z < 8.45)) || p.x >= 64;
+}
 const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 export const threat = (e: Enemy) => e.mode === "pursuit" || e.mode === "search";
 export const region = (p: Point) => (p.x < 20 ? 0 : 1);
@@ -334,6 +341,7 @@ const loadingAisle = [
   [38.5, 6.3],
 ] as const;
 export function patrolRoute(e: Enemy, day: number) {
+  if (districtAt(e.x, e.z)) return e.spec.route;
   if (e.spec.id === "grandpa" && day >= 4) return gateRounds;
   if (e.spec.id === "punk" && day >= 4) return nightWatch;
   if (e.spec.id === "thief" && day === 3) return loadingAisle;
@@ -349,6 +357,19 @@ export function dawnPatrols(day: number, shield = 0) {
       next[0] - first[0],
       next[1] - first[1],
     );
+  }
+  return chase;
+}
+export function districtPatrol(district: District) {
+  const chase = createChase(1.8);
+  for (const enemy of chase.enemies) {
+    enemy.active = enemy.spec.id === district.patrol;
+    if (!enemy.active) continue;
+    const [start, stop, turn] = district.id === "annex"
+      ? [local(district, 21.5, 17), local(district, 15, 17), local(district, 15, 23)]
+      : [local(district, 22, 17), local(district, 13, 17), local(district, 13, 23)];
+    enemy.spec = { ...enemy.spec, route: [[start.x, start.z], [stop.x, stop.z], [turn.x, turn.z]] };
+    Object.assign(enemy, start, { heading: -Math.PI / 2, facing: -Math.PI / 2 });
   }
   return chase;
 }
@@ -439,9 +460,10 @@ export function tickChase(
   const floor = elevation(s.x, s.z);
   const safe = refuge(s) || s.stage === 0 || c.shield > 0;
   c.exposed = false;
+  const district = districtAt(s.x, s.z);
   for (const e of c.enemies) {
     e.speed = 0;
-    if (isFriendly(s, e.spec.id)) {
+    if (district ? e.spec.id !== district.patrol : isFriendly(s, e.spec.id)) {
       e.active = false;
       e.mode = "wander";
       continue;
