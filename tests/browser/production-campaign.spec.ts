@@ -52,16 +52,73 @@ async function interact(page: Page, label: RegExp) {
   await expect(page.locator("#interact")).toHaveText(label, { timeout: 21000 });
   await page.locator("#interact").tap();
 }
+async function fallBackFromHall(page: Page) {
+  const touch = await page.context().newCDPSession(page);
+  const stick = (await page.locator("#stick").boundingBox())!;
+  const run = (await page.locator("#sprint").boundingBox())!;
+  const x = stick.x + stick.width / 2;
+  const y = stick.y + stick.height / 2;
+  const center = { x, y, id: 1 };
+  const sprint = { x: run.x + run.width / 2, y: run.y + run.height / 2, id: 2 };
+  try {
+    // Step into line with the door, then run back into the central corridor.
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [center],
+    });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x - 32, y: y + 32, id: 1 }],
+    });
+    await page.waitForTimeout(330);
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: x - 32, y: y + 32, id: 1 }, sprint],
+    });
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x - 32, y: y - 32, id: 1 }, sprint],
+    });
+    await page.waitForTimeout(1080);
+  } finally {
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await touch.detach();
+  }
+  const door = page.getByRole("button", { name: /SHUT DOOR/ });
+  if (await door.isVisible()) {
+    await door.tap();
+    // Wait for the temporary closure to clear before trying the approach again.
+    await expect(door).toBeVisible({ timeout: 12000 });
+  }
+}
+async function reachHallStory(page: Page) {
+  const story = page.getByRole("button", { name: /CONTINUE STORY/ });
+  const snack = page.getByRole("button", { name: /OFFER SNACK/ });
+  const location = page.locator("#location");
+  const alert = page.locator("#alert");
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await story.isVisible()) return;
+    if (await snack.isVisible()) await snack.tap();
+    try {
+      await expect(story).toBeVisible({ timeout: 1800 });
+      return;
+    } catch {
+      const room = await location.textContent();
+      if (room === "DATA HALL" && (await alert.textContent())?.includes("RUN")) {
+        console.info("Production route: breaking contact at the Data Hall door");
+        await fallBackFromHall(page);
+      }
+      await travel(page, "hall");
+    }
+  }
+  await expect(story).toBeVisible();
+}
 async function scene(page: Page, room: string, choice: number, area?: string) {
   await travel(page, room, area);
-  if (room === "hall") {
-    const prompt = page.locator("#interact");
-    await expect(prompt).toHaveText(/CONTINUE STORY|OFFER SNACK/, {
-      timeout: 12000,
-    });
-    if ((await prompt.textContent())?.includes("OFFER SNACK"))
-      await prompt.tap();
-  }
+  if (room === "hall") await reachHallStory(page);
   await interact(page, /CONTINUE STORY/);
   for (
     let i = 0;
