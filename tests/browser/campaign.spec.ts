@@ -33,6 +33,10 @@ async function interact(p: Page, label: RegExp) {
   const button = p.locator("#interact");
   await expect(button).toHaveText(label);
   await button.tap();
+  // This accelerated narrative test deliberately shields the player. Advancing a
+  // chapter creates a fresh chase, so reapply the fixture after each dawn.
+  if (label.source === "NEXT DAY")
+    await p.evaluate(() => { (window as any).__game.chase.shield = 1200; });
 }
 async function task(
   p: Page,
@@ -127,6 +131,7 @@ test("touch campaign from blackout to two distinct endings", async ({
       .tap();
     await p.getByRole("button", { name: "End the shift" }).tap();
     await p.getByRole("button", { name: "Begin Day 2" }).tap();
+    await p.evaluate(() => { (window as any).__game.chase.shield = 1200; });
     await task(p, "carport", 0, "Campus Yard", 2);
     await task(p, "battery", 0, "Second Floor");
     await interact(p, /NEXT DAY/);
