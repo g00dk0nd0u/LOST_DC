@@ -47,6 +47,12 @@ import { furniture, sign } from "./props";
 import { SurfaceLighting, type SurfaceLight } from "./flashlights";
 
 export type Motion = { heading: number; speed: number; running: boolean };
+/** Framing for the offline opening render. Live gameplay follows the player. */
+export type CinematicShot = {
+  focus: Point;
+  staff: Partial<Record<(typeof actors)[number]["id"], Point & Motion>>;
+  flashlight?: boolean;
+};
 type Figure = {
   sprite: T.Sprite;
   shadow: T.Mesh;
@@ -1059,7 +1065,7 @@ export class View {
     this.scaleCooldown = 1.3;
     this.resize();
   }
-  draw(s: State, c: Chase, m: Motion, dt: number) {
+  draw(s: State, c: Chase, m: Motion, dt: number, shot?: CinematicShot) {
     this.needsFrame = false;
     const floor = elevation(s.x, s.z);
     if (floor !== this.activeFloor) {
@@ -1077,9 +1083,12 @@ export class View {
       this.target.set(s.x, elevation(s.x, s.z), s.z);
       this.first = false;
     }
-    const follow = 1 - Math.exp(-dt * 8);
-    this.target.x += (s.x - this.target.x) * follow;
-    this.target.z += (s.z - this.target.z) * follow;
+    if (shot) this.target.set(shot.focus.x, floor, shot.focus.z);
+    else {
+      const follow = 1 - Math.exp(-dt * 8);
+      this.target.x += (s.x - this.target.x) * follow;
+      this.target.z += (s.z - this.target.z) * follow;
+    }
     const zoom = 1 + (c.contact && !reduced ? 0.23 : 0);
     if (Math.abs(this.followZoom - zoom) > 0.001) {
       this.followZoom += (zoom - this.followZoom) * (1 - Math.exp(-dt * 4));
@@ -1158,16 +1167,17 @@ export class View {
         s.night ? "#cadeb8" : c.exposed ? "#ffd4a1" : "#eacdde",
       ),
     );
-    actors.forEach((a, i) =>
+    actors.forEach((a, i) => {
+      const pose = shot?.staff[a.id];
       this.paint(
         this.people[i],
-        a,
-        Math.atan2(s.x - a.x, s.z - a.z),
-        0,
-        false,
+        pose || a,
+        pose?.heading ?? Math.atan2(s.x - a.x, s.z - a.z),
+        pose?.speed ?? 0,
+        pose?.running ?? false,
         c.contact && Math.hypot(a.x - s.x, a.z - s.z) < 3,
-      ),
-    );
+      );
+    });
     const recompute = this.beamAge > 1 / 24;
     if (recompute) this.beamAge = 0;
     const lamps: SurfaceLight[] = [];
@@ -1205,7 +1215,7 @@ export class View {
         });
       }
     });
-    if (!s.night) {
+    if (!s.night && (!shot || shot.flashlight)) {
       lamps.push({
         origin: s,
         forward: direction(m.heading),

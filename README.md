@@ -14,7 +14,7 @@
 
 ## はじめかた
 
-1. イントロで **EN / JP** を押すと、表示と会話を切り替えられます。**ゲームを始める（Begin the last shift）** を押して出発します。
+1. **EN / JP** で表示と言語を切り替えられます。音声の有無を選んでオープニングを見るか、スキップしてタイトルの **はじめから（New Game）** を選びます。
 2. 受付（Reception）にいる **Mara** に近づき、右下の星ボタン **TALK** で話しかけます。
 3. 画面左上か **日誌（Journal）** で目的を確認します。データホールで中継タイルを拾い、補助電源室のイマンに届けましょう。
 
@@ -35,8 +35,10 @@
 
 第1章の終わりに **2日目を始める** を選べます。以前のセーブで第1章を終えている場合は、休憩室の星ボタンから続けられます。**日誌** では食料と疲労も確認できます。休憩室で食事や休憩を取りましょう。
 
-進行は自動保存されます。手動で保存するには、一時停止メニューの **Save progress** を選びます。続きから遊ぶときは、同じブラウザーでこのプレイURLを開いてください。
+進行は自動保存されます。手動で保存するには、一時停止メニューの **Save progress** を選びます。続きから遊ぶときは、同じブラウザーでプレイURLを開き、**続きから（Continue）** を選びます。
+
+[オープニング映像とオリジナルサウンドトラック](docs/m21/README.md)
 
 ## Quick start in English
 
-Play a seven-chapter narrative RPG set in a fictional data center in Kyushu during a blackout. Use **EN / JP** to change the interface and dialogue language. Choose **Begin the last shift**, then talk to **Mara** in Reception. Drag the left stick or tap the floor to move, tap the star to talk, and check **Journal** for your next objective. On a keyboard, use WASD or the arrow keys to move and E to interact. Progress saves in your browser.
+Play a seven-chapter narrative RPG set in a fictional data center in Kyushu during a blackout. Use **EN / JP** to change the interface and dialogue language. Watch or skip the opening, choose **New Game**, then talk to **Mara** in Reception. Drag the left stick or tap the floor to move, tap the star to talk, and check **Journal** for your next objective. On a keyboard, use WASD or the arrow keys to move and E to interact. Progress saves in your browser.

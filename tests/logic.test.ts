@@ -485,25 +485,13 @@ it("shed loads at 72 hours, exhaust finite reserves, and restore supply only on 
   expect(decode(JSON.stringify(s))).toBeNull();
 });
 
-it("uses full-length arrangements for the core score", async () => {
-  const { arrange, score, sections } = await import("../src/data/score");
-  for (const mood of [
-    "title",
-    "rain",
-    "explore",
-    "suspicion",
-    "pursuit",
-    "rest",
-    "ethan",
-    "lower",
-    "array",
-    "dawn",
-  ] as const) {
-    const length = sections(mood).length * score[mood].melody.length;
-    expect(length * score[mood].beat, mood).toBeGreaterThanOrEqual(27);
-    expect(arrange(mood, 0)).toEqual(arrange(mood, length));
-    expect(arrange(mood, 0)).not.toEqual(arrange(mood, 16));
-  }
+it("catalogues the sixteen mastered cues and the beat-matched pursuit suite", async () => {
+  const { soundtrack, sharesTempo } = await import("../src/data/score");
+  expect(Object.keys(soundtrack)).toHaveLength(16);
+  expect(new Set(Object.values(soundtrack)).size).toBe(16);
+  expect(sharesTempo("corridors", "watching")).toBe(true);
+  expect(sharesTempo("watching", "run")).toBe(true);
+  expect(sharesTempo("run", "light")).toBe(false);
 });
 
 it("keeps a delayed chapter at the next actual dawn and spends fuel only on the campus clock", async () => {

@@ -1,3 +1,4 @@
+import { startFresh, continueFromTitle } from "./title-controls";
 import { test, expect, type Page } from "@playwright/test";
 
 const sizes = [
@@ -9,7 +10,7 @@ const sizes = [
 ];
 async function begin(page: Page) {
   await page.goto("/?test=1");
-  await page.getByRole("button", { name: "Begin the last shift" }).tap();
+  await startFresh(page);
 }
 async function briefing(page: Page) {
   await page.getByRole("button", { name: /TALK · MARA/ }).tap();
@@ -115,6 +116,7 @@ for (const [width, height] of sizes)
       expect(await p.evaluate(() => (window as any).__game.state.hp)).toBe(100);
       await p.getByRole("button", { name: "Stay a little longer" }).tap();
       await p.reload();
+      await continueFromTitle(p);
       await expect(p.locator("#objective")).toContainText("Chapter complete");
       expect(await p.evaluate(() => (window as any).__game.state.choice)).toBe(
         "neighbors",
@@ -289,6 +291,7 @@ test("live discovery, regional escalation, escape and capture retry", async ({
       hp: 82,
     });
     await p.reload();
+    await continueFromTitle(p);
     await expect(p.locator("#objective")).toContainText("Return to Mara");
     expect(errors).toEqual([]);
   } finally {
@@ -308,12 +311,13 @@ test("an enabled-audio save wakes on the first trusted touch after resuming", as
     const p = await context.newPage();
     const running = () => p.evaluate(() => (window as any).__game.audioRunning);
     await p.goto("/?test=1");
+    await p.locator("#title-settings").tap();
     await p.locator("#opening-sound").tap();
+    await p.locator("#title-settings-done").tap();
     await expect.poll(running).toBe(true);
-    await p.getByRole("button", { name: "Begin the last shift" }).tap();
+    await startFresh(p);
     await briefing(p);
     await p.reload();
-    await expect(p.locator("#objective")).toContainText("Restore");
     expect(await running()).toBe(false);
     await p.evaluate(() =>
       window.dispatchEvent(
@@ -321,7 +325,8 @@ test("an enabled-audio save wakes on the first trusted touch after resuming", as
       ),
     );
     expect(await running()).toBe(false);
-    await p.getByRole("button", { name: "Toggle night vision" }).tap();
+    await continueFromTitle(p);
+    await expect(p.locator("#objective")).toContainText("Restore");
     await expect.poll(running).toBe(true);
   } finally {
     await context.close();
@@ -443,7 +448,7 @@ test("battery exhaustion and explicit dock recharge in the lounge", async ({
   }
 });
 
-test("illustrated intro and EN/JP switch preserve story state and language", async ({
+test("animated opening pauses, skips, and preserves EN/JP story state", async ({
   browser,
 }) => {
   const context = await browser.newContext({
@@ -455,21 +460,21 @@ test("illustrated intro and EN/JP switch preserve story state and language", asy
     const p = await context.newPage(),
       errors = errorsOn(p);
     await p.goto("/?test=1");
-    await expect(
-      p.getByText("The kettle clicks.", { exact: false }),
-    ).toBeVisible();
-    await p.getByRole("button", { name: "Next scene" }).tap();
-    await expect(
-      p.getByText("The valley goes quiet", { exact: true }),
-    ).toBeVisible();
-    await p.locator("#opening-language").tap();
+    await p.locator("#play-muted").tap();
+    const clip = p.locator("#opening-film");
+    const time = () => clip.evaluate((video: HTMLVideoElement) => video.currentTime);
+    await expect.poll(time).toBeGreaterThan(0.5);
+    await p.getByRole("button", { name: "Pause", exact: true }).tap();
+    const pausedAt = await time();
+    await p.waitForTimeout(210);
+    expect(await time()).toBe(pausedAt);
+    await p.locator("#film-language").tap();
     await expect(p.locator("html")).toHaveAttribute("lang", "ja");
-    await expect(
-      p.getByText("谷が静まりかえる", { exact: true }),
-    ).toBeVisible();
-    await p.getByRole("button", { name: "次の場面" }).tap();
-    await expect(p.getByText("非常電源", { exact: true })).toBeVisible();
-    await p.getByRole("button", { name: "ゲームを始める" }).tap();
+    await expect(p.locator("#film-caption")).toContainText("九州");
+    await p.getByRole("button", { name: "再生", exact: true }).tap();
+    await expect.poll(time).toBeGreaterThan(pausedAt + 0.15);
+    await p.locator("#film-skip").tap();
+    await p.locator("#new-game").tap();
     await p.getByRole("button", { name: "マラと話す" }).tap();
     await p.getByRole("button", { name: "全文を表示" }).tap();
     await expect(
@@ -482,6 +487,7 @@ test("illustrated intro and EN/JP switch preserve story state and language", asy
     await p.getByRole("button", { name: "施設に戻る" }).tap();
     await expect(p.locator("#objective")).toContainText("中継タイル");
     await p.reload();
+    await continueFromTitle(p);
     await expect(p.locator("html")).toHaveAttribute("lang", "ja");
     await expect(p.getByRole("button", { name: "日誌" })).toBeVisible();
     await p.locator("#language").tap();
@@ -537,6 +543,7 @@ test("crosses the campus gate and uses both staircases through the touch map", a
     await mapWalk(p, "terrace");
     await expect(p.locator("#location")).toContainText("3F · TERRACE");
     await p.reload();
+    await continueFromTitle(p);
     await expect(p.locator("#location")).toContainText("3F · TERRACE");
     expect(errors).toEqual([]);
   } finally {
@@ -576,12 +583,62 @@ test("audio gain restores after repeated mute and resumes saved preferences", as
       }, value);
     await p.reload();
     expect(await gain()).toBe(0);
+    await continueFromTitle(p);
     await p.getByRole("button", { name: "Pause game" }).tap();
     await expect.poll(gain).toBeGreaterThan(0.42);
     await expect(p.locator("#bgm")).toHaveValue("23");
     await expect(p.locator("#sfx")).toHaveValue("67");
     await p.locator("#audio").tap();
     await expect.poll(gain).toBeLessThan(0.005);
+  } finally {
+    await context.close();
+  }
+});
+
+test("opening audio unlocks on touch, pauses with the page, and replays without replacing a save", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  try {
+    const p = await context.newPage();
+    const errors = errorsOn(p);
+    const assetRequests: string[] = [];
+    p.on("request", (request) => {
+      if (request.url().includes("/audio/")) assetRequests.push(request.url());
+    });
+    await p.goto("/?test=1");
+    await expect(p.locator("#play-with-sound")).toBeVisible();
+    expect(assetRequests).toEqual([]);
+    await p.locator("#play-with-sound").tap();
+    const clip = p.locator("#opening-film");
+    const snapshot = () => p.evaluate(() => ({
+      film: (window as any).__game.openingAudioPlaying,
+      music: (window as any).__game.musicPlaying,
+    }));
+    await expect.poll(async () => (await snapshot()).film).toBe(true);
+    await expect.poll(() => clip.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(1);
+    await p.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await expect.poll(() => clip.evaluate((video: HTMLVideoElement) => video.paused)).toBe(true);
+    await expect.poll(async () => (await snapshot()).film).toBe(false);
+    await p.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await p.locator("#film-play").tap();
+    await expect.poll(async () => (await snapshot()).film).toBe(true);
+    await p.locator("#film-skip").tap();
+    await expect.poll(async () => (await snapshot()).music).toBe("title");
+    await p.locator("#new-game").tap();
+    await briefing(p);
+    await p.getByRole("button", { name: "Pause game" }).tap();
+    await p.locator("#title-return").tap();
+    await p.locator("#replay-opening").tap();
+    await expect.poll(async () => (await snapshot()).film).toBe(true);
+    await p.locator("#film-skip").tap();
+    await continueFromTitle(p);
+    await expect(p.locator("#objective")).toContainText("Restore");
+    expect(errors).toEqual([]);
   } finally {
     await context.close();
   }
