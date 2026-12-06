@@ -26,6 +26,22 @@ const strings = {
   "Waste-Heat Rest Room": "廃熱浴場の休憩所",
   "Ethan’s Bench": "イーサンの作業台",
   "Lina’s Records": "リナの記録棚",
+  "The shuttle stopped here. Neighbors left blankets on an old bench.":
+    "シャトルはここで止まった。近所の人が古いベンチに毛布を置いていった。",
+  "Cold air slips around the columns and rings in the gap under your shoes.":
+    "冷たい空気が柱の間を抜け、足元の隙間で音を立てる。",
+  "A dry table holds borrowed things that nobody signed back in.":
+    "乾いた机に、返却の記録がない借り物が並んでいる。",
+  "Faded tiles tell you where the old waterline used to be.":
+    "色あせたタイルに、かつての湯の高さが残っている。",
+  "There are fresh towels next to the kettle underneath a seriously crooked clock.":
+    "ひどく傾いた時計の下、やかんの隣に新しいタオルがある。",
+  "Rain sounds far away in here.":
+    "ここでは雨音が遠く聞こえる。",
+  "The second monitor is missing its cable. The work lamp smells of hot dust.":
+    "二台目のモニターにはケーブルがない。作業灯から温まったほこりの匂いがする。",
+  "Lina has written a question on every folder tab.":
+    "リナはすべてのフォルダーの見出しに、疑問を書き込んだ。",
   "STAIRS · B1": "階段・地下",
   "ENTER RECORD": "記録に入る",
   "LEAVE RECORD": "記録から出る",
