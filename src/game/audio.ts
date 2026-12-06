@@ -199,9 +199,9 @@ export class Audio {
   }
 
   private ambient(name: string, volume: number) {
-    if (this.levels.get(name) === volume) return;
-    this.levels.set(name, volume);
     const current = this.layers.get(name);
+    if (this.levels.get(name) === volume && (current || !volume)) return;
+    this.levels.set(name, volume);
     if (current) {
       if (volume) this.level(current.gain, volume, .3);
       else {
@@ -210,7 +210,9 @@ export class Audio {
       }
       return;
     }
-    if (!volume) return;
+    const failed = this.failedAt.get(name);
+    if (!volume || this.pending.has(name) ||
+        (failed !== undefined && performance.now() - failed < 5000)) return;
     void this.buffer(name).then((sample) => {
       const desired = this.levels.get(name);
       if (!sample || !desired || !this.effects || this.layers.has(name)) return;

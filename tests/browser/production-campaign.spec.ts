@@ -372,3 +372,29 @@ test("SURVIVAL capture and checkpoint recovery in the production game", async ({
     await context.close();
   }
 });
+
+test("a failed ambience fetch retries at the same level after cooldown", async ({ browser }) => {
+  const context = await browser.newContext(input);
+  try {
+    const p = await context.newPage();
+    let attempts = 0;
+    await p.route("**/audio/rain-roof.m4a", async (route) => {
+      attempts++;
+      if (attempts === 1) await route.fulfill({ status: 503, body: "Temporary" });
+      else await route.continue();
+    });
+    await p.goto(base);
+    await p.locator("#title-settings").tap();
+    await p.locator("#opening-sound").tap();
+    await p.locator("#title-settings-done").tap();
+    await startFresh(p);
+    await expect.poll(() => attempts).toBe(1);
+    await p.waitForTimeout(1500);
+    expect(attempts).toBe(1);
+    await expect.poll(() => attempts, { timeout: 7000 }).toBe(2);
+    await p.waitForTimeout(300);
+    expect(attempts).toBe(2);
+  } finally {
+    await context.close();
+  }
+});
