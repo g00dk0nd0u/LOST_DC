@@ -142,6 +142,9 @@ export class View {
   private boxes: { matrix: T.Matrix4; color: string; floor: number }[] = [];
   private floorBatches: { mesh: T.InstancedMesh; floor: number }[] = [];
   private activeFloor = -1;
+  private renderScale = 1;
+  private renderBudget = 1 / 30;
+  private scaleCooldown = 0;
   private wallMaterial = this.surfaces.attach(
     new T.MeshLambertMaterial({ vertexColors: true }),
   );
@@ -948,7 +951,7 @@ export class View {
     this.baseSpan = this.aspect < 1 ? Math.max(17, 9.9 / this.aspect) : 14.2;
     // Render at CSS density on phones. Cap larger desktops independently of devicePixelRatio.
     // Pixel edges come from the hand-built atlases and nearest sampling, not a coarse screen.
-    const scale = Math.min(1, 1120 / w, 960 / h);
+    const scale = this.renderScale * Math.min(1, 1120 / w, 960 / h);
     this.needsFrame = true;
     this.renderer.setSize(Math.round(w * scale), Math.round(h * scale), false);
     this.project();
@@ -960,6 +963,19 @@ export class View {
     this.camera.top = span / 2;
     this.camera.bottom = -this.camera.top;
     this.camera.updateProjectionMatrix();
+  }
+  balanceResolution(dt: number) {
+    if (dt <= 0 || dt > .5) return;
+    this.renderBudget += (dt - this.renderBudget) * .12;
+    this.scaleCooldown -= dt;
+    if (this.scaleCooldown > 0) return;
+    const next = this.renderBudget > .045
+      ? Math.max(.52, this.renderScale * .78)
+      : this.renderBudget < .025 ? Math.min(1, this.renderScale + .08) : this.renderScale;
+    if (next === this.renderScale) return;
+    this.renderScale = next;
+    this.scaleCooldown = 1.3;
+    this.resize();
   }
   draw(s: State, c: Chase, m: Motion, dt: number) {
     this.needsFrame = false;
@@ -1118,7 +1134,7 @@ export class View {
         warm: 0,
       });
     }
-    this.surfaces.update(lamps, c.obstacles, floor, s.night);
+    this.surfaces.update(lamps, c.obstacles, floor, s.night, s);
     const tone = s.night ? "visor" : area;
     if (this.tone !== tone) {
       this.tone = tone;

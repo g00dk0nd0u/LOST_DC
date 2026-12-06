@@ -1213,16 +1213,19 @@ function step(dt: number) {
 let nextHud = 0;
 let drewPaused = false;
 function frame(now: number) {
-  const dt = Math.min(0.15, (now - last) / 1000);
+  const elapsed = (now - last) / 1000;
+  const dt = Math.min(0.15, elapsed);
   last = now;
   const paused = modal || inactive || manualPause;
   if (!paused) {
-    acc += dt;
+    // Render easing uses a short delta; the fixed-clock simulation retains slow frames.
+    acc += Math.min(0.5, elapsed);
     while (acc >= SIM.step && !modal) {
       step(SIM.step);
       acc -= SIM.step;
     }
   } else acc = 0;
+  if (!paused) view.balanceResolution(elapsed);
   if (!inactive && (!paused || !drewPaused || view.needsFrame)) {
     view.draw(state, chase, motion, dt);
     drewPaused = paused;

@@ -66,7 +66,7 @@ export class Audio {
   }
 
   async unlock() {
-    if (this.muted || this.running) return;
+    if (this.muted) return;
     try {
       if (!this.context) {
         this.context = new AudioContext();
@@ -102,7 +102,7 @@ export class Audio {
         rain.start();
       }
       this.setLevel(this.volume);
-      await this.context.resume();
+      if (!this.running) await this.context.resume();
     } catch {
       /* The visual warning also works with audio disabled. */
     }

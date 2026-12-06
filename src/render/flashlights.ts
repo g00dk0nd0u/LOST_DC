@@ -1,119 +1,60 @@
 import * as T from "three";
-import { doors, solids, type Rect } from "../data/world";
+import { solids, rayDistance, type Point, type Rect } from "../data/world";
 import type { Flashlight } from "../game/chase";
 
 export type SurfaceLight = Flashlight & { strength: number; warm: number };
-const maxLights = 6;
-// Store every possible obstacle rather than dropping nearby blockers at a fixed cap.
-const maxBlockers = solids.length + doors.length;
+const span = 42;
+const size = 384;
+const tau = Math.PI * 2;
 const fragment = `
 varying vec3 m12World;
-uniform vec4 m12Lamps[${maxLights}];
-uniform vec4 m12Aim[${maxLights}];
-uniform int m12Count;
+varying vec2 surfaceFacing;
 uniform float m12Floor;
 uniform float m12Night;
-uniform sampler2D m12Blockers;
-
-bool lampBlocked(vec2 o, vec2 d, float farEdge, vec4 r) {
-  float lo = 0.0;
-  float hi = farEdge;
-  if (abs(d.x) < 0.000001) {
-    if (o.x < r.x || o.x > r.z) return false;
-  } else {
-    vec2 cuts = (r.xz - o.x) / d.x;
-    lo = max(lo, min(cuts.x, cuts.y));
-    hi = min(hi, max(cuts.x, cuts.y));
-  }
-  if (abs(d.y) < 0.000001) {
-    if (o.y < r.y || o.y > r.w) return false;
-  } else {
-    vec2 cuts = (r.yw - o.y) / d.y;
-    lo = max(lo, min(cuts.x, cuts.y));
-    hi = min(hi, max(cuts.x, cuts.y));
-  }
-  return hi > 0.000001 && lo <= hi && lo < farEdge - 0.000001;
-}
+uniform vec2 m12Origin;
+uniform sampler2D m12Lightmap;
 
 vec3 lampSurfaceLight() {
   float height = m12World.y - m12Floor;
-  if (height < -0.15 || height > 3.5) return vec3(0.0);
-  vec3 result = vec3(0.0);
-  for (int row = 0; row < m12Count; row++) {
-    vec4 light = m12Lamps[row];
-    vec4 aim = m12Aim[row];
-    vec2 delta = m12World.xz - light.xy;
-    float d2 = dot(delta, delta);
-    if (d2 > light.z * light.z) continue;
-    float d = sqrt(d2);
-    if (dot(delta, aim.xy) < d * aim.z) continue;
-    vec2 ray = delta / max(d, 0.000001);
-
-    // The near side of a wall is lit. Step just in front of raised material
-    // faces to keep their own collision footprint from shadowing that face.
-    // Floor samples use the exact collision endpoint.
-    float surfaceBias = height > 0.12 ? 0.035 : 0.0;
-    float end = max(0.0, d - surfaceBias);
-    int blockers = int(aim.w);
-    bool blocked = false;
-    for (int j = 0; j < blockers; j++) {
-      if (lampBlocked(light.xy, ray, end, texelFetch(m12Blockers, ivec2(j, row), 0))) {
-        blocked = true;
-        break;
-      }
-    }
-    if (blocked) continue;
-    float edge = dot(ray, aim.xy);
-    float core = aim.z < -0.5 ? 1.0 : mix(0.55, 1.0, smoothstep(aim.z, 1.0, edge));
-    float falloff = 1.0 - 0.77 * d / light.z;
-    float vertical = max(0.22, 1.0 - abs(height - 0.45) * 0.29);
-    float warm = sign(light.w) * 0.5 + 0.5;
-    vec3 beam = mix(vec3(0.58, 0.76, 1.0), vec3(1.0, 0.64, 0.30), warm);
-    result += beam * abs(light.w) * falloff * core * vertical;
-  }
-  return mix(result, result * vec3(0.61, 1.0, 0.70), m12Night);
+  vec2 uv = (m12World.xz - m12Origin + surfaceFacing * 0.085) / ${span}.0;
+  if (height < -0.15 || height > 3.5 || any(lessThan(uv,vec2(0.0))) || any(greaterThan(uv,vec2(1.0))))
+    return vec3(0.0);
+  uv.y = 1.0 - uv.y;
+  vec3 light = texture2D(m12Lightmap, uv).rgb;
+  float vertical = max(0.22, 1.0 - abs(height - 0.45) * 0.29);
+  return mix(light, light * vec3(0.61, 1.0, 0.70), m12Night) * vertical * 1.7;
 }
 `;
 
-function inReach(r: Rect, x: number, z: number, radius: number) {
-  const nearestX = Math.max(r.x, Math.min(r.x + r.w, x));
-  const nearestZ = Math.max(r.z, Math.min(r.z + r.d, z));
-  return (nearestX - x) ** 2 + (nearestZ - z) ** 2 <= radius * radius;
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+
+function nearby(origin: Point, range: number, r: Rect) {
+  const dx = Math.max(r.x - origin.x, 0, origin.x - r.x - r.w);
+  const dz = Math.max(r.z - origin.z, 0, origin.z - r.z - r.d);
+  return dx * dx + dz * dz <= range * range;
 }
 
-function furthestInHalfPlane(
-  rect: Rect,
-  x: number,
-  z: number,
-  nx: number,
-  nz: number,
-) {
-  return (
-    nx * (rect.x - x + (nx > 0 ? rect.w : 0)) +
-    nz * (rect.z - z + (nz > 0 ? rect.d : 0))
-  );
-}
-
-/** Surface lighting uses the same X/Z cone and rectangular blockers as detection. */
+/** Bake the collision-clipped visibility polygons once, then share a pixel lightmap across all geometry. */
 export class SurfaceLighting {
-  private readonly pixels = new Float32Array(maxBlockers * maxLights * 4);
-  private readonly rectTexture = new T.DataTexture(
-    this.pixels,
-    maxBlockers,
-    maxLights,
-    T.RGBAFormat,
-    T.FloatType,
-  );
-  private readonly params = {
-    m12Lamps: {
-      value: Array.from({ length: maxLights }, () => new T.Vector4()),
-    },
-    m12Aim: { value: Array.from({ length: maxLights }, () => new T.Vector4()) },
-    m12Count: { value: 0 },
-    m12Floor: { value: 0 },
-    m12Night: { value: 0 },
-    m12Blockers: { value: this.rectTexture },
-  };
+  private readonly canvas = document.createElement("canvas");
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly lightmap: T.CanvasTexture;
+  private readonly params;
+  private lastKey = "";
+
+  constructor() {
+    this.canvas.width = this.canvas.height = size;
+    this.ctx = this.canvas.getContext("2d", { alpha: false })!;
+    this.lightmap = new T.CanvasTexture(this.canvas);
+    this.lightmap.generateMipmaps = false;
+    this.lightmap.minFilter = this.lightmap.magFilter = T.NearestFilter;
+    this.params = {
+      m12Origin: { value: new T.Vector2() },
+      m12Lightmap: { value: this.lightmap },
+      m12Floor: { value: 0 },
+      m12Night: { value: 0 },
+    };
+  }
 
   attach<M extends T.MeshLambertMaterial | T.MeshBasicMaterial>(
     material: M,
@@ -124,7 +65,7 @@ export class SurfaceLighting {
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.params);
       shader.vertexShader =
-        "varying vec3 m12World;\n" +
+        "varying vec3 m12World; varying vec2 surfaceFacing;\n" +
         shader.vertexShader.replace(
           "#include <project_vertex>",
           `vec4 m12Position = vec4(transformed, 1.0);
@@ -132,6 +73,11 @@ export class SurfaceLighting {
           m12Position = instanceMatrix * m12Position;
         #endif
         m12World = (modelMatrix * m12Position).xyz;
+        vec3 localFacing = normal;
+        #ifdef USE_INSTANCING
+          localFacing = mat3(instanceMatrix) * localFacing;
+        #endif
+        surfaceFacing = normalize(mat3(modelMatrix) * localFacing).xz;
         #include <project_vertex>`,
         );
       shader.fragmentShader =
@@ -146,68 +92,61 @@ export class SurfaceLighting {
     return material;
   }
 
-  update(
-    lamps: SurfaceLight[],
-    extra: readonly Rect[],
-    floor: number,
-    night: boolean,
-  ) {
-    this.params.m12Count.value = lamps.length;
+
+  update(lamps: SurfaceLight[], extra: readonly Rect[], floor: number, night: boolean, anchor: Point) {
     this.params.m12Floor.value = floor;
     this.params.m12Night.value = night ? 1 : 0;
-    let dirty = this.rectTexture.version === 0;
-    for (let i = 0; i < lamps.length; i++) {
-      const lamp = lamps[i],
-        { x, z } = lamp.origin;
-      const { x: fx, z: fz } = lamp.forward;
-      const cos = lamp.cutoff;
-      const sin = Math.sqrt(1 - cos * cos);
-      this.params.m12Lamps.value[i].set(
-        x,
-        z,
-        lamp.range,
-        lamp.warm ? lamp.strength : -lamp.strength,
-      );
-      let count = 0;
-      for (const group of [solids, extra])
-        for (const r of group) {
-          if (!inReach(r, x, z, lamp.range)) continue;
-          // A rectangle wholly outside either cone boundary cannot cast a shadow inside it.
-          if (
-            cos > 0 &&
-            (furthestInHalfPlane(
-              r,
-              x,
-              z,
-              fx * sin - fz * cos,
-              fz * sin + fx * cos,
-            ) < -1e-6 ||
-              furthestInHalfPlane(
-                r,
-                x,
-                z,
-                fx * sin + fz * cos,
-                fz * sin - fx * cos,
-              ) < -1e-6)
-          )
-            continue;
-          const index = (i * maxBlockers + count) * 4;
-          const bounds = [r.x, r.z, r.x + r.w, r.z + r.d];
-          for (let k = 0; k < bounds.length; k++) {
-            const value = Math.fround(bounds[k]);
-            if (this.pixels[index + k] === value) continue;
-            this.pixels[index + k] = value;
-            dirty = true;
-          }
-          count++;
+    // Snap only the texture window; source positions, headings and blockers remain exact.
+    const x = Math.round(anchor.x * 2) / 2 - span / 2;
+    const z = Math.round(anchor.z * 2) / 2 - span / 2;
+    const key = JSON.stringify([x,z,extra, lamps.map(({origin,forward,range,cutoff,strength,warm}) =>
+      [origin.x,origin.z,forward.x,forward.z,range,cutoff,strength,warm])]);
+    if (this.lastKey === key) return;
+    this.lastKey = key;
+    this.params.m12Origin.value.set(x,z);
+    const ctx = this.ctx;
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0,0,size,size);
+    ctx.setTransform(size/span,0,0,size/span,-x*size/span,-z*size/span);
+    ctx.globalCompositeOperation = "lighter";
+    for (const lamp of lamps) this.paint(lamp, extra);
+    this.lightmap.needsUpdate = true;
+  }
+
+  private paint(lamp: SurfaceLight, extra: readonly Rect[]) {
+    const { origin, forward, cutoff, range, warm, strength } = lamp;
+    const heading = Math.atan2(forward.z,forward.x);
+    const half = Math.acos(cutoff);
+    const blockers = [...solids, ...extra].filter(r=>nearby(origin,range,r));
+    // Rays on both sides of each corner retain the hard, directional shadow.
+    const count = Math.ceil(half*32);
+    const angles = Array.from({ length: count+1 }, (_, i) => half*(2*i/count-1));
+    for (const r of blockers)
+      for (const x of [r.x,r.x+r.w])
+        for (const z of [r.z,r.z+r.d]) {
+          const angle = wrap(Math.atan2(z-origin.z,x-origin.x)-heading);
+          for (const offset of [-0.00006,0.00006])
+            if (Math.abs(angle+offset)<half) angles.push(angle+offset);
         }
-      this.params.m12Aim.value[i].set(
-        lamp.forward.x,
-        lamp.forward.z,
-        lamp.cutoff,
-        count,
-      );
-    }
-    if (dirty) this.rectTexture.needsUpdate = true;
+    angles.sort((a,b)=>a-b);
+    const ctx = this.ctx;
+    ctx.beginPath();
+    if (half < tau/2) ctx.moveTo(origin.x,origin.z);
+    angles.forEach((offset, i) => {
+      const dx = Math.cos(heading+offset);
+      const dz = Math.sin(heading+offset);
+      const distance = rayDistance(origin,dx,dz,range,[],0,blockers);
+      if (!i && half >= tau/2) ctx.moveTo(origin.x+dx*distance,origin.z+dz*distance);
+      else ctx.lineTo(origin.x+dx*distance,origin.z+dz*distance);
+    });
+    ctx.closePath();
+    const color = warm ? "255 163 77" : "148 194 255";
+    const gradient = ctx.createRadialGradient(origin.x,origin.z,0,origin.x,origin.z,range);
+    gradient.addColorStop(0,`rgb(${color} / ${Math.min(1,strength*.68)})`);
+    gradient.addColorStop(1,`rgb(${color} / ${strength*.13})`);
+    ctx.fillStyle = gradient;
+    ctx.fill();
   }
 }
