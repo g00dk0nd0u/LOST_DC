@@ -13,7 +13,13 @@ import {
   type Point,
   type Rect,
 } from "../data/world";
-import { beamPoint, cast, type Chase, type Enemy } from "../game/chase";
+import {
+  beamPoint,
+  cast,
+  flashlight,
+  type Chase,
+  type Enemy,
+} from "../game/chase";
 import { SIM } from "../game/tuning";
 import { campusAreas, elevation, stairs } from "../data/campus";
 import type { State } from "../game/state";
@@ -26,6 +32,7 @@ import {
   texture,
 } from "./assets";
 import { furniture, sign } from "./props";
+import { SurfaceLighting, type SurfaceLight } from "./flashlights";
 
 export type Motion = { heading: number; speed: number; running: boolean };
 type Figure = {
@@ -56,6 +63,22 @@ const tileColors: Record<string, string> = {
   corridor: "#9b91a6",
 };
 const marks = ["?", "!", "…"];
+const roomLight = {
+  blackout: {
+    ambient: 0.7,
+    fill: 0.8,
+    ambientColor: "#9ca6e7",
+    fillColor: "#b9a8db",
+    background: "#0c1025",
+  },
+  visor: {
+    ambient: 1.85,
+    fill: 1.58,
+    ambientColor: "#9feabf",
+    fillColor: "#a3ccac",
+    background: "#131f2c",
+  },
+} as const;
 function flag(text: string) {
   const c = artCanvas(20, 20),
     p = c.getContext("2d")!;
@@ -85,8 +108,26 @@ export class View {
   private aspect = 1;
   private baseSpan = 17;
   private followZoom = 1;
-  private light = new T.AmbientLight("#e5d2e9", 1.87);
-  private sun = new T.DirectionalLight("#ffe0ad", 2.1);
+  private readonly surfaces = new SurfaceLighting();
+  private light = new T.AmbientLight(
+    roomLight.blackout.ambientColor,
+    roomLight.blackout.ambient,
+  );
+  private sun = new T.DirectionalLight(
+    roomLight.blackout.fillColor,
+    roomLight.blackout.fill,
+  );
+  private emergency = Array.from(
+    { length: 2 },
+    () => new T.PointLight("#ffc587", 0, 4.2, 2),
+  );
+  private fixtures: {
+    point: T.Vector3;
+    tint: string;
+    radius: number;
+    intensity: number;
+  }[] = [];
+  private readonly playerTint = new T.Color();
   private cubeGeometry = new T.BoxGeometry();
   private planeGeometry = new T.PlaneGeometry();
   private decals: { matrix: T.Matrix4; art: T.Texture }[] = [];
@@ -95,14 +136,15 @@ export class View {
   private boxes: { matrix: T.Matrix4; color: string; floor: number }[] = [];
   private floorBatches: { mesh: T.InstancedMesh; floor: number }[] = [];
   private activeFloor = -1;
-  private wallMaterial = new T.MeshLambertMaterial({ vertexColors: true });
+  private wallMaterial = this.surfaces.attach(
+    new T.MeshLambertMaterial({ vertexColors: true }),
+  );
   private wallMeshes: { rect: Rect; group: T.Group; height: number }[] = [];
   private panels = new Map<string, T.Mesh>();
   private people: Figure[] = [];
   private enemies: Figure[] = [];
-  private cones: Beam[] = [];
+  private dogCue: Beam;
   private player: Figure;
-  private torch: Beam;
   private relay: T.Sprite;
   private markMaterials = marks.map(flag);
   private night = false;
@@ -118,10 +160,10 @@ export class View {
       powerPreference: "low-power",
     });
     this.renderer.setPixelRatio(1);
-    this.renderer.setClearColor("#171b34");
-    this.scene.fog = new T.Fog("#171b34", 47, 88);
+    this.renderer.setClearColor(roomLight.blackout.background);
+    this.scene.fog = new T.Fog(roomLight.blackout.background, 47, 80);
     this.sun.position.set(-16, 24, 14);
-    this.scene.add(this.sun, this.light);
+    this.scene.add(this.sun, this.light, ...this.emergency);
     this.camera.near = 0.1;
     this.camera.far = 115;
     this.buildGround();
@@ -145,9 +187,8 @@ export class View {
       f.mark.renderOrder = 11;
       this.enemies.push(f);
       this.scene.add(f.mark);
-      this.cones.push(this.beam(cast[i].id === "dog" ? "#e8c9a7" : "#ffd281"));
     }
-    this.torch = this.beam("#c6c2a8");
+    this.dogCue = this.beam("#e8c9a7");
     const tile = artCanvas(20, 20),
       p = tile.getContext("2d")!;
     p.fillStyle = "#473052";
@@ -174,7 +215,7 @@ export class View {
   private material(color: string) {
     let m = this.materials.get(color);
     if (!m) {
-      m = new T.MeshLambertMaterial({ color });
+      m = this.surfaces.attach(new T.MeshLambertMaterial({ color }));
       this.materials.set(color, m);
     }
     return m;
@@ -202,7 +243,7 @@ export class View {
       if (!floors.has(box.floor)) floors.set(box.floor, []);
       floors.get(box.floor)!.push(box);
     }
-    const mat = new T.MeshLambertMaterial(),
+    const mat = this.surfaces.attach(new T.MeshLambertMaterial()),
       color = new T.Color();
     for (const [floor, boxes] of floors) {
       const mesh = new T.InstancedMesh(this.cubeGeometry, mat, boxes.length);
@@ -284,7 +325,10 @@ export class View {
     this.scene.add(
       new T.Mesh(
         mergeGeometries(parts),
-        new T.MeshBasicMaterial({ map: texture(atlas), color: "#d9d1d9" }),
+        this.surfaces.attach(
+          new T.MeshBasicMaterial({ map: texture(atlas), color: "#d9d1d9" }),
+          true,
+        ),
       ),
     );
     this.scene.add(
@@ -332,19 +376,21 @@ export class View {
     for (const [id, cells] of tiles) {
       const mesh = new T.InstancedMesh(
         geometry,
-        new T.MeshLambertMaterial({
-          map: floorTexture(
-            id.startsWith("corridor") || id === "yard"
-              ? "corridor"
-              : id === "terrace"
-                ? "lounge"
-                : id,
-          ),
-          color:
-            tileColors[id] ||
-            rooms.find((r) => r.id === id)?.color ||
-            (id === "yard" ? "#777f85" : "#9b91a6"),
-        }),
+        this.surfaces.attach(
+          new T.MeshLambertMaterial({
+            map: floorTexture(
+              id.startsWith("corridor") || id === "yard"
+                ? "corridor"
+                : id === "terrace"
+                  ? "lounge"
+                  : id,
+            ),
+            color:
+              tileColors[id] ||
+              rooms.find((r) => r.id === id)?.color ||
+              (id === "yard" ? "#777f85" : "#9b91a6"),
+          }),
+        ),
         cells.length,
       );
       const matrix = new T.Matrix4();
@@ -723,6 +769,13 @@ export class View {
     color: string,
     opacity: number,
   ) {
+    const y = elevation(x, z);
+    this.fixtures.push({
+      point: new T.Vector3(x, y + 1.55, z),
+      tint: color,
+      radius: r * 1.23,
+      intensity: opacity * 15,
+    });
     const tint = new T.Color(color);
     for (let i = 0; i < 3; i++) {
       const patch = new T.CircleGeometry(r * (1 - i * 0.24), 20)
@@ -912,6 +965,11 @@ export class View {
     // Keep the player readable under foreground architecture without hiding the wall plan.
     this.player.sprite.material.depthTest = false;
     this.player.sprite.renderOrder = 8;
+    this.player.sprite.material.color.copy(
+      this.playerTint.set(
+        s.night ? "#cadeb8" : c.exposed ? "#ffd4a1" : "#eacdde",
+      ),
+    );
     actors.forEach((a, i) =>
       this.paint(
         this.people[i],
@@ -924,28 +982,73 @@ export class View {
     );
     const recompute = this.beamAge > 1 / 24;
     if (recompute) this.beamAge = 0;
-    c.enemies.forEach((e, i) =>
-      this.updateEnemy(e, this.enemies[i], this.cones[i], c, recompute),
-    );
-    if (recompute)
-      this.lightFan(
-        this.torch,
-        s,
-        3.1,
-        (edge) => direction(m.heading + edge * 0.43),
-        c.obstacles,
-        18,
-      );
-    this.torch.visible = !s.night;
-    this.torch.material.opacity = 0.12;
+    const lamps: SurfaceLight[] = [];
+    c.enemies.forEach((e, i) => {
+      this.updateEnemy(e, this.enemies[i]);
+      if (e.spec.id === "dog") {
+        this.dogCue.visible =
+          floor === 0 &&
+          e.active &&
+          e.distracted <= 0 &&
+          (e.mode === "suspicious" ||
+            e.mode === "alert" ||
+            e.mode === "pursuit");
+        if (recompute && this.dogCue.visible) {
+          this.dogCue.material.opacity = 0.12;
+          this.lightFan(
+            this.dogCue,
+            e,
+            m.running ? e.spec.range : 2.25,
+            (edge) => beamPoint(e, edge),
+            c.obstacles,
+            30,
+          );
+        }
+      } else if (
+        floor === 0 &&
+        e.active &&
+        Math.hypot(e.x - s.x, e.z - s.z) < 34
+      ) {
+        lamps.push({
+          ...flashlight(e),
+          strength:
+            e.mode === "pursuit" ? 1.57 : e.mode === "alert" ? 1.38 : 1.17,
+          warm: 1,
+        });
+      }
+    });
+    if (!s.night) {
+      lamps.push({
+        origin: s,
+        forward: direction(m.heading),
+        range: 3.35,
+        cutoff: Math.cos(0.45),
+        strength: 0.66,
+        warm: 0,
+      });
+      lamps.push({
+        origin: s,
+        forward: direction(m.heading),
+        range: 1.75,
+        cutoff: -1,
+        strength: 0.34,
+        warm: 0,
+      });
+    }
+    this.surfaces.update(lamps, c.obstacles, floor, s.night);
     if (this.night !== s.night) {
       this.night = s.night;
       document.body.classList.toggle("night", s.night);
-      this.light.color.set(s.night ? "#b2e9c6" : "#e5d2e9");
-      this.light.intensity = s.night ? 2.8 : 1.87;
-      this.sun.color.set(s.night ? "#a3dca3" : "#ffe0ad");
-      this.sun.intensity = s.night ? 2.3 : 2.1;
+      const light = s.night ? roomLight.visor : roomLight.blackout;
+      this.light.color.set(light.ambientColor);
+      this.light.intensity = light.ambient;
+      this.sun.color.set(light.fillColor);
+      this.sun.intensity = light.fill;
+      this.renderer.setClearColor(light.background);
+      if (this.scene.fog instanceof T.Fog)
+        this.scene.fog.color.set(light.background);
     }
+    if (recompute || dt === 0) this.emergencyAt(s, floor);
     for (const wall of this.wallMeshes) {
       const r = wall.rect;
       // A small isometric view ray against every wall segment in the player's foreground.
@@ -970,13 +1073,26 @@ export class View {
     for (const [id, panel] of this.panels) panel.visible = !!c.doors[id];
     this.renderer.render(this.scene, this.camera);
   }
-  private updateEnemy(
-    e: Enemy,
-    f: Figure,
-    beam: Beam,
-    c: Chase,
-    recompute: boolean,
-  ) {
+  private emergencyAt(p: Point, floor: number) {
+    const nearby = this.fixtures
+      .filter((f) => f.point.y === floor + 1.55)
+      .map((f) => ({ f, d: Math.hypot(p.x - f.point.x, p.z - f.point.z) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 2);
+    this.emergency.forEach((lamp, i) => {
+      const source = nearby[i]?.f;
+      if (!source) {
+        lamp.intensity = 0;
+        return;
+      }
+      lamp.position.copy(source.point);
+      lamp.color.set(source.tint);
+      lamp.distance = source.radius;
+      lamp.intensity = source.intensity;
+    });
+  }
+
+  private updateEnemy(e: Enemy, f: Figure) {
     const dog = e.spec.id === "dog",
       warning = e.mode === "suspicious" || e.mode === "alert";
     const danger = e.mode === "pursuit",
@@ -984,36 +1100,24 @@ export class View {
     f.sprite.visible = f.shadow.visible = e.active;
     f.mark!.visible =
       e.active && (warning || danger || search || e.distracted > 0);
-    beam.visible =
-      this.activeFloor === 0 &&
-      e.active &&
-      (!dog || warning || danger) &&
-      e.distracted <= 0;
     if (!e.active) return;
-    this.paint(f, e, e.heading, e.speed, danger, e.surprised > 0, dog);
+    this.paint(
+      f,
+      e,
+      e.speed > 0.08 ? e.facing : e.heading,
+      e.speed,
+      danger,
+      e.surprised > 0,
+      dog,
+    );
+    f.sprite.material.color.set(
+      this.night ? "#b4ccbb" : danger ? "#dbb8b7" : "#b1a4ba",
+    );
     f.mark!.position.set(e.x, dog ? 1.16 : 2.05, e.z);
     f.mark!.material =
       this.markMaterials[
         danger || e.mode === "alert" ? 1 : search || e.distracted > 0 ? 2 : 0
       ];
-    if (recompute && beam.visible) {
-      beam.material.color.set(danger ? "#ffb57a" : dog ? "#e4b991" : "#ffe19b");
-      beam.material.opacity = dog
-        ? 0.12
-        : danger
-          ? 0.36
-          : warning
-            ? 0.31
-            : 0.21;
-      this.lightFan(
-        beam,
-        e,
-        dog ? 2.25 : e.spec.range,
-        (edge) => beamPoint(e, edge),
-        c.obstacles,
-        dog ? 30 : 26,
-      );
-    }
   }
   ground(clientX: number, clientY: number): [number, number] | null {
     const r = this.canvas.getBoundingClientRect(),
@@ -1031,9 +1135,9 @@ export class View {
       ? [hit.x, hit.z]
       : null;
   }
-  screen(p: Point) {
+  screen(p: Point, height = 0.02) {
     const r = this.canvas.getBoundingClientRect(),
-      v = new T.Vector3(p.x, 0.02 + elevation(p.x, p.z), p.z).project(
+      v = new T.Vector3(p.x, height + elevation(p.x, p.z), p.z).project(
         this.camera,
       );
     return [

@@ -9,7 +9,7 @@ import {
   type Rect,
 } from "../data/world";
 import { move, type State } from "./state";
-import { difficulty, SIM } from "./tuning";
+import { CHASE, difficulty, SIM, type Difficulty } from "./tuning";
 import { pathfind } from "./navigation";
 
 export const cast = [
@@ -24,7 +24,7 @@ export const cast = [
     range: 5.4,
     half: 0.75,
     walk: 1.15,
-    run: 3.05,
+    run: SIM.walk * 0.85,
     notice: 0.95,
   },
   {
@@ -38,7 +38,7 @@ export const cast = [
     range: 5,
     half: 0.68,
     walk: 1.5,
-    run: 3.65,
+    run: SIM.walk * 0.95,
     notice: 1.15,
   },
   {
@@ -52,7 +52,7 @@ export const cast = [
     range: 4.6,
     half: 0.82,
     walk: 1.05,
-    run: 3.15,
+    run: SIM.walk * 0.88,
     notice: 0.9,
   },
   {
@@ -67,7 +67,7 @@ export const cast = [
     range: 6.5,
     half: 0.55,
     walk: 1.4,
-    run: 3.45,
+    run: SIM.walk * 0.9,
     notice: 1.25,
   },
   {
@@ -81,7 +81,7 @@ export const cast = [
     range: 5.6,
     half: Math.PI,
     walk: 1.7,
-    run: 4.05,
+    run: SIM.walk * 1.15,
     notice: 1.35,
   },
 ] as const;
@@ -90,7 +90,14 @@ type Phase =
   "wander" | "suspicious" | "alert" | "pursuit" | "search" | "return";
 export type Enemy = Point & {
   spec: (typeof cast)[number];
+  // Lamp heading is authoritative for both perception and the surface shader.
   heading: number;
+  facing: number;
+  pace: number;
+  sweep: number;
+  reaction: number;
+  scanBase: number | null;
+  scanTime: number;
   mode: Phase;
   attention: number;
   timer: number;
@@ -109,6 +116,8 @@ export type Chase = {
   obstacles: Rect[];
   heat: [number, number];
   contact: boolean;
+  pursuing: boolean;
+  exposed: boolean;
   escaped: number;
   shield: number;
   cooldown: number;
@@ -116,6 +125,7 @@ export type Chase = {
 export type Cue =
   | "notice"
   | "discover"
+  | "lost"
   | "escape"
   | "bark"
   | "tag"
@@ -133,6 +143,12 @@ export function createChase(shield = 0): Chase {
       x: spec.route[0][0],
       z: spec.route[0][1],
       heading: spec.id === "grandpa" ? -Math.PI / 2 : Math.PI / 2,
+      facing: spec.id === "grandpa" ? -Math.PI / 2 : Math.PI / 2,
+      pace: 0,
+      sweep: 0,
+      reaction: 0,
+      scanBase: null,
+      scanTime: 0,
       mode: "wander",
       attention: 0,
       timer: 0,
@@ -149,6 +165,8 @@ export function createChase(shield = 0): Chase {
     obstacles: [],
     heat: [0, 0],
     contact: false,
+    pursuing: false,
+    exposed: false,
     escaped: 0,
     shield,
     cooldown: 0,
@@ -185,26 +203,66 @@ export function toggleDoor(c: Chase, id: string, player: Point) {
   return true;
 }
 
+export type Flashlight = {
+  origin: Point;
+  forward: Point;
+  range: number;
+  cutoff: number;
+};
+export function flashlight(e: Enemy): Flashlight {
+  return {
+    origin: e,
+    forward: direction(e.heading),
+    range: e.spec.range,
+    cutoff: Math.cos(e.spec.half),
+  };
+}
+
+export function inFlashlight(
+  lamp: Flashlight,
+  point: Point,
+  obstacles: readonly Rect[],
+) {
+  const dx = point.x - lamp.origin.x,
+    dz = point.z - lamp.origin.z;
+  const distance = Math.hypot(dx, dz);
+  return (
+    distance <= lamp.range &&
+    dx * lamp.forward.x + dz * lamp.forward.z >= distance * lamp.cutoff &&
+    clearLine(lamp.origin, point, obstacles)
+  );
+}
+
 export function detects(
   e: Enemy,
   p: Point,
   obstacles: readonly Rect[],
   sprint: boolean,
 ) {
-  const dx = p.x - e.x,
-    dz = p.z - e.z,
-    d = Math.hypot(dx, dz);
-  const forward = direction(e.heading);
-  const dog = e.spec.id === "dog";
-  const range = dog && !sprint ? 2.25 : e.spec.range;
-  return (
-    d <= range &&
-    (dog ||
-      d < 0.08 ||
-      (dx * forward.x + dz * forward.z) / d >= Math.cos(e.spec.half)) &&
-    clearLine(e, p, obstacles)
-  );
+  if (e.spec.id === "dog")
+    return (
+      gap(e, p) <= (sprint ? e.spec.range : 2.25) && clearLine(e, p, obstacles)
+    );
+  return inFlashlight(flashlight(e), p, obstacles);
 }
+
+export const pursuitSpeed = (e: Enemy, mode: Difficulty) =>
+  e.spec.id === "dog"
+    ? e.spec.run * difficulty[mode].pursuit
+    : Math.min(SIM.walk * 0.98, e.spec.run * difficulty[mode].pursuit);
+
+const approach = (from: number, to: number, step: number) =>
+  from + Math.max(-step, Math.min(step, to - from));
+const angleDelta = (from: number, to: number) =>
+  Math.atan2(Math.sin(to - from), Math.cos(to - from));
+const turn = (from: number, to: number, step: number) =>
+  from + approach(0, angleDelta(from, to), step);
+const aim = (e: Enemy, target: number, dt: number) => {
+  e.heading = turn(e.heading, target, CHASE.lampTurn * dt);
+};
+const brake = (e: Enemy, dt: number) => {
+  e.pace = approach(e.pace, 0, CHASE.braking * dt);
+};
 
 function travel(
   e: Enemy,
@@ -218,22 +276,86 @@ function travel(
   else {
     if (e.repath <= 0) {
       e.path = pathfind([e.x, e.z], [to.x, to.z], obstacles);
-      e.repath = 0.38;
+      e.repath = 0.36;
     }
-    while (e.path.length && gap(e, { x: e.path[0][0], z: e.path[0][1] }) < 0.17)
+    while (e.path.length && gap(e, { x: e.path[0][0], z: e.path[0][1] }) < 0.18)
       e.path.shift();
-    if (!e.path.length) return;
+    if (!e.path.length) {
+      brake(e, dt);
+      return;
+    }
     target = { x: e.path[0][0], z: e.path[0][1] };
   }
-  const dx = target.x - e.x,
-    dz = target.z - e.z,
-    d = Math.hypot(dx, dz);
-  if (d < 0.04) return;
-  e.heading = Math.atan2(dx, dz);
-  const before = { x: e.x, z: e.z };
-  const distance = Math.min(d, speed * dt);
-  move(e, (dx / d) * distance, (dz / d) * distance, obstacles);
+  const d = gap(e, target);
+  if (d < 0.07) {
+    brake(e, dt);
+    return;
+  }
+  const desired = Math.atan2(target.x - e.x, target.z - e.z);
+  e.facing = turn(e.facing, desired, CHASE.bodyTurn * dt);
+  const aligned = Math.max(0, Math.cos(angleDelta(e.facing, desired)));
+  const targetPace = Math.min(
+    speed * aligned,
+    Math.sqrt(2 * CHASE.braking * d),
+  );
+  e.pace = approach(
+    e.pace,
+    targetPace,
+    (e.pace > targetPace ? CHASE.braking : CHASE.acceleration) * dt,
+  );
+  const forward = direction(e.facing),
+    before = { x: e.x, z: e.z };
+  const distance = Math.min(d, e.pace * dt) * aligned;
+  move(e, forward.x * distance, forward.z * distance, obstacles);
   e.speed = gap(e, before) / dt;
+  if (e.speed < 0.03 && aligned > 0.9 && e.pace > 0.3) {
+    e.repath = 0;
+    e.pace = 0;
+  }
+}
+
+function patrol(e: Enemy, dt: number, obstacles: readonly Rect[]) {
+  const [x, z] = e.spec.route[e.routeIndex % e.spec.route.length];
+  if (gap(e, { x, z }) < 0.24) {
+    e.routeIndex++;
+    e.mode = "wander";
+    e.repath = 0;
+    brake(e, dt);
+  } else travel(e, { x, z }, e.spec.walk, dt, obstacles);
+  e.sweep += dt * CHASE.patrolTempo;
+  aim(e, e.facing + Math.sin(e.sweep) * CHASE.patrolSweep, dt);
+}
+
+function search(e: Enemy, c: Chase, s: State, dt: number, safe: boolean) {
+  if (
+    e.scanBase === null &&
+    (gap(e, e.memory) < 0.38 || e.timer >= CHASE.investigateLimit)
+  ) {
+    e.scanBase = e.heading;
+    e.scanTime = 0;
+  }
+  if (e.scanBase === null) {
+    travel(e, e.memory, pursuitSpeed(e, s.difficulty) * 0.64, dt, c.obstacles);
+    aim(e, e.facing, dt);
+  } else {
+    brake(e, dt);
+    e.scanTime += dt;
+    aim(
+      e,
+      e.scanBase + Math.sin(e.scanTime * CHASE.searchTempo) * CHASE.searchSweep,
+      dt,
+    );
+  }
+  if (
+    e.scanTime >= difficulty[s.difficulty].search ||
+    (safe && e.timer >= 1.3)
+  ) {
+    e.mode = "return";
+    e.attention = 0;
+    e.timer = 0;
+    e.repath = 0;
+    e.path = [];
+  }
 }
 
 export function distractDog(c: Chase, s: State) {
@@ -246,6 +368,8 @@ export function distractDog(c: Chase, s: State) {
   dog.mode = "wander";
   dog.attention = 0;
   dog.timer = 0;
+  dog.reaction = 0;
+  dog.pace = 0;
   return true;
 }
 
@@ -271,83 +395,93 @@ export function tickChase(
   for (const i of [0, 1] as const)
     c.heat[i] = Math.max(0, c.heat[i] - dt * 0.035);
   const safe = refuge(s) || s.stage === 0 || c.shield > 0;
+  c.exposed = false;
   for (const e of c.enemies) {
     e.speed = 0;
     if (!e.active && c.heat[region(e)] >= cfg.heat) e.active = true;
     if (!e.active) continue;
     e.repath -= dt;
     e.surprised = Math.max(0, e.surprised - dt);
+    e.reaction = Math.max(0, e.reaction - dt);
     if (e.distracted > 0) {
       e.distracted -= dt;
       continue;
     }
+
+    const dog = e.spec.id === "dog";
     const sees = !safe && detects(e, s, c.obstacles, sprint);
-    const was = e.mode;
     if (sees) {
+      c.exposed ||= !dog;
       e.timer = 0;
+      // No state writes a new target while the player is out of the beam.
       e.memory = { x: s.x, z: s.z };
+      const prior = e.mode;
       e.attention = Math.min(1, e.attention + dt * e.spec.notice * cfg.notice);
-      e.mode =
-        e.mode === "pursuit" || e.mode === "search" || e.attention >= 1
-          ? "pursuit"
-          : e.attention >= 0.52
-            ? "alert"
-            : "suspicious";
-      if (e.mode === "suspicious" && was !== "suspicious")
-        cue(e.spec.id === "dog" ? "bark" : "notice");
-      if (e.mode === "pursuit" && was !== "pursuit" && was !== "search") {
-        e.surprised = 0.85;
+      if (prior === "search" || e.attention >= 1) e.mode = "pursuit";
+      else if (prior !== "pursuit")
+        e.mode = e.attention >= 0.52 ? "alert" : "suspicious";
+
+      if (
+        e.mode === "suspicious" &&
+        prior !== "suspicious" &&
+        prior !== "alert"
+      )
+        cue(dog ? "bark" : "notice");
+      if (e.mode === "pursuit" && prior !== "pursuit" && prior !== "search") {
+        e.surprised = 0.8;
+        e.reaction = cfg.reaction;
+        e.pace = 0;
         c.heat[region(e)] = Math.min(1, c.heat[region(e)] + 0.58);
-        cue(e.spec.id === "dog" ? "bark" : "discover");
+        cue(dog ? "bark" : "discover");
       }
-      if (e.mode !== "pursuit") e.heading = Math.atan2(s.x - e.x, s.z - e.z);
+      aim(e, Math.atan2(e.memory.x - e.x, e.memory.z - e.z), dt);
     } else {
       e.timer += dt;
       e.attention = Math.max(0, e.attention - dt * 0.85);
-      if (e.mode === "pursuit" && e.timer > 0.3) {
+      if (e.mode === "pursuit") {
         e.mode = "search";
         e.timer = 0;
+        e.scanBase = null;
+        e.scanTime = 0;
         e.repath = 0;
+        e.path = [];
       }
-      if (
-        e.mode === "search" &&
-        (e.timer > cfg.search || (safe && e.timer > 1.1))
-      )
-        e.mode = "return";
-      if ((e.mode === "suspicious" || e.mode === "alert") && e.attention === 0)
+      if ((e.mode === "suspicious" || e.mode === "alert") && e.attention <= 0)
         e.mode = "wander";
     }
-    if (e.mode === "pursuit" || e.mode === "search") {
-      const d = gap(e, s);
-      if (sees && d < 0.77 && c.cooldown === 0) {
-        s.hp = Math.max(0, s.hp - cfg.damage);
-        c.cooldown = 1.6;
-        s.stamina = Math.max(20, s.stamina - 12);
-        cue("tag");
-      }
-      if (gap(e, e.memory) > 0.36)
-        travel(
-          e,
-          e.memory,
-          e.spec.run * cfg.pursuit * (e.mode === "search" ? 0.64 : 1),
-          dt,
-          c.obstacles,
-        );
-      else if (e.mode === "search") e.heading += dt * 1.75;
-      if (e.mode === "pursuit")
-        c.heat[region(e)] = Math.min(1, c.heat[region(e)] + dt * 0.071);
-    }
-    if (e.mode === "wander" || e.mode === "return") {
-      const route = e.spec.route;
-      const [x, z] = route[e.routeIndex % route.length];
-      if (gap(e, { x, z }) < 0.24) {
-        e.routeIndex++;
-        e.mode = "wander";
-        e.repath = 0;
-      } else travel(e, { x, z }, e.spec.walk, dt, c.obstacles);
+
+    switch (e.mode) {
+      case "pursuit":
+        c.heat[region(e)] = Math.min(1, c.heat[region(e)] + dt * 0.065);
+        if (e.reaction > 0) {
+          brake(e, dt);
+          break;
+        }
+        if (sees && gap(e, s) < CHASE.tagReach && c.cooldown <= 0) {
+          s.hp = Math.max(0, s.hp - cfg.damage);
+          c.cooldown = cfg.tagGrace;
+          e.reaction = CHASE.tagPause;
+          e.pace = 0;
+          cue("tag");
+          break;
+        }
+        travel(e, e.memory, pursuitSpeed(e, s.difficulty), dt, c.obstacles);
+        break;
+      case "search":
+        search(e, c, s, dt, safe);
+        break;
+      case "return":
+      case "wander":
+        patrol(e, dt, c.obstacles);
+        break;
+      default:
+        brake(e, dt);
     }
   }
-  const contact = c.enemies.some(threat);
+  const pursuing = c.enemies.some((e) => e.active && e.mode === "pursuit");
+  if (c.pursuing && !pursuing) cue("lost");
+  c.pursuing = pursuing;
+  const contact = c.enemies.some((e) => e.active && threat(e));
   if (c.contact && !contact) {
     c.escaped = 2.8;
     c.shield = 1.35;

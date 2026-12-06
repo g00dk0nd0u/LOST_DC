@@ -25,3 +25,5 @@ The camera stays at one angle. The second floor uses muted blue-green machines a
 The corridor connects the Data Hall, Staff Lounge, Reception and Auxiliary Power by walkable doors and side routes. The relay tile gives the player a reason to enter the darker room and cross the central corridor under pressure. The recovery location preserves a warm visual pause.
 
 See the [before/after and actual gameplay captures](m11/README.md). Future art work includes more bespoke room props and animations, richer interstitial scenes, and physical iPhone playtesting.
+
+M1.2 lowers the blackout ambient and directional light by about 62%. A short cool player light preserves nearby silhouettes, amber emergency fixtures light small areas, and enemy flashlights cast warm light onto floors, equipment and walls. Fixtures use a small pool of shared point lights. Night vision uses a higher green fill to reveal navigation and silhouettes while the visor has charge. See the [blackout and chase captures](m12/README.md).

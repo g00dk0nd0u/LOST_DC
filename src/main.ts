@@ -941,7 +941,7 @@ function updateHud() {
         `！逃げろ　追跡 ${pursuers.length}${level >= 2 ? `・警戒 ${level}` : ""}`,
       )
     : searching
-      ? "… SEARCHING · BREAK SIGHT"
+      ? "… LOST SIGHT · SEARCHING"
       : chase.escaped > 0
         ? "✦ CLEAR · CATCH YOUR BREATH"
         : suspicious
@@ -1071,9 +1071,12 @@ function frame(now: number) {
     drewPaused = paused;
   }
   audio.update(
-    chase.contact
+    chase.pursuing
       ? "pursuit"
-      : chase.enemies.some((e) => e.mode === "suspicious" || e.mode === "alert")
+      : chase.contact ||
+          chase.enemies.some(
+            (e) => e.mode === "suspicious" || e.mode === "alert",
+          )
         ? "suspicion"
         : refuge(state) && state.z > 13
           ? "rest"
@@ -1086,6 +1089,27 @@ function frame(now: number) {
   }
   requestAnimationFrame(frame);
 }
+// Safari grants touch activation on release and mouse activation on press.
+function wakeSound(event: PointerEvent | KeyboardEvent) {
+  if (!event.isTrusted) return;
+  if (event instanceof KeyboardEvent) {
+    if (event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
+  } else if (
+    event.button !== 0 ||
+    (event.type === "pointerdown") !== (event.pointerType === "mouse")
+  )
+    return;
+  void audio.unlock();
+}
+window.addEventListener("pointerdown", wakeSound, {
+  capture: true,
+  passive: true,
+});
+window.addEventListener("pointerup", wakeSound, {
+  capture: true,
+  passive: true,
+});
+window.addEventListener("keydown", wakeSound, { capture: true });
 document.documentElement.lang = language;
 translateInterface(app, language);
 updateLanguageButtons();
@@ -1110,10 +1134,17 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("test"))
       get inputs() {
         return { axis, sprinting, motion };
       },
+      get audioRunning() {
+        return audio.running;
+      },
       get failure() {
         return failure(state);
       },
-      screen: (p: Point) => view.screen(p),
+      screen: (p: Point, height?: number) => view.screen(p, height),
+      freeze: () => {
+        manualPause = true;
+      },
+      renderFrame: () => view.draw(state, chase, motion, 0),
       resetChase: () => {
         chase = createChase();
       },
