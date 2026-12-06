@@ -63,6 +63,10 @@ export class Audio {
   muted = true;
   volume = 0.48;
 
+  get outputGain() {
+    return this.mix?.gain.value;
+  }
+
   get running() {
     return this.context?.state === "running";
   }
@@ -182,20 +186,27 @@ export class Audio {
     if (this.muted || this.context?.state !== "running") return;
     const now = this.context.currentTime;
     if (this.paused || document.hidden) {
-      this.nextBeat = now + .08;
+      this.nextBeat = now + 0.08;
       return;
     }
     if (this.mood !== this.requestedMood) {
       this.mood = this.requestedMood;
-      this.nextBeat = Math.max(now, Math.min(this.nextBeat, now + .065));
+      this.nextBeat = Math.max(now, Math.min(this.nextBeat, now + 0.065));
       this.beat = 0;
     }
     const interval = score[this.mood].beat;
-    if (this.nextBeat < now - interval*2) this.nextBeat = now;
-    while (this.nextBeat < now + .12) {
+    if (this.nextBeat < now - interval * 2) this.nextBeat = now;
+    while (this.nextBeat < now + 0.12) {
       const time = Math.max(now, this.nextBeat);
-      for (const note of arrange(this.mood,this.beat))
-        this.tone(note.note, time + note.delay*interval, note.length*interval, note.wave, note.gain, true);
+      for (const note of arrange(this.mood, this.beat))
+        this.tone(
+          note.note,
+          time + note.delay * interval,
+          note.length * interval,
+          note.wave,
+          note.gain,
+          true,
+        );
       this.nextBeat = time + interval;
       this.beat++;
     }

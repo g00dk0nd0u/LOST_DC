@@ -20,7 +20,10 @@ export const newCampaign = (): Campaign => ({
   fatigue: 0,
 });
 
-export function validCampaign(value: unknown, stage: number): value is Campaign {
+export function validCampaign(
+  value: unknown,
+  stage: number,
+): value is Campaign {
   if (!value || typeof value !== "object") return false;
   const c = value as Campaign;
   return (
@@ -33,10 +36,11 @@ export function validCampaign(value: unknown, stage: number): value is Campaign 
     c.beat <= (chapters[c.day]?.tasks.length ?? 0) &&
     Array.isArray(c.flags) &&
     c.flags.every((f) => typeof f === "string" && /^[a-z-]+$/.test(f)) &&
-    (c.ending === null ? !(c.day === 7 && c.beat === chapters[7].tasks.length) :
-      (c.day === 7 &&
+    (c.ending === null
+      ? !(c.day === 7 && c.beat === chapters[7].tasks.length)
+      : c.day === 7 &&
         Object.hasOwn(endings, c.ending) &&
-        c.beat === chapters[7].tasks.length)) &&
+        c.beat === chapters[7].tasks.length) &&
     typeof c.finished === "boolean" &&
     (!c.finished || c.ending !== null) &&
     [c.food, c.fatigue].every((v) => Number.isFinite(v) && v >= 0 && v <= 100)
@@ -65,7 +69,8 @@ export function takeChoice(s: State, index: number) {
   if (!choice || !task) return;
   const c = s.campaign;
   mark(c, choice.flag);
-  if (c.day === 3 && task.room === "hall" && index === 1) mark(c, "borrowed-cart");
+  if (c.day === 3 && task.room === "hall" && index === 1)
+    mark(c, "borrowed-cart");
   if (c.day === 3 && task.room === "generator") {
     mark(c, ["reserve-radio", "reserve-cool", "reserve-clinic"][index]);
   }

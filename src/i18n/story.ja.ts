@@ -2,8 +2,8 @@ export const story: Record<string, string> = {
   "Kyushu · 19:14": "九州　19:14",
   "The valley goes quiet": "谷が静まりかえる",
   "Emergency power": "非常電源",
-  "The kettle clicks. Across the valley, every window is still lit.":
-    "電気ケトルがカチッと鳴る。谷の向こうでは、まだ家々の窓に灯りがともっている。",
+  "The kettle clicks. Across the valley, every window is still lit. Ren has brought a second umbrella for his mother. Eli has already borrowed it.":
+    "電気ケトルがカチッと鳴る。谷の向こうでは、まだ家々の窓に灯りがともっている。レンが母親のために持ってきた予備の傘は、もうエリが借りていた。",
   "Then the lights go out. The village, the vending machines, the whole valley. For three seconds, nothing moves.":
     "そのとき、灯りが消えた。集落も、自販機も、谷じゅうが真っ暗になる。三秒間、何も動かなかった。",
   "Then the generators begin. Mara calls from Reception. “If anybody can hear me, I’m still here.”":

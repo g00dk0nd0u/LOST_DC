@@ -164,7 +164,7 @@ export function conversation(id: string, stage: number): Conversation {
 export const opening = [
   {
     place: "Kyushu · 19:14",
-    text: "The kettle clicks. Across the valley, every window is still lit.",
+    text: "The kettle clicks. Across the valley, every window is still lit. Ren has brought a second umbrella for his mother. Eli has already borrowed it.",
   },
   {
     place: "The valley goes quiet",

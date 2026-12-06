@@ -406,13 +406,15 @@ export class View {
         geometry,
         this.surfaces.attach(
           new T.MeshLambertMaterial({
-            map: finish(id) ?? floorTexture(
-              id.startsWith("corridor") || id === "yard"
-                ? "corridor"
-                : id === "terrace"
-                  ? "lounge"
-                  : id,
-            ),
+            map:
+              finish(id) ??
+              floorTexture(
+                id.startsWith("corridor") || id === "yard"
+                  ? "corridor"
+                  : id === "terrace"
+                    ? "lounge"
+                    : id,
+              ),
             color:
               tileColors[id] ||
               rooms.find((r) => r.id === id)?.color ||
@@ -891,7 +893,9 @@ export class View {
     const frame = surprise
       ? 5
       : speed > 0.12
-        ? (running ? [3, 8, 4, 9] : [1, 6, 2, 7])[Math.floor(this.age * (running ? 14 : 9)) % 4]
+        ? (running ? [3, 8, 4, 9] : [1, 6, 2, 7])[
+            Math.floor(this.age * (running ? 14 : 9)) % 4
+          ]
         : Math.floor(this.age * 1.6) % 5 === 4
           ? 2
           : 0;
@@ -969,13 +973,16 @@ export class View {
     this.camera.updateProjectionMatrix();
   }
   balanceResolution(dt: number) {
-    if (dt <= 0 || dt > .5) return;
-    this.renderBudget += (dt - this.renderBudget) * .12;
+    if (dt <= 0 || dt > 0.5) return;
+    this.renderBudget += (dt - this.renderBudget) * 0.12;
     this.scaleCooldown -= dt;
     if (this.scaleCooldown > 0) return;
-    const next = this.renderBudget > .045
-      ? Math.max(.52, this.renderScale * .78)
-      : this.renderBudget < .025 ? Math.min(1, this.renderScale + .08) : this.renderScale;
+    const next =
+      this.renderBudget > 0.045
+        ? Math.max(0.52, this.renderScale * 0.78)
+        : this.renderBudget < 0.025
+          ? Math.min(1, this.renderScale + 0.08)
+          : this.renderScale;
     if (next === this.renderScale) return;
     this.renderScale = next;
     this.scaleCooldown = 1.3;
@@ -1014,7 +1021,12 @@ export class View {
     );
     this.camera.lookAt(this.target);
     const area = areaAt(s.x, s.z);
-    this.field.update(area === "lower" && s.campaign.day === 7, s.x, this.age, reduced);
+    this.field.update(
+      area === "lower" && s.campaign.day === 7,
+      s.x,
+      this.age,
+      reduced,
+    );
     this.rain.draw(
       this.age,
       area === "yard" || roomAt(s.x, s.z)?.id === "terrace",

@@ -97,13 +97,41 @@ function hair(p: Paint, a: Palette, back: boolean) {
         rect(p, "#63516a", x, y, 3, 2);
       break;
     case "ethan":
-      poly(p, ink, [3,14,4,7,9,3,15,4,19,1,26,5,28,12,22,14,20,8,14,9,9,15]);
-      poly(p, c, [4,12,6,7,10,5,15,6,20,3,25,6,26,9,21,9,19,7,13,9,9,12]);
+      poly(
+        p,
+        ink,
+        [
+          3, 14, 4, 7, 9, 3, 15, 4, 19, 1, 26, 5, 28, 12, 22, 14, 20, 8, 14, 9,
+          9, 15,
+        ],
+      );
+      poly(
+        p,
+        c,
+        [
+          4, 12, 6, 7, 10, 5, 15, 6, 20, 3, 25, 6, 26, 9, 21, 9, 19, 7, 13, 9,
+          9, 12,
+        ],
+      );
       rect(p, "#c39977", 19, 4, 5, 2);
       break;
     case "lina":
-      poly(p, ink, [3,18,4,8,10,3,23,3,28,8,29,22,24,24,21,18,23,10,13,8,9,12,8,23,4,23]);
-      poly(p, c, [4,17,6,8,12,4,22,5,27,10,27,22,24,22,23,12,19,8,12,9,8,16,7,22,5,22]);
+      poly(
+        p,
+        ink,
+        [
+          3, 18, 4, 8, 10, 3, 23, 3, 28, 8, 29, 22, 24, 24, 21, 18, 23, 10, 13,
+          8, 9, 12, 8, 23, 4, 23,
+        ],
+      );
+      poly(
+        p,
+        c,
+        [
+          4, 17, 6, 8, 12, 4, 22, 5, 27, 10, 27, 22, 24, 22, 23, 12, 19, 8, 12,
+          9, 8, 16, 7, 22, 5, 22,
+        ],
+      );
       rect(p, "#bf866a", 22, 10, 4, 2);
       break;
     case "eli":
@@ -273,8 +301,7 @@ function sprite(p: Paint, a: Palette, facing: number, frame: number) {
     p.restore();
     return;
   }
-  const stride =
-    [0, 2, -2, 4, -4, 0, 1, -1, 2, -2][frame] ?? 0;
+  const stride = [0, 2, -2, 4, -4, 0, 1, -1, 2, -2][frame] ?? 0;
   const spring = frame === 8 || frame === 9;
   p.translate(spring && facing === 1 ? 1 : 0, spring ? -2 : frame % 2 ? -1 : 0);
   rect(p, ink, 7, 26, 7, 5);
@@ -466,7 +493,8 @@ export function equipmentFace(kind: string) {
   if (["server", "gpu", "network", "rack"].includes(kind)) {
     rect(p, kind === "gpu" ? "#edb377" : "#9cbfb1", 4, 5, 22, 2);
     for (let y = 10; y < 42; y += 5) {
-      for (let x = 12; x < 24; x += 2) if ((x+y)%3) rect(p, "#46566f", x, y+3, 1, 1);
+      for (let x = 12; x < 24; x += 2)
+        if ((x + y) % 3) rect(p, "#46566f", x, y + 3, 1, 1);
       rect(p, "#222941", 5, y, 20, 4);
       rect(p, "#637589", 6, y, 16, 1);
       rect(p, kind === "gpu" ? "#d4a66b" : "#70b6a6", 7, y + 2, 2, 1);

@@ -92,24 +92,49 @@ export class SurfaceLighting {
     return material;
   }
 
-
-  update(lamps: SurfaceLight[], extra: readonly Rect[], floor: number, night: boolean, anchor: Point) {
+  update(
+    lamps: SurfaceLight[],
+    extra: readonly Rect[],
+    floor: number,
+    night: boolean,
+    anchor: Point,
+  ) {
     this.params.m12Floor.value = floor;
     this.params.m12Night.value = night ? 1 : 0;
     // Snap only the texture window; source positions, headings and blockers remain exact.
     const x = Math.round(anchor.x * 2) / 2 - span / 2;
     const z = Math.round(anchor.z * 2) / 2 - span / 2;
-    const key = JSON.stringify([x,z,extra, lamps.map(({origin,forward,range,cutoff,strength,warm}) =>
-      [origin.x,origin.z,forward.x,forward.z,range,cutoff,strength,warm])]);
+    const key = JSON.stringify([
+      x,
+      z,
+      extra,
+      lamps.map(({ origin, forward, range, cutoff, strength, warm }) => [
+        origin.x,
+        origin.z,
+        forward.x,
+        forward.z,
+        range,
+        cutoff,
+        strength,
+        warm,
+      ]),
+    ]);
     if (this.lastKey === key) return;
     this.lastKey = key;
-    this.params.m12Origin.value.set(x,z);
+    this.params.m12Origin.value.set(x, z);
     const ctx = this.ctx;
-    ctx.setTransform(1,0,0,1,0,0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#000";
-    ctx.fillRect(0,0,size,size);
-    ctx.setTransform(size/span,0,0,size/span,-x*size/span,-z*size/span);
+    ctx.fillRect(0, 0, size, size);
+    ctx.setTransform(
+      size / span,
+      0,
+      0,
+      size / span,
+      (-x * size) / span,
+      (-z * size) / span,
+    );
     ctx.globalCompositeOperation = "lighter";
     for (const lamp of lamps) this.paint(lamp, extra);
     this.lightmap.needsUpdate = true;
@@ -117,35 +142,48 @@ export class SurfaceLighting {
 
   private paint(lamp: SurfaceLight, extra: readonly Rect[]) {
     const { origin, forward, cutoff, range, warm, strength } = lamp;
-    const heading = Math.atan2(forward.z,forward.x);
+    const heading = Math.atan2(forward.z, forward.x);
     const half = Math.acos(cutoff);
-    const blockers = [...solids, ...extra].filter(r=>nearby(origin,range,r));
+    const blockers = [...solids, ...extra].filter((r) =>
+      nearby(origin, range, r),
+    );
     // Rays on both sides of each corner retain the hard, directional shadow.
-    const count = Math.ceil(half*32);
-    const angles = Array.from({ length: count+1 }, (_, i) => half*(2*i/count-1));
+    const count = Math.ceil(half * 32);
+    const angles = Array.from(
+      { length: count + 1 },
+      (_, i) => half * ((2 * i) / count - 1),
+    );
     for (const r of blockers)
-      for (const x of [r.x,r.x+r.w])
-        for (const z of [r.z,r.z+r.d]) {
-          const angle = wrap(Math.atan2(z-origin.z,x-origin.x)-heading);
-          for (const offset of [-0.00006,0.00006])
-            if (Math.abs(angle+offset)<half) angles.push(angle+offset);
+      for (const x of [r.x, r.x + r.w])
+        for (const z of [r.z, r.z + r.d]) {
+          const angle = wrap(Math.atan2(z - origin.z, x - origin.x) - heading);
+          for (const offset of [-0.00006, 0.00006])
+            if (Math.abs(angle + offset) < half) angles.push(angle + offset);
         }
-    angles.sort((a,b)=>a-b);
+    angles.sort((a, b) => a - b);
     const ctx = this.ctx;
     ctx.beginPath();
-    if (half < tau/2) ctx.moveTo(origin.x,origin.z);
+    if (half < tau / 2) ctx.moveTo(origin.x, origin.z);
     angles.forEach((offset, i) => {
-      const dx = Math.cos(heading+offset);
-      const dz = Math.sin(heading+offset);
-      const distance = rayDistance(origin,dx,dz,range,[],0,blockers);
-      if (!i && half >= tau/2) ctx.moveTo(origin.x+dx*distance,origin.z+dz*distance);
-      else ctx.lineTo(origin.x+dx*distance,origin.z+dz*distance);
+      const dx = Math.cos(heading + offset);
+      const dz = Math.sin(heading + offset);
+      const distance = rayDistance(origin, dx, dz, range, [], 0, blockers);
+      if (!i && half >= tau / 2)
+        ctx.moveTo(origin.x + dx * distance, origin.z + dz * distance);
+      else ctx.lineTo(origin.x + dx * distance, origin.z + dz * distance);
     });
     ctx.closePath();
     const color = warm ? "255 163 77" : "148 194 255";
-    const gradient = ctx.createRadialGradient(origin.x,origin.z,0,origin.x,origin.z,range);
-    gradient.addColorStop(0,`rgb(${color} / ${Math.min(1,strength*.68)})`);
-    gradient.addColorStop(1,`rgb(${color} / ${strength*.13})`);
+    const gradient = ctx.createRadialGradient(
+      origin.x,
+      origin.z,
+      0,
+      origin.x,
+      origin.z,
+      range,
+    );
+    gradient.addColorStop(0, `rgb(${color} / ${Math.min(1, strength * 0.68)})`);
+    gradient.addColorStop(1, `rgb(${color} / ${strength * 0.13})`);
     ctx.fillStyle = gradient;
     ctx.fill();
   }

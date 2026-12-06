@@ -410,18 +410,32 @@ function campaignAction() {
     return {
       label: localized("CONTINUE STORY", "物語を進める"),
       run: () => {
-        const kind = c.day === 5 && task.room === "bench" ? "handheld"
-          : c.day === 7 && task.room === "isolation" ? "array" : null;
-        if (!kind || c.flags.includes(kind === "array" ? "array-seen" : "console-seen")) {
+        const kind =
+          c.day === 5 && task.room === "bench"
+            ? "handheld"
+            : c.day === 7 && task.room === "isolation"
+              ? "array"
+              : null;
+        if (
+          !kind ||
+          c.flags.includes(kind === "array" ? "array-seen" : "console-seen")
+        ) {
           presentTask(campaignUi(), task);
           return;
         }
         const ui = campaignUi();
-        experiment(kind, language, ui.panel, modalRoot, index => audio.effect(index === 2 ? "link" : "dialogue"), () => {
-          mark(c, kind === "array" ? "array-seen" : "console-seen");
-          persist();
-          presentTask(ui, task);
-        });
+        experiment(
+          kind,
+          language,
+          ui.panel,
+          modalRoot,
+          (index) => audio.effect(index === 2 ? "link" : "dialogue"),
+          () => {
+            mark(c, kind === "array" ? "array-seen" : "console-seen");
+            persist();
+            presentTask(ui, task);
+          },
+        );
       },
     };
   if (!c.finished && c.ending && near(taskPoint(endings[c.ending].room), 1.7))
@@ -433,9 +447,10 @@ function campaignAction() {
         if (c.ending) presentEnding(campaignUi(), c.ending);
       },
     };
-  if (!task && c.day < 7 && (c.day > 1 || room === "lounge"))
-    return { label: localized("NEXT DAY", "翌日へ"), run: nextDay };
-  if (["lounge", "bath-common", "workshop"].includes(room ?? ""))
+  if (
+    ["lounge", "bath-common", "workshop"].includes(room ?? "") &&
+    (c.day > 1 ? !!task || c.day === 7 : false)
+  )
     return { label: localized("RECOVER", "休息する"), run: openCare };
   if (room === "stores" && c.day >= 2 && !c.flags.includes("supplies"))
     return {
@@ -455,6 +470,8 @@ function campaignAction() {
         };
       },
     };
+  if (!task && c.day < 7 && (c.day > 1 || room === "lounge"))
+    return { label: localized("NEXT DAY", "翌日へ"), run: nextDay };
 }
 function canUseLanding(label: string) {
   return label === "ENTER RECORD"
@@ -507,6 +524,18 @@ function action() {
         if (state.battery === 100) {
           notify("The monocular is fully charged.");
           return;
+        }
+        if (!facility(state).essentials) {
+          if (state.campaign.flags.includes("dock-spare-used")) {
+            notify(
+              localized(
+                "The dock is offline and its spare cell is gone.",
+                "充電台は停電中。予備電池も使い切った。",
+              ),
+            );
+            return;
+          }
+          mark(state.campaign, "dock-spare-used");
         }
         recharge(state);
         audio.effect("recover");
@@ -678,7 +707,7 @@ function pause() {
   };
 }
 function campusMap(area: Area = areaAt(state.x, state.z)) {
-  if (chase.contact) {
+  if (chase.pursuing) {
     notify("Shake the pursuit before checking the map.");
     return;
   }
@@ -731,7 +760,7 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
     `<div class="floor-tabs">${tabs}</div>
      <p>${connected ? t("Tap a room to walk there. Shut doors open again after a few seconds.") : t("Use the service stairs to change floors.")}</p>
      <div class="map-grid">${roomGrid}</div>
-     ${connected && area === "ground" && state.stage === 1 && !state.relay ? `<button id="relay-route">${localized("Walk to the relay aisle","中継器の通路へ歩く")}</button>` : ""}
+     ${connected && area === "ground" && state.stage === 1 && !state.relay ? `<button id="relay-route">${localized("Walk to the relay aisle", "中継器の通路へ歩く")}</button>` : ""}
      ${!connected && access ? '<button id="stairs-route" class="primary">Walk to the stairs</button>' : ""}
      <p class="muted">${localized(`◇ Your location: ${roomAt(state.x, state.z)?.name || floorNames[current]}`, `◇ 現在地　${t(roomAt(state.x, state.z)?.name || floorNames[current])}`)}</p>`,
   );
@@ -739,10 +768,11 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
     .querySelectorAll<HTMLButtonElement>("[data-area]")
     .forEach((b) => (b.onclick = () => campusMap(b.dataset.area as Area)));
   const relay = modalRoot.querySelector<HTMLButtonElement>("#relay-route");
-  if (relay) relay.onclick = () => {
-    path = pathfind([state.x,state.z], [32.5,3.5], chase.obstacles);
-    close();
-  };
+  if (relay)
+    relay.onclick = () => {
+      path = pathfind([state.x, state.z], [32.5, 3.5], chase.obstacles);
+      close();
+    };
   const button = modalRoot.querySelector<HTMLButtonElement>("#stairs-route");
   if (button && access)
     button.onclick = () => {
@@ -1096,9 +1126,19 @@ function updateHud() {
   }
   const time = clock(state);
   const power = facility(state);
-  label("fuel", power.source === "reserve" ? localized(`RES ${Math.ceil(power.backupHours)}h`,`予備 ${Math.ceil(power.backupHours)}h`)
-    : power.source === "external" ? localized("GRID", "外部電源")
-    : power.source === "offline" && state.stage >= 2 ? localized("OFFLINE", "停電") : time.fuel);
+  label(
+    "fuel",
+    power.source === "reserve"
+      ? localized(
+          `RES ${Math.ceil(power.backupHours)}h`,
+          `予備 ${Math.ceil(power.backupHours)}h`,
+        )
+      : power.source === "external"
+        ? localized("GRID", "外部電源")
+        : power.source === "offline" && state.stage >= 2
+          ? localized("OFFLINE", "停電")
+          : time.fuel,
+  );
   label("clock", time.time);
   label(
     "day",
@@ -1357,6 +1397,9 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has("test"))
       },
       get inputs() {
         return { axis, sprinting, motion };
+      },
+      get audioGain() {
+        return audio.outputGain;
       },
       get audioRunning() {
         return audio.running;

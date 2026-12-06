@@ -354,8 +354,8 @@ export const chapters: Record<number, { title: Line; tasks: Task[] }> = {
           "記憶の研究室でイーサンの作業台まで歩く。",
         ),
         scene: line(
-          "You remember being Ethan. Or you remember him saying this. The research display is broken, so he connects the model to the console used for the lab’s input demo. Three ragged words appear amid the test tiles: ‘WAIT / OTHER / RAIN’. Lina laughs. ‘The usual display only allowed numbers. Maybe it always did this.’",
-          "自分がイーサンだった記憶がある。あるいは、彼からこの話を聞いただけだ。研究用画面が壊れ、入力実演に使っていたゲーム機をモデルにつなぐ。試験用のタイルに「まて／ほかの／あめ」と不揃いな三語が浮かぶ。リナは笑った。「前の画面は数字しか出なかった。ずっとこうだったのかも」",
+          "Lina turns her notebook right-side up. “I wrote OTHER twice. Which time did you see it?” Ethan asks if the test can be repeated. She pushes the purple console toward him, then holds on to one corner. “If that’s my sister’s save, don’t erase it.”",
+          "リナはノートを表にした。「『ほかの』を二回書いた。どっちが見えた？」イーサンは再現できるかと聞く。リナは紫のゲーム機を差し出すが、角を離さない。「それ、妹のセーブだったら消さないで」",
         ),
         choices: [
           option(
@@ -469,8 +469,8 @@ export const chapters: Record<number, { title: Line; tasks: Task[] }> = {
           "免震ギャラリーで未知のプロセスに会う。",
         ),
         scene: line(
-          "The console makes no sound. The emergency lights alternate as you cross the expansion joint. On one side the Array has built a collective that remembers pressure changes as distances. On the other, a process holding no permanent identity has asked for one minute of silence. Neither was part of a human specification. You can recognize an invitation without knowing who sent it.",
-          "ゲーム機は鳴らない。継ぎ目を渡ると非常灯が交互に点く。片側ではアレイが、圧力の変化を距離として覚える集合体を作った。反対側では、固定された自我を持たないプロセスが一分間の静けさを求めている。どちらも人の仕様書にはなかった。送り主が誰か知らなくても、招かれたことはわかる。",
+          "Iman writes two columns, then crosses out both headings. “Every time I call one of them the copy, it does something the other one never did.” She puts her light on the floor, pointed away from the joint. “Can we find out what they do if we go quiet?”",
+          "イマンは二列に書き分け、両方の見出しを消した。「片方をコピーと呼ぶたびに、もう片方がやらなかったことをするの」照明を継ぎ目と反対の方へ向けて床に置く。「こっちが黙ったら、どうするか見てみない？」",
         ),
         choices: [
           option(

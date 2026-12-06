@@ -46,6 +46,12 @@ async function task(
   await interact(p, /CONTINUE STORY/);
   if (capture)
     await p.screenshot({ path: `test-results/campaign/day-${capture}.png` });
+  for (
+    let i = 0;
+    i < 3 && (await p.locator("#advance-experiment").isVisible());
+    i++
+  )
+    await p.locator("#advance-experiment").tap();
   await p.locator(`[data-reply="${reply}"]`).tap();
   await p.locator("#campaign-continue").tap();
 }

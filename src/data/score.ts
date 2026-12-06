@@ -69,7 +69,13 @@ export const score = {
 } satisfies Record<string, Phrase>;
 export type Mood = keyof typeof score;
 
-type Section = { offset: number; lead: number; bass: number; answer: number; air?: boolean };
+type Section = {
+  offset: number;
+  lead: number;
+  bass: number;
+  answer: number;
+  air?: boolean;
+};
 const opening: Section = { offset: 0, lead: 0, bass: 0, answer: 0 };
 const movement: Section[] = [
   opening,
@@ -102,21 +108,61 @@ export function arrange(mood: Mood, step: number) {
   const phrase = score[mood];
   const cells = phrase.melody.length;
   const sectionsForMood = sections(mood);
-  const section = sectionsForMood[Math.floor(step/cells) % sectionsForMood.length];
+  const section =
+    sectionsForMood[Math.floor(step / cells) % sectionsForMood.length];
   const beat = step % cells;
-  const source = phrase.melody[(beat+section.offset)%cells];
-  const bass = phrase.bass[Math.floor(beat/4)%phrase.bass.length]+section.bass;
-  const tones: {note:number; delay:number; length:number; wave:"triangle" | "sine" | "square"; gain:number}[] = [];
+  const source = phrase.melody[(beat + section.offset) % cells];
+  const bass =
+    phrase.bass[Math.floor(beat / 4) % phrase.bass.length] + section.bass;
+  const tones: {
+    note: number;
+    delay: number;
+    length: number;
+    wave: "triangle" | "sine" | "square";
+    gain: number;
+  }[] = [];
   if (source && !(section.air && beat >= 14))
-    tones.push({ note:source+section.lead, delay:0, length:.87, wave:"triangle", gain:.10 });
+    tones.push({
+      note: source + section.lead,
+      delay: 0,
+      length: 0.87,
+      wave: "triangle",
+      gain: 0.1,
+    });
   if (beat % 4 === 0) {
-    tones.push({ note:bass,delay:0,length:2.2,wave:"sine",gain:.17 },
-      { note:bass+12+phrase.chord+section.answer,delay:.08,length:2.8,wave:"triangle",gain:.042 });
+    tones.push(
+      { note: bass, delay: 0, length: 2.2, wave: "sine", gain: 0.17 },
+      {
+        note: bass + 12 + phrase.chord + section.answer,
+        delay: 0.08,
+        length: 2.8,
+        wave: "triangle",
+        gain: 0.042,
+      },
+    );
   } else if (beat % 4 === 2)
-    tones.push({ note:bass+12,delay:0,length:.7,wave:"sine",gain:.085 });
+    tones.push({
+      note: bass + 12,
+      delay: 0,
+      length: 0.7,
+      wave: "sine",
+      gain: 0.085,
+    });
   if (section.air && beat % 4 === 3 && beat < 14)
-    tones.push({ note:bass+phrase.chord+24,delay:.15,length:1.3,wave:"sine",gain:.047 });
-  if ("pulse" in phrase && beat%2===1)
-    tones.push({note:beat%4===3?39:34,delay:0,length:.24,wave:"square",gain:.033});
+    tones.push({
+      note: bass + phrase.chord + 24,
+      delay: 0.15,
+      length: 1.3,
+      wave: "sine",
+      gain: 0.047,
+    });
+  if ("pulse" in phrase && beat % 2 === 1)
+    tones.push({
+      note: beat % 4 === 3 ? 39 : 34,
+      delay: 0,
+      length: 0.24,
+      wave: "square",
+      gain: 0.033,
+    });
   return tones;
 }

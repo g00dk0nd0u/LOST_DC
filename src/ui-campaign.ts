@@ -67,29 +67,40 @@ export function presentTask(ui: Present, task: Task) {
 }
 
 function epilogueArt(ending: Ending) {
-  const colors: Record<Ending, [string,string,string]> = {
-    convoy:["#343651","#d08d6b","#eac9a1"],
-    air:["#344863","#829faf","#f0c8a3"],
-    restart:["#3f4356","#839689","#ebe5ac"],
-    listen:["#2c284b","#8470a4","#afdac2"],
-    partial:["#34364d","#776b83","#bd8c90"],
+  const colors: Record<Ending, [string, string, string]> = {
+    convoy: ["#343651", "#d08d6b", "#eac9a1"],
+    air: ["#344863", "#829faf", "#f0c8a3"],
+    restart: ["#3f4356", "#839689", "#ebe5ac"],
+    listen: ["#2c284b", "#8470a4", "#afdac2"],
+    partial: ["#34364d", "#776b83", "#bd8c90"],
   };
   const [dark, mid, light] = colors[ending];
-  const c=canvas(176,36),p=c.getContext("2d")!;
-  const box=(x:number,y:number,w:number,h:number,color:string)=>{p.fillStyle=color;p.fillRect(x,y,w,h);};
-  box(0,0,176,36,dark);
-  box(0,24,176,12,mid);
-  for (let i=0;i<11;i++) {
-    const x=i*16, top=12+Math.round(Math.sin(i*.76)*7);
-    box(x,top,16,24-top,mid);
-    box(x,top-1,16,1,light);
+  const c = canvas(176, 36),
+    p = c.getContext("2d")!;
+  const box = (x: number, y: number, w: number, h: number, color: string) => {
+    p.fillStyle = color;
+    p.fillRect(x, y, w, h);
+  };
+  box(0, 0, 176, 36, dark);
+  box(0, 24, 176, 12, mid);
+  for (let i = 0; i < 11; i++) {
+    const x = i * 16,
+      top = 12 + Math.round(Math.sin(i * 0.76) * 7);
+    box(x, top, 16, 24 - top, mid);
+    box(x, top - 1, 16, 1, light);
   }
-  const centers: Record<Ending,number[]> = {convoy:[18,55,91],air:[92],restart:[45,75,105,135],listen:[74,101],partial:[17,60]};
+  const centers: Record<Ending, number[]> = {
+    convoy: [18, 55, 91],
+    air: [92],
+    restart: [45, 75, 105, 135],
+    listen: [74, 101],
+    partial: [17, 60],
+  };
   for (const x of centers[ending]) {
-    box(x,25,13,5,dark);
-    box(x+(ending === "air" ? 5 : 10),25,4,2,light);
-    if (ending === "air") box(x-8,22,25,1,light);
-    if (ending === "listen") box(x+3,19,5,3,light);
+    box(x, 25, 13, 5, dark);
+    box(x + (ending === "air" ? 5 : 10), 25, 4, 2, light);
+    if (ending === "air") box(x - 8, 22, 25, 1, light);
+    if (ending === "listen") box(x + 3, 19, 5, 3, light);
   }
   return c.toDataURL();
 }

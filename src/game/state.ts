@@ -122,7 +122,11 @@ export function recharge(s: State) {
   spendTime(s, SIM.rechargeMinutes);
 }
 export function failure(s: State) {
-  return s.hp <= 0 ? "captured" : !facility(s).essentials && s.stage < 2 ? "power" : null;
+  return s.hp <= 0
+    ? "captured"
+    : !facility(s).essentials && s.stage < 2
+      ? "power"
+      : null;
 }
 export function retry(
   s: State,

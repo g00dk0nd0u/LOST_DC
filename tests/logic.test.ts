@@ -438,3 +438,69 @@ it("migrates the M1.2 checkpoint and preserves campaign choices and finale on re
   expect(chooseEnding(s, "listen")).toBe(true);
   expect(decode(JSON.stringify(s))!.campaign).toEqual(s.campaign);
 });
+
+it("shed loads at 72 hours, exhaust finite reserves, and restore supply only on the restart ending", async () => {
+  const { facility } = await import("../src/game/facility");
+  const { finishEnding } = await import("../src/game/campaign");
+  const { spendTime } = await import("../src/game/state");
+  const s = fresh();
+  s.stage = 4;
+  s.campaign.day = 3;
+  s.campaign.flags.push("reserve-cool");
+  spendTime(s, 72 * 60);
+  expect(facility(s)).toMatchObject({
+    fuelHours: 0,
+    backupHours: 22,
+    source: "reserve",
+    essentials: true,
+    communications: false,
+    cooling: true,
+    it: false,
+  });
+  spendTime(s, 22 * 60);
+  expect(facility(s)).toMatchObject({
+    source: "offline",
+    backupHours: 0,
+    essentials: false,
+    it: false,
+    recovery: false,
+  });
+  expect(failure(s)).toBeNull();
+  s.campaign.day = 7;
+  s.campaign.beat = 2;
+  expect(decode(JSON.stringify(s))).toBeNull();
+  s.campaign.ending = "restart";
+  expect(facility(s).source).toBe("offline");
+  expect(finishEnding(s)).toBe(true);
+  expect(finishEnding(s)).toBe(false);
+  expect(facility(s)).toMatchObject({
+    source: "external",
+    it: true,
+    communications: true,
+    cooling: true,
+  });
+  expect(decode(JSON.stringify(s))).toEqual(s);
+  s.stage = 2;
+  expect(decode(JSON.stringify(s))).toBeNull();
+});
+
+it("uses full-length arrangements for the core score", async () => {
+  const { arrange, score, sections } = await import("../src/data/score");
+  for (const mood of [
+    "title",
+    "rain",
+    "explore",
+    "suspicion",
+    "pursuit",
+    "rest",
+    "ethan",
+    "lower",
+    "array",
+    "dawn",
+  ] as const) {
+    const length = sections(mood).length * score[mood].melody.length;
+    expect(length * score[mood].beat, mood).toBeGreaterThanOrEqual(27);
+    expect(arrange(mood, 0)).toEqual(arrange(mood, length));
+    expect(arrange(mood, 0)).not.toEqual(arrange(mood, 16));
+  }
+});
