@@ -1,0 +1,27 @@
+import { SIM } from "./tuning";
+import type { State } from "./state";
+
+const reserve = { radio: 31, cooling: 22, clinic: 16 } as const;
+
+/** An abstract campus energy ledger measured in hours of essential operation. */
+export function facility(s: State) {
+  const c = s.campaign;
+  const has = (flag: string) => c.flags.includes(flag);
+  const allocation = has("reserve-cool") ? "cooling"
+    : has("reserve-clinic") ? "clinic"
+    : has("reserve-radio") || has("radio") ? "radio"
+    : has("cool") ? "cooling" : "clinic";
+  const fuelHours = Math.max(0, SIM.generatorMinutes - s.elapsed) / 60;
+  const backupHours = c.day >= 3
+    ? Math.max(0, reserve[allocation] - Math.max(0, s.elapsed - SIM.generatorMinutes) / 60)
+    : 0;
+  const external = c.finished && c.ending === "restart";
+  const source = external ? "external" : fuelHours > 0 ? "generator" : backupHours > 0 ? "reserve" : "offline";
+  const essentials = source !== "offline";
+  const cooling = source === "generator" || external || (source === "reserve" && allocation === "cooling");
+  const communications = s.stage >= 2 && (source === "generator" || external || (source === "reserve" && allocation !== "cooling"));
+  const it = cooling && (source === "generator" || external);
+  // The bath can use stored heat while the machinery is warm, never when completely isolated.
+  const recovery = essentials && (cooling || has("cool"));
+  return { fuelHours, backupHours, allocation, source, essentials, communications, cooling, it, recovery };
+}

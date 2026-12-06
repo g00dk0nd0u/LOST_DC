@@ -1,5 +1,5 @@
 import { chapters, endings, type Ending } from "../data/campaign";
-import type { State } from "./state";
+import { spendTime, type State } from "./state";
 
 export type Campaign = {
   day: number;
@@ -20,19 +20,20 @@ export const newCampaign = (): Campaign => ({
   fatigue: 0,
 });
 
-export function validCampaign(value: unknown): value is Campaign {
+export function validCampaign(value: unknown, stage: number): value is Campaign {
   if (!value || typeof value !== "object") return false;
   const c = value as Campaign;
   return (
     Number.isInteger(c.day) &&
     c.day >= 1 &&
     c.day <= 7 &&
+    (c.day === 1 || stage === 4) &&
     Number.isInteger(c.beat) &&
     c.beat >= 0 &&
     c.beat <= (chapters[c.day]?.tasks.length ?? 0) &&
     Array.isArray(c.flags) &&
     c.flags.every((f) => typeof f === "string" && /^[a-z-]+$/.test(f)) &&
-    (c.ending === null ||
+    (c.ending === null ? !(c.day === 7 && c.beat === chapters[7].tasks.length) :
       (c.day === 7 &&
         Object.hasOwn(endings, c.ending) &&
         c.beat === chapters[7].tasks.length)) &&
@@ -53,7 +54,8 @@ export function advanceChapter(s: State) {
   c.beat = 0;
   c.food = Math.max(0, c.food - 9);
   c.fatigue = Math.max(0, c.fatigue - 25);
-  s.elapsed = Math.max(s.elapsed, (c.day - 1) * 1440 + 7 * 60 - (19 * 60 + 14));
+  const morning = (c.day - 1) * 1440 + 7 * 60 - (19 * 60 + 14);
+  spendTime(s, Math.max(0, morning - s.elapsed));
   if (c.day === 7) c.food = Math.max(20, c.food);
   return true;
 }
@@ -63,6 +65,10 @@ export function takeChoice(s: State, index: number) {
   if (!choice || !task) return;
   const c = s.campaign;
   mark(c, choice.flag);
+  if (c.day === 3 && task.room === "hall" && index === 1) mark(c, "borrowed-cart");
+  if (c.day === 3 && task.room === "generator") {
+    mark(c, ["reserve-radio", "reserve-cool", "reserve-clinic"][index]);
+  }
   s.history.push(
     `${task.speaker}: ${task.scene[0]}`,
     `You: ${choice.text[0]}`,
@@ -101,6 +107,11 @@ export function chooseEnding(s: State, ending: Ending) {
   s.campaign.ending = ending;
   s.campaign.beat++;
   s.history.push(`You: ${endings[ending].choice[0]}`);
+  return true;
+}
+export function finishEnding(s: State) {
+  if (s.stage !== 4 || !s.campaign.ending || s.campaign.finished) return false;
+  s.campaign.finished = true;
   return true;
 }
 export function provisions(s: State, kind: "meal" | "rest" | "bath") {

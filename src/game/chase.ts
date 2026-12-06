@@ -398,7 +398,8 @@ export function tickChase(
   c.exposed = false;
   for (const e of c.enemies) {
     e.speed = 0;
-    if (e.spec.id === "shopper" && s.campaign.flags.includes("mutual")) {
+    if ((e.spec.id === "shopper" && s.campaign.flags.includes("mutual")) ||
+        (e.spec.id === "thief" && s.campaign.flags.includes("borrowed-cart"))) {
       e.active = false;
       e.mode = "wander";
       continue;

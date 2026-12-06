@@ -1,3 +1,4 @@
+import { facility } from "./facility";
 import { newCampaign, validCampaign, type Campaign } from "./campaign";
 import { blocked, radius, type Point, type Rect } from "../data/world";
 import { difficulty, SIM, type Difficulty } from "./tuning";
@@ -91,7 +92,7 @@ export function advance(
 }
 export function spendTime(s: State, minutes: number) {
   s.elapsed += minutes;
-  s.fuel = Math.max(0, SIM.generatorMinutes - s.elapsed) / 60;
+  s.fuel = facility(s).fuelHours;
 }
 export function clock(s: State) {
   const minute = Math.floor(SIM.startMinute + s.elapsed);
@@ -121,7 +122,7 @@ export function recharge(s: State) {
   spendTime(s, SIM.rechargeMinutes);
 }
 export function failure(s: State) {
-  return s.hp <= 0 ? "captured" : s.fuel <= 0 && s.stage < 2 ? "power" : null;
+  return s.hp <= 0 ? "captured" : !facility(s).essentials && s.stage < 2 ? "power" : null;
 }
 export function retry(
   s: State,
@@ -184,7 +185,7 @@ export function decode(raw: string): State | null {
           : parsed;
     if (
       s.version !== 3 ||
-      !validCampaign(s.campaign) ||
+      !validCampaign(s.campaign, s.stage) ||
       !(s.difficulty === "story" || s.difficulty === "survival") ||
       !Number.isFinite(s.checkpointTime) ||
       s.checkpointTime < 0 ||

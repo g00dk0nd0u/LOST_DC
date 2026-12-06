@@ -1,3 +1,5 @@
+import { facility } from "./game/facility";
+import { finishEnding } from "./game/campaign";
 import "./style.css";
 import { View, type Motion } from "./render/scene";
 import { introArt } from "./render/intro";
@@ -385,7 +387,7 @@ function openCare() {
     `<p>${local("Eli: Someone needs to test the soup. I’ve twice sacrificed myself for science.", "エリ「誰かスープの味見を。科学のために、もう二度も犠牲になったよ」")}</p>
     <button data-care="meal">${local("Have a meal", "食事を取る")}</button>
     <button data-care="rest">${local("Take a short rest", "ひと休みする")}</button>
-    ${roomAt(state.x, state.z)?.id === "bath-common" && state.campaign.flags.includes("cool") ? `<button data-care="bath">${local("Use the waste-heat bath", "廃熱のお湯を使う")}</button>` : ""}`,
+    ${roomAt(state.x, state.z)?.id === "bath-common" && facility(state).recovery ? `<button data-care="bath">${local("Use the waste-heat bath", "廃熱のお湯を使う")}</button>` : ""}`,
   );
   modalRoot.querySelectorAll<HTMLButtonElement>("[data-care]").forEach(
     (b) =>
@@ -408,11 +410,11 @@ function campaignAction() {
       label: localized("CONTINUE STORY", "物語を進める"),
       run: () => presentTask(campaignUi(), task),
     };
-  if (c.ending && near(taskPoint(endings[c.ending].room), 1.7))
+  if (!c.finished && c.ending && near(taskPoint(endings[c.ending].room), 1.7))
     return {
       label: localized("EPILOGUE", "終幕"),
       run: () => {
-        c.finished = true;
+        if (!finishEnding(state)) return;
         persist();
         if (c.ending) presentEnding(campaignUi(), c.ending);
       },
@@ -715,12 +717,18 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
     `<div class="floor-tabs">${tabs}</div>
      <p>${connected ? t("Tap a room to walk there. Shut doors open again after a few seconds.") : t("Use the service stairs to change floors.")}</p>
      <div class="map-grid">${roomGrid}</div>
+     ${connected && area === "ground" && state.stage === 1 && !state.relay ? `<button id="relay-route">${localized("Walk to the relay aisle","中継器の通路へ歩く")}</button>` : ""}
      ${!connected && access ? '<button id="stairs-route" class="primary">Walk to the stairs</button>' : ""}
      <p class="muted">${localized(`◇ Your location: ${roomAt(state.x, state.z)?.name || floorNames[current]}`, `◇ 現在地　${t(roomAt(state.x, state.z)?.name || floorNames[current])}`)}</p>`,
   );
   modalRoot
     .querySelectorAll<HTMLButtonElement>("[data-area]")
     .forEach((b) => (b.onclick = () => campusMap(b.dataset.area as Area)));
+  const relay = modalRoot.querySelector<HTMLButtonElement>("#relay-route");
+  if (relay) relay.onclick = () => {
+    path = pathfind([state.x,state.z], [32.5,3.5], chase.obstacles);
+    close();
+  };
   const button = modalRoot.querySelector<HTMLButtonElement>("#stairs-route");
   if (button && access)
     button.onclick = () => {
@@ -765,7 +773,15 @@ $("#journal").onclick = () => {
     "QUEST & CONVERSATION JOURNAL",
     `${state.stage === 4 ? `<p class="lead">${campaignObjective() || ""}</p><p>${localized("Food", "食料")} ${Math.round(state.campaign.food)}% · ${localized("Fatigue", "疲労")} ${Math.round(state.campaign.fatigue)}%</p>` : ""}<ol class="quest-list">${objectives.map((o, i) => `<li class="${i < state.stage ? "done" : i === state.stage ? "active" : ""}">${i < state.stage ? "✓ " : ""}${t(o)}</li>`).join("")}</ol><h3>Conversation history</h3><div class="history"></div><p class="muted">Choices affect trust and the chapter’s closing scene. A missing signature is evidence of uncertainty, not guilt.</p>`,
   );
+  const service = facility(state);
+  const status = document.createElement("p");
+  status.className = "muted";
+  status.textContent = localized(
+    `Essentials ${service.essentials ? "on" : "off"} · cooling ${service.cooling ? "on" : "off"} · radio ${service.communications ? "on" : "off"} · IT ${service.it ? "on" : "off"}`,
+    `最低限の電力 ${service.essentials ? "有" : "無"}・冷却 ${service.cooling ? "有" : "無"}・無線 ${service.communications ? "有" : "無"}・計算機 ${service.it ? "有" : "無"}`,
+  );
   const h = $(".history");
+  h.before(status);
   if (!state.history.length) h.textContent = t("The story is just beginning.");
   for (const entry of state.history) {
     const p = document.createElement("p");
@@ -1045,6 +1061,9 @@ function campaignObjective() {
   );
 }
 function updateHud() {
+  const world = $("#world");
+  const walking = path.length ? "true" : "false";
+  if (world.dataset.walking !== walking) world.dataset.walking = walking;
   const goal =
     campaignObjective() ??
     (state.stage === 1 && !state.relay
@@ -1062,7 +1081,10 @@ function updateHud() {
     if (meter.value !== Math.ceil(value)) meter.value = Math.ceil(value);
   }
   const time = clock(state);
-  label("fuel", time.fuel);
+  const power = facility(state);
+  label("fuel", power.source === "reserve" ? localized(`RES ${Math.ceil(power.backupHours)}h`,`予備 ${Math.ceil(power.backupHours)}h`)
+    : power.source === "external" ? localized("GRID", "外部電源")
+    : power.source === "offline" && state.stage >= 2 ? localized("OFFLINE", "停電") : time.fuel);
   label("clock", time.time);
   label(
     "day",
