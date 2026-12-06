@@ -158,7 +158,7 @@ test("touch campaign from blackout to two distinct endings", async ({
     await travel(p, "lounge", "First Floor");
     await p.evaluate(() => (window as any).__game.persist());
     const save = await p.evaluate(() =>
-      localStorage.getItem("last-shift.save.v3")!,
+      localStorage.getItem("last-shift.save.v4")!,
     );
     await interact(p, /CONTINUE STORY/);
     await p
@@ -174,7 +174,7 @@ test("touch campaign from blackout to two distinct endings", async ({
     await p.goto("about:blank");
     await p.addInitScript((save) => {
       if (location.protocol === "http:")
-        localStorage.setItem("last-shift.save.v3", save);
+        localStorage.setItem("last-shift.save.v4", save);
     }, save);
     await p.goto("/?test=1");
     await continueFromTitle(p);

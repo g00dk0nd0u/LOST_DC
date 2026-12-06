@@ -3,8 +3,11 @@ import { facility } from "./facility";
 import { newCampaign, validCampaign, type Campaign } from "./campaign";
 import { blocked, radius, type Point, type Rect } from "../data/world";
 import { difficulty, SIM, type Difficulty } from "./tuning";
+import { validCompanion, type CompanionId } from "../data/companions";
+import { storyParty } from "./party";
 export type State = {
-  version: 3;
+  version: 4;
+  party: CompanionId[];
   campaign: Campaign;
   difficulty: Difficulty;
   checkpointTime: number;
@@ -28,7 +31,8 @@ export type State = {
   fuel: number;
 };
 export const fresh = (mode: Difficulty = "story"): State => ({
-  version: 3,
+  version: 4,
+  party: [],
   campaign: newCampaign(),
   difficulty: mode,
   checkpointTime: 0,
@@ -166,7 +170,8 @@ export function recover(s: State) {
   s.recovered = true;
   if (s.stage === 3) s.stage = 4;
 }
-const SAVE = "last-shift.save.v3";
+const SAVE = "last-shift.save.v4";
+const CAMPAIGN_SAVE = "last-shift.save.v3";
 const PREVIOUS_SAVE = "last-shift.save.v2";
 const LEGACY_SAVE = "last-shift.save.v1";
 export function save(s: State) {
@@ -180,20 +185,20 @@ export function save(s: State) {
 export function decode(raw: string): State | null {
   try {
     const parsed = JSON.parse(raw);
-    if (!parsed || ![1, 2, 3].includes(parsed.version)) return null;
+    if (!parsed || ![1, 2, 3, 4].includes(parsed.version)) return null;
     const s =
       parsed.version === 1
         ? {
             ...fresh(),
             ...parsed,
-            version: 3,
+            version: 4,
             elapsed: parsed.elapsed / 15,
           }
         : parsed.version === 2
-          ? { ...parsed, version: 3, campaign: newCampaign() }
-          : parsed;
+          ? { ...parsed, version: 4, campaign: newCampaign() }
+          : { ...parsed, version: 4 };
     if (
-      s.version !== 3 ||
+      s.version !== 4 ||
       !validCampaign(s.campaign, s.stage) ||
       !(s.difficulty === "story" || s.difficulty === "survival") ||
       !Number.isFinite(s.checkpointTime) ||
@@ -229,7 +234,10 @@ export function decode(raw: string): State | null {
       typeof s.night !== "boolean"
     )
       return null;
-    const v: State = { ...fresh(), ...s };
+    const party = parsed.version === 4 ? s.party : storyParty(s);
+    if (!Array.isArray(party) || party.length > 3 ||
+        new Set(party).size !== party.length || !party.every(validCompanion)) return null;
+    const v: State = { ...fresh(), ...s, party };
     if (blocked(v.x, v.z)) [v.x, v.z] = [5, 7];
     v.fuel = facility(v).fuelHours;
     for (const k of ["hp", "stamina", "battery"] as const)
@@ -243,6 +251,7 @@ export function load() {
   try {
     const raw =
       localStorage.getItem(SAVE) ??
+      localStorage.getItem(CAMPAIGN_SAVE) ??
       localStorage.getItem(PREVIOUS_SAVE) ??
       localStorage.getItem(LEGACY_SAVE);
     return raw ? decode(raw) : null;
