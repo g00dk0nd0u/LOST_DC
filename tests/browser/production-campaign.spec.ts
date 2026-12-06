@@ -1,5 +1,7 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 
+test.use({ actionTimeout: 12_000 });
+
 const base = "http://127.0.0.1:4178/";
 const input = {
   viewport: { width: 844, height: 390 },
@@ -111,9 +113,10 @@ test("production campaign uses ordinary movement and saves all five earned endin
   };
   const p = await context.newPage();
   monitor(p);
-  const btn = (name: string) => p.getByRole("button", { name, exact: true });
+  const btn = (name: string) => p.getByRole("button", { name });
   try {
     await p.goto(base);
+    console.info("Production route: Day 1");
     await btn("Begin the last shift").tap();
     expect(await p.evaluate(() => Reflect.has(window, "__game"))).toBe(false);
     await interact(p, /TALK · MARA/);
@@ -144,6 +147,7 @@ test("production campaign uses ordinary movement and saves all five earned endin
     await btn("Sit down. Have soup together.").tap();
     await btn("End the shift").tap();
     await btn("Begin Day 2").tap();
+    console.info("Production route: Day 2");
     await scene(p, "carport", 0, "Campus Yard");
     await scene(p, "battery", 0, "Second Floor");
     await travel(p, "stores", "Second Floor");
@@ -151,20 +155,25 @@ test("production campaign uses ordinary movement and saves all five earned endin
     await interact(p, /SHARE SUPPLIES/);
     await btn("Put together a care package").tap();
     await interact(p, /NEXT DAY/);
+    console.info("Production route: Day 3");
     await scene(p, "roadside", 0, "Campus Yard");
     await scene(p, "hall", 0);
     await scene(p, "generator", 0, "Campus Yard");
     await interact(p, /NEXT DAY/);
+    console.info("Production route: Day 4");
     await scene(p, "client", 0, "Third Floor");
     await scene(p, "fiber", 0, "Third Floor");
     await interact(p, /NEXT DAY/);
+    console.info("Production route: Day 5");
     await scene(p, "isolation", 0, "Underground");
     await scene(p, "archive", 0, "Underground");
     await scene(p, "bench", 0, "Remembered Lab");
     await interact(p, /NEXT DAY/);
+    console.info("Production route: Day 6");
     await scene(p, "records", 0, "Remembered Lab");
     await scene(p, "archive", 1, "Underground");
     await interact(p, /NEXT DAY/);
+    console.info("Production route: Day 7");
     await scene(p, "isolation", 0, "Underground");
     await travel(p, "lounge");
     await p.getByRole("button", { name: "Pause game" }).tap();
