@@ -8,6 +8,6 @@ Optional stories connect the store, station and clinic; the factory and East Cam
 
 [Interior gameplay video](exploration.mp4) shows production gameplay from a saved starting position at the store, using touch navigation, a conversation choice and an exit. It is silent. The stills use saved setups to show the interiors and puzzle. They are captures of the actual renderer.
 
-[Store](store.png) · [Clinic](clinic.png) · [Home](home.png) · [Station](station.png) · [Inn](inn.png) · [Factory](factory.png) · [East Campus](east.png) · [Diner](restaurant.png) · [Portrait controls](portrait.png) · [Dialogue](dialogue.png) · [Puzzle](puzzle.png)
+[Store](store.png) · [Clinic](clinic.png) · [Home](home.png) · [Station](station.png) · [Inn](inn.png) · [Factory](factory.png) · [East Campus](east.png) · [Diner](restaurant.png) · [Portrait controls](portrait.png) · [A traveler at the inn](traveler.png) · [Dialogue](dialogue.png) · [Puzzle](puzzle.png)
 
 Three original arrangements accompany the arcade, waiting room and workshop. [Lanterns Before Dawn](../../public/audio/music/arcade.m4a) · [The Last Seat Is Yours](../../public/audio/music/waiting.m4a) · [A Mark in the Margin](../../public/audio/music/workroom.m4a). The reproducible score is in `scripts/music/compositions.py`, rendered with the same GeneralUser GS soundfont credited in [M2.1 licenses](../m21/LICENSES.md).
