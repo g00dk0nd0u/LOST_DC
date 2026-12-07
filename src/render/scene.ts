@@ -1,8 +1,10 @@
-import { travelerAt, travelerArt } from "../data/travelers";
+import { travelerArt } from "../data/travelers";
+import { travelerAt } from "../game/travelers";
+import { interiorResident } from "../game/interiors";
 import { interiorCast } from "./interior-cast";
 import { interiors } from "../data/interiors";
 import { adventureFor } from "../game/adventures";
-import { interiorAt, interiorResident } from "../data/interiors";
+import { interiorAt } from "../data/interiors";
 import { InteriorView } from "./interior";
 import { districtAt, districts, local, stationPoint, weatherFor } from "../data/region";
 import { DistrictView } from "./district";

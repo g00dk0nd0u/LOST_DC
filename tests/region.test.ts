@@ -59,7 +59,7 @@ test.each(interiors)('$name has accessible doors and a navigable room', interior
   expect(interiorAt(interior.entrance.x,interior.entrance.z)).toBe(interior);
 });
 
-import { interiorResident } from '../src/data/interiors';
+import { interiorResident } from '../src/game/interiors';
 import { adventureFor, resolveAdventure } from '../src/game/adventures';
 import { options } from '../src/game/campaign';
 
@@ -92,7 +92,7 @@ test('residents move to reachable positions and all indoor exits restore valid c
   }
 });
 
-import { shopHours } from '../src/data/interiors';
+import { shopHours } from '../src/game/interiors';
 
 test('shop hours shorten with shortages and waiting reaches the next opening', () => {
   const store=interiors.find(room=>room.id==='store')!;
@@ -102,7 +102,7 @@ test('shop hours shorten with shortages and waiting reaches the next opening', (
   expect(shopHours(interiors.find(room=>room.id==='clinic')!,5,0)).toBeNull();
 });
 
-import { travelerAt } from '../src/data/travelers';
+import { travelerAt } from '../src/game/travelers';
 
 test('the passenger spends the day at the station and the evening at the inn', () => {
   const s=fresh();

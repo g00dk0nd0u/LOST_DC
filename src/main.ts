@@ -1,8 +1,10 @@
-import { travelerAt, travelerArt } from "./data/travelers";
+import { travelerArt } from "./data/travelers";
+import { travelerAt } from "./game/travelers";
+import { interiorResident, shopHours } from "./game/interiors";
 import { interiorPortrait } from "./render/interior-cast";
 import { adventureFor, resolveAdventure } from "./game/adventures";
 import { adventureScenes, type AdventureScene } from "./data/adventures";
-import { interiors, interiorAt, interiorResident, outsideDoor, shopHours, type Interior } from "./data/interiors";
+import { interiors, interiorAt, outsideDoor, type Interior } from "./data/interiors";
 import { rescueDialogue, visitorDialogue } from "./data/region-dialogue";
 import { byDistrict, districtAt, exits, flagFor, restPoint, routeStatus, stationPoint, weatherFor, type District } from "./data/region";
 import { acceptRescue, completeRescueStop, foundFlag, helpFlag, regionalPhase, rescueStep, restInDistrict, visitAllowed } from "./game/region";
