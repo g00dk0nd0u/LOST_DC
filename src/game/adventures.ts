@@ -10,7 +10,7 @@ export function adventureFor(state: State, room: string): AdventureScene | undef
 }
 export function resolveAdventure(state: State, scene: AdventureScene, choiceIndex: number, cards?: readonly number[]) {
   if (adventureFor(state,scene.room)!==scene) return false;
-  if (scene.puzzle && (!cards || !scene.puzzle.every((value,index)=>value===cards[index]))) return false;
+  if (scene.puzzle && (!cards || !scene.puzzle.solution.every((value,index)=>value===cards[index]))) return false;
   const choice=scene.choices[choiceIndex];
   if (!choice) return false;
   mark(state.campaign,'adventure-'+scene.id);

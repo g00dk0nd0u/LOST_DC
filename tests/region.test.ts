@@ -61,6 +61,7 @@ test.each(interiors)('$name has accessible doors and a navigable room', interior
 
 import { interiorResident } from '../src/game/interiors';
 import { adventureFor, resolveAdventure } from '../src/game/adventures';
+import { adventureScenes } from '../src/data/adventures';
 import { options } from '../src/game/campaign';
 
 test('passenger decisions survive saving and change available rescue', () => {
@@ -72,7 +73,8 @@ test('passenger decisions survive saving and change available rescue', () => {
   expect(resolveAdventure(s,start,0)).toBe(false);
   expect(s.campaign.flags).toContain('passengers-private');
   const board = adventureFor(s,'station')!;
-  expect(board.puzzle).toEqual([1,2,0]);
+  expect(board.puzzle?.solution).toEqual([1,2,0]);
+  expect(board.puzzle?.symbols.map(symbol => symbol[0])).toEqual(['Cup','Sun','Rain']);
   expect(resolveAdventure(s,board,0,[0,0,0])).toBe(false);
   expect(resolveAdventure(s,board,0,[1,2,0])).toBe(true);
   const clinic = adventureFor(s,'clinic')!;
@@ -112,4 +114,34 @@ test('the passenger spends the day at the station and the evening at the inn', (
   expect(travelerAt(s)?.room.id).toBe('station');
   s.elapsed=2880; // 19:14 on the game clock
   expect(travelerAt(s)?.room.id).toBe('inn');
+});
+
+
+test('the station has one scheduled Riku and a distinct permanent attendant', () => {
+  const station = interiors.find(room => room.id === 'station')!;
+  const state = fresh();
+  state.stage = 4;
+  state.campaign.day = 4;
+  state.elapsed = 2460;
+  const visitor = travelerAt(state)!;
+  expect(station.resident[0]).toBe('Koji · station attendant');
+  expect(station.resident[1]).not.toContain('リク');
+  expect(visitor.name[0]).toBe('Riku · passenger');
+  expect(visitor.room).toBe(station);
+  state.elapsed = 2880;
+  expect(travelerAt(state)?.room.id).toBe('inn');
+  expect(station.resident[0]).not.toContain('Riku');
+});
+
+test('each puzzle declares bilingual symbols consistent with its answer', () => {
+  for (const scene of adventureScenes) {
+    if (!scene.puzzle) continue;
+    expect(scene.puzzle.symbols.length).toBeGreaterThan(0);
+    expect(scene.puzzle.symbols.every(symbol => symbol[0] && symbol[1])).toBe(true);
+    expect(scene.puzzle.solution.length).toBeGreaterThan(0);
+    for (const index of scene.puzzle.solution) {
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(index).toBeLessThan(scene.puzzle.symbols.length);
+    }
+  }
 });
