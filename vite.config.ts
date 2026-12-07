@@ -12,7 +12,7 @@ try {
 }
 
 export default defineConfig({
-  define: { __BUILD_ID__: JSON.stringify(`M2.2 · ${revision}`) },
+  define: { __BUILD_ID__: JSON.stringify(`M2.3 · ${revision}`) },
   // Relative assets support both the Cloud root and GitHub Pages /LOST_DC/.
   base: "./",
   server: {

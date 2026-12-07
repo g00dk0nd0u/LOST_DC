@@ -24,3 +24,5 @@ The next milestone begins with on-device performance and first-play pacing feedb
 M1.2 adds occluded surface lighting and a shared flashlight sightline, patrol and search sweeps, finite tracking of last contact and walkable human chases. The opening story, campus, bilingual UI and save format carry forward. See [test results and gameplay](m12/README.md).
 
 See the [M2 narrative and provisional mystery](m2/NARRATIVE.md) and [campaign technical notes](m2/ARCHITECTURE.md).
+
+M2.3 adds ten walkable valley interiors, timed store hours, regional story choices, two card puzzles, a companion postcard, additional patrols and three original arrangements. The buildings and side stories supplement the existing seven-day campaign. See [M2.3 gameplay and scope](m23/README.md).

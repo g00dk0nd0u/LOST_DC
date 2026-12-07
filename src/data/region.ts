@@ -10,7 +10,7 @@ type DistrictDefinition = {
   name: Copy; day: number; map: readonly [number, number]; ground: string; path: string;
   setting: "open" | "sheltered" | "below"; places: readonly Place[];
   resident: Task; objective: Task; report: Copy; reward: string;
-  rest?: true; patrol?: "grandpa" | "thief"; road?: "rail" | "foot";
+  rest?: true; patrol?: "grandpa" | "thief" | "punk" | "shopper"; road?: "rail" | "foot";
 };
 export const districtWidth = 36;
 export const districtDepth = 34;
@@ -62,7 +62,7 @@ export const regionalDistricts = {
     places: [["station",3,3,11,9],["rail",1,25,14,6],["rail",21,25,14,6],["bench",25,12,4,1],["van",25,5,5,3],["lamp",13,19,1,1],["lamp",28,23,1,1]],
     resident: [["Koji · station attendant","コウジ・駅員"],["No trains. I can still run something that leaves on time. Find the paper platform board and I’ll mark the foot routes.","列車はない。でも時刻どおりに出せるものはある。紙の発車案内を見つけたら、歩ける道を書こう。"],11,13],
     objective: [["Paper platform board","紙の発車案内"],["‘Two minutes late’ is crossed out. In its place: ‘We waited for Mr. Seto.’","「二分遅れ」に線が引かれ、「瀬戸さんを待った」と書いてある。"],26,16],
-    report: ["Koji posts walking departures for the clinic and the factory yard. People start waiting for one another again.","コウジが診療所と工場前への徒歩便を書いた。みんな、またお互いを待つようになった。"], reward: "Canned coffee", rest: true,
+    report: ["Koji posts walking departures for the clinic and the factory yard. People start waiting for one another again.","コウジが診療所と工場前への徒歩便を書いた。みんな、またお互いを待つようになった。"], reward: "Canned coffee", rest: true, patrol: "shopper",
   },
   factory: {
     name: ["Glasswing Works", "玻璃羽工房"], day: 4, map: [4, 2], ground: "#686a80", path: "#948993", setting: "sheltered",
@@ -97,7 +97,7 @@ export const regionalDistricts = {
     places: [["pine",2,2,11,11],["pine",23,3,11,11],["pine",3,23,10,8],["pine",24,24,9,7],["rock",9,18,4,3],["shed",24,17,6,4],["lamp",15,21,1,1]],
     resident: [["Nami · trail volunteer","ナミ・登山道の世話役"],["The trail bot gives this route a four. It doesn’t know Mrs. Eda brings soup to the shelter. Look for her wind chime at the trail marker.","登山道ボットはこの道に四点をつける。江田さんが小屋に汁物を運ぶことは知らない。道標の風鈴を見てきて。"],20,21],
     objective: [["Bicycle-bell chime","自転車ベルの風鈴"],["It’s three old bicycle bells and a spoon. The sounds carry below the fog.","古い自転車ベルが三つ、スプーンが一つ。音は霧の下まで届く。"],27,22],
-    report: ["Nami hangs the bells at the fork. A few people from the lower road follow the sound back toward the inn.","ナミが分かれ道にベルを掛ける。低い道にいた人たちが音をたどって宿へ戻っていく。"], reward: "Canned coffee", rest: true,
+    report: ["Nami hangs the bells at the fork. A few people from the lower road follow the sound back toward the inn.","ナミが分かれ道にベルを掛ける。低い道にいた人たちが音をたどって宿へ戻っていく。"], reward: "Canned coffee", rest: true, patrol: "punk",
   },
 } as const satisfies Record<string, DistrictDefinition>;
 export type DistrictId = keyof typeof regionalDistricts;

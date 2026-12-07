@@ -486,10 +486,10 @@ it("shed loads at 72 hours, exhaust finite reserves, and restore supply only on 
   expect(decode(JSON.stringify(s))).toBeNull();
 });
 
-it("catalogues the sixteen mastered cues and the beat-matched pursuit suite", async () => {
+it("catalogues the nineteen mastered cues and the beat-matched pursuit suite", async () => {
   const { soundtrack, sharesTempo } = await import("../src/data/score");
-  expect(Object.keys(soundtrack)).toHaveLength(16);
-  expect(new Set(Object.values(soundtrack)).size).toBe(16);
+  expect(Object.keys(soundtrack)).toHaveLength(19);
+  expect(new Set(Object.values(soundtrack)).size).toBe(19);
   expect(sharesTempo("corridors", "watching")).toBe(true);
   expect(sharesTempo("watching", "run")).toBe(true);
   expect(sharesTempo("run", "light")).toBe(false);

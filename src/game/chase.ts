@@ -1,3 +1,4 @@
+import { interiorAt } from "../data/interiors";
 import { districtAt, local, restPoint, type District } from "../data/region";
 import { isFriendly } from "./party";
 import { isDogSnack } from "./items";
@@ -179,6 +180,8 @@ export function createChase(shield = 0): Chase {
 }
 
 export function refuge(p: Point) {
+  const interior = interiorAt(p.x, p.z);
+  if (interior) return ['home', 'clinic', 'inn'].includes(interior.theme);
   const district = districtAt(p.x, p.z);
   if (district) {
     const rest = restPoint(district);
@@ -463,7 +466,8 @@ export function tickChase(
   const district = districtAt(s.x, s.z);
   for (const e of c.enemies) {
     e.speed = 0;
-    if (district ? e.spec.id !== district.patrol : isFriendly(s, e.spec.id)) {
+    if (district ? e.spec.id !== district.patrol || isFriendly(s, e.spec.id) ||
+        (e.spec.id === "punk" && s.campaign.flags.includes("passenger-list")) : isFriendly(s, e.spec.id)) {
       e.active = false;
       e.mode = "wander";
       continue;

@@ -99,9 +99,9 @@ export function takeChoice(s: State, index: number, loungeCopy = false) {
 export function options(s: State): Ending[] {
   const flags = s.campaign.flags;
   const result: Ending[] = [];
-  if (s.hp >= 35 && (flags.includes("mutual") || s.choice === "neighbors"))
+  if (s.hp >= 35 && (flags.includes("mutual") || flags.includes("valley-convoy-route") || s.choice === "neighbors"))
     result.push("convoy");
-  if (s.hp >= 25 && flags.includes("clinic") && flags.includes("radio"))
+  if (s.hp >= 25 && (flags.includes("clinic") || flags.includes("valley-clinic-route")) && flags.includes("radio"))
     result.push("air");
   if (
     flags.includes("clock") &&

@@ -224,7 +224,7 @@ test("production campaign uses ordinary movement and saves all five earned endin
       await expect(q.locator("#objective")).toContainText("Campaign complete");
       await expect(q.locator("#interact")).not.toContainText("EPILOGUE");
       await q.getByRole("button", { name: "Pause game" }).tap();
-      await expect(q.locator("#build-id")).toContainText("M2.2");
+      await expect(q.locator("#build-id")).toContainText("M2.3");
       await q.getByRole("button", { name: "Revisit the ending" }).tap();
       await expect(q.getByRole("heading", { name: title })).toBeVisible();
 

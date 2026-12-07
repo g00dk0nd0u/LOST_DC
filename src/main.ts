@@ -1,3 +1,11 @@
+import { travelerArt } from "./data/travelers";
+import { travelerAt } from "./game/travelers";
+import { interiorResident, shopHours } from "./game/interiors";
+import { interiorPortrait } from "./render/interior-cast";
+import { adventureFor, resolveAdventure } from "./game/adventures";
+import { adventureScenes, type AdventureScene } from "./data/adventures";
+import { interiors, interiorAt, outsideDoor, type Interior } from "./data/interiors";
+import { rescueDialogue, visitorDialogue } from "./data/region-dialogue";
 import { byDistrict, districtAt, exits, flagFor, restPoint, routeStatus, stationPoint, weatherFor, type District } from "./data/region";
 import { acceptRescue, completeRescueStop, foundFlag, helpFlag, regionalPhase, rescueStep, restInDistrict, visitAllowed } from "./game/region";
 import { regionalMap } from "./ui-region";
@@ -21,6 +29,7 @@ import {
   roomAt,
   doors,
   clearLine,
+  blocked,
   type Point,
 } from "./data/world";
 import {
@@ -34,6 +43,7 @@ import {
   load,
   save,
   advance,
+  spendTime,
   move,
   restore,
   decide,
@@ -711,12 +721,10 @@ function companionTalk(id: CompanionId) {
   };
 }
 function talkWithVisitor(id: "grandpa" | "thief") {
-  const koga = id === "grandpa";
-  const name = koga ? localized("Mr. Koga", "古賀さん") : localized("Cart Collector", "台車の男");
-  panel(name, localized("A moment to talk", "少し立ち話"), `
+  const dialogue = visitorDialogue[id];
+  panel(words(dialogue.name, language), localized("A moment to talk", "少し立ち話"), `
     <div class="campaign-scene"><img class="portrait" alt="" src="${portrait(enemyArt[id], "pleased")}">
-      <p>${koga ? localized("The flashlight stays pointed at the pavement. ‘My hearing’s fine. I just wanted someone to answer.’", "懐中電灯は地面を向いたままだ。「耳は悪くない。返事が聞きたかっただけだ」") :
-        localized("‘I wanted one trolley. Funny how quickly that sounded like a crime.’ He leaves the handle facing you.", "「台車が一台ほしかっただけだ。あっという間に犯罪みたいになったな」取っ手をこちらへ向けてくれた。")}</p></div>`);
+      <p>${words(dialogue.text, language)}</p></div>`);
   audio.effect("dialogue");
 }
 const exitFrom = (district?: District) => exits(district?.id ?? "campus");
@@ -742,20 +750,14 @@ function regionalResident(d: District) {
   const rescueStop = (step===0 || step===3) && d.id==="market" || step===1 && d.id==="station" || step===2 && d.id==="inn";
   audio.effect("dialogue");
   if (rescueStop && phase !== "report") {
-    const lines = [
-      ["Two households are still at the station. We can take them to the inn. Who do we call first?", "駅に二世帯残っている。宿へ案内できるよ。誰に先に声をかける？"],
-      ["Koji hands you a lamp. Two tired neighbors stand up when they see your party. The road is passable on foot.", "コウジがランプを手渡す。疲れた住民二人が、あなたたちを見て立ち上がる。道は徒歩なら通れる。"],
-      ["Fumi has blankets and hot water. The strangers insist they can make their own tea, and then fall asleep before it’s brewed.", "フミが毛布とお湯を用意した。二人は自分でお茶をいれると言い張り、いれる前に寝てしまった。"],
-      ["Yui adds their names in pencil. ‘You don’t have to put it in the system. They’re here, and they’re warm.’", "ユイは鉛筆で名前を書き足す。「システムに入れなくていい。ここにいて、暖かい。それで十分」"],
-    ] as const;
-    panel(words(d.resident[0],language),localized("Valley relay","谷の救助リレー"),
-      `<p>${words(lines[step],language)}</p>${step===0
-        ? `<button id="rescue-hill">${localized("Call the hill households","山側の世帯に連絡する")}</button><button id="rescue-clinic">${localized("Call the clinic runners","診療所の配達係に連絡する")}</button>`
-        : `<button id="rescue-next" class="primary">${localized("Keep the relay moving","救助を引き継ぐ")}</button>`}`);
+    panel(words(d.resident[0],language),words(rescueDialogue.title, language),
+      `<p>${words(rescueDialogue.lines[step],language)}</p>${step===0
+        ? rescueDialogue.choices.map(choice => `<button id="rescue-${choice.id}">${words(choice.text, language)}</button>`).join("")
+        : `<button id="rescue-next" class="primary">${words(rescueDialogue.next, language)}</button>`}`);
     if (step===0) {
-      for (const choice of ["hill","clinic"] as const) $("#rescue-"+choice).onclick=()=>{
-        if (acceptRescue(state,choice)) {
-          state.inventory.push(choice==="hill" ? "Canned coffee" : "Pocket first aid");
+      for (const choice of rescueDialogue.choices) $("#rescue-"+choice.id).onclick=()=>{
+        if (acceptRescue(state,choice.id)) {
+          state.inventory.push(choice.reward);
           persist();
         }
         close();
@@ -764,7 +766,7 @@ function regionalResident(d: District) {
       if (completeRescueStop(state,d.id)) {
         if (step===3) {
           state.inventory.push("Plum jelly");
-          state.history.push(localized("Valley relay completed. The stranded neighbors found a warm room.","谷の救助リレー完了。立ち往生した住民は暖かい部屋にたどり着いた。"));
+          state.history.push(words(rescueDialogue.complete, language));
         }
         persist();
       }
@@ -824,7 +826,134 @@ function regionalAction(d?: District) {
   }
   return { label:"LOOK",run:()=>notify(words(d.name,language)) };
 }
+function crossBuilding(interior: Interior, entering: boolean) {
+  const follower = chase.enemies.find(enemy => enemy.active && enemy.mode === "pursuit" &&
+    Math.hypot(enemy.x-state.x,enemy.z-state.z)<4 && enemy.spec.id !== "dog");
+  Object.assign(state, entering ? interior.entrance : interior.exit);
+  const district = districtAt(state.x, state.z);
+  const next = district ? districtPatrol(district) : createChase(1.8);
+  if (entering) next.enemies.forEach(enemy => { enemy.active = false; });
+  const pursuer = follower && next.enemies.find(enemy => enemy.spec.id === follower.spec.id);
+  if (pursuer) {
+    const spot = [
+      {x:state.x+2.3,z:state.z}, {x:state.x-2.3,z:state.z},
+      {x:state.x,z:state.z+2.3}, {x:state.x,z:state.z-2.3},
+    ].find(point => !blocked(point.x,point.z));
+    if (spot) {
+      Object.assign(pursuer, spot, {active:true, mode:"search", timer:0, repath:0,
+        memory:{x:state.x,z:state.z}, scanBase:null, scanTime:0, path:[], reaction:.6});
+      next.contact = true;
+      next.shield = 1.4;
+    }
+  }
+  chase = next;
+  resetInput();
+  path = [];
+  motion.speed = 0;
+  motion.heading = entering ? Math.PI : 0;
+  resetParty();
+  audio.effect("door");
+  notify(entering ? words(interior.name, language) : words(byDistrict[interior.district].name, language));
+  persist();
+}
+function presentAdventure(interior: Interior, scene: AdventureScene) {
+  const w = (copy: readonly [string,string]) => words(copy,language);
+  const speaker = scene.companion[0].split(":")[0].toLowerCase();
+  const picture = state.party.some(id => id === speaker) ? `<p class="adventure-companion">${w(scene.companion)}</p>` : "";
+  const face = `<img class="portrait" alt="" src="${portrait(interiorPortrait(interior))}">`;
+  const choices = scene.choices.map((choice,index) =>
+    `<button data-adventure-choice="${index}">${w(choice.text)}</button>`).join("");
+  const symbols: readonly (readonly [string,string])[] = scene.id === "passengers-board"
+    ? [["Cup","湯飲み"],["Sun","太陽"],["Rain","雨"]]
+    : [["Square","四角"],["Circle","丸"],["Wave","波"]];
+  const cardValues = [0,0,0];
+  const cards = scene.puzzle ? `<div class="signal-grid">${cardValues.map((_,index)=>
+    `<button data-card="${index}">${w(symbols[0])}</button>`).join("")}</div><p id="adventure-feedback" role="status"></p>` : "";
+  panel(words(interior.resident,language),words(interior.name,language),
+    `<div class="campaign-scene">${face}<p class="lead">${w(scene.scene)}</p></div>${picture}${cards}<div class="menu-stack">${choices}</div>`);
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-card]").forEach(button=>{
+    button.onclick=()=>{
+      const index=Number(button.dataset.card);
+      cardValues[index]=(cardValues[index]+1)%symbols.length;
+      button.textContent=w(symbols[cardValues[index]]);
+    };
+  });
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-adventure-choice]").forEach(button=>{
+    button.onclick=()=>{
+      if (scene.puzzle && !scene.puzzle.every((value,index)=>value===cardValues[index])) {
+        $("#adventure-feedback").textContent=localized("The marks are out of order. Compare them with the note.","印の順番が違う。メモと比べよう。");
+        return;
+      }
+      const index=Number(button.dataset.adventureChoice);
+      const choice=scene.choices[index];
+      if (!resolveAdventure(state,scene,index,cardValues)) return;
+      audio.effect("item");
+      persist();
+      panel(words(interior.resident,language),words(interior.name,language),
+        `<p class="lead">${w(choice.response)}</p><button id="adventure-return" class="primary">${localized("Keep exploring","探索に戻る")}</button>`);
+      $("#adventure-return").onclick=close;
+    };
+  });
+}
+function indoorAction(interior: Interior) {
+  const visitor=travelerAt(state);
+  if (!chase.contact && visitor?.room === interior && near(visitor,1.7))
+    return {label:localized("TALK", "話す"),run:()=>{
+      panel(words(visitor.name,language),words(interior.name,language),
+        `<div class="campaign-scene"><img class="portrait" alt="" src="${portrait(travelerArt)}"><p>${words(visitor.text,language)}</p></div>`);
+      audio.effect("dialogue");
+    }};
+  if (near({x:interior.origin+10,z:14},1.5))
+    return {label:localized("LEAVE", "外へ"),run:()=>crossBuilding(interior,false)};
+  if (!chase.contact && near(interiorResident(interior,state.campaign.day),1.8))
+    return {label:localized("TALK", "話す"),run:()=>{
+      const adventure=adventureFor(state,interior.id);
+      if (adventure) { presentAdventure(interior,adventure); return; }
+      const line = interior.conversation[state.campaign.day >= 5 ? 1 : 0];
+      panel(words(interior.resident,language),words(interior.name,language),
+        `<div class="campaign-scene"><img class="portrait" alt="" src="${portrait(interiorPortrait(interior))}"><p>${words(line,language)}</p></div>`);
+      audio.effect("dialogue");
+    }};
+  if (!chase.contact && interior.theme === "inn" && near({x:interior.origin+12,z:10},1.35))
+    return {label:localized("REST", "休む"),run:()=>{
+      restInDistrict(state);
+      audio.effect("recover");
+      rpgEvent(localized("A quiet moment by the bath.","湯のそばでひと休み。"),"relief");
+      persist();
+    }};
+  if (!chase.contact && near({x:interior.origin+14,z:7},1.8))
+    return {label:localized("INSPECT", "調べる"),run:()=>{
+      panel(words(interior.discovery,language),words(interior.name,language),`<p>${words(interior.detail,language)}</p>`);
+      audio.effect("dialogue");
+      const record = words(interior.discovery,language)+": "+words(interior.detail,language);
+      if(!state.history.includes(record)) {state.history.push(record);persist();}
+    }};
+  return {label:"LOOK",run:()=>notify(words(interior.name,language))};
+}
 function action() {
+  const interior = interiorAt(state.x,state.z);
+  if (interior) return indoorAction(interior);
+  const district = districtAt(state.x,state.z);
+  const building = district && interiors.find(room => room.district===district.id && near(outsideDoor(room),1.3));
+  if (building) {
+    const hours=shopHours(building,state.campaign.day,Math.floor(SIM.startMinute+state.elapsed)%1440);
+    if (hours && !hours.available && !state.campaign.finished)
+      return {label:localized("CLOSED", "営業時間外"),run:()=>{
+        if (chase.contact) { notify(localized("The shop is closed. Keep moving!", "閉店中だ。先へ進もう！")); return; }
+        const opening = `${Math.floor(hours.open/60)}:00`;
+        const closing = `${Math.floor(hours.close/60)}:00`;
+        panel(words(building.name,language),localized("Opening hours", "営業時間"),
+          `<p>${localized(`The door is closed. Open ${opening}–${closing}. Waiting passes in-game time.`,`閉店中です。営業時間は${opening}〜${closing}。待つとゲーム内の時間が進みます。`)}</p>
+          <button id="wait-opening" class="primary">${localized("Wait until opening", "開店まで待つ")}</button>`);
+        $("#wait-opening").onclick=()=>{
+          spendTime(state,hours.wait);
+          persist();
+          close();
+          notify(localized("The shop is open.","店が開きました。"));
+        };
+      }};
+    return {label:localized("ENTER", "入る"),run:()=>crossBuilding(building,true)};
+  }
   const localAction = regionalAction(districtAt(state.x,state.z));
   if (localAction) return localAction;
   const door = doors.find(
@@ -1208,7 +1337,33 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
       }),
   );
 }
-$("#map").onclick = () => districtAt(state.x,state.z) ? showRegionalMap(true) : campusMap();
+$("#map").onclick = () => {
+  if (chase.pursuing) { notify("Shake the pursuit before checking the map."); return; }
+  const inside=interiorAt(state.x,state.z);
+  if (inside) {
+    panel(words(inside.name,language),localized("Room map", "室内地図"),
+      `<p>${localized("Choose a place to walk. Your companions follow through the door.", "行き先を選ぶと歩きます。仲間もドアを通ってついてきます。")}</p>
+      <div class="menu-stack"><button data-inside="resident">${words(inside.resident,language)}</button>
+      <button data-inside="discovery">${words(inside.discovery,language)}</button>
+      <button data-inside="exit">${localized("Exit", "出口")}</button></div>`);
+    const destinations: Record<string, [number,number]> = {
+      resident:[interiorResident(inside,state.campaign.day).x,interiorResident(inside,state.campaign.day).z+1], discovery:[inside.origin+14,7], exit:[inside.origin+10,14],
+    };
+    modalRoot.querySelectorAll<HTMLButtonElement>("[data-inside]").forEach(button=>{
+      button.onclick=()=>{
+        const destination=destinations[button.dataset.inside!];
+        const trail=pathfind([state.x,state.z],destination,chase.obstacles);
+        if(!trail.length && Math.hypot(destination[0]-state.x,destination[1]-state.z)>.5) {
+          notify(localized("No clear path. Try another direction.","通れる道がありません。別の方向を試してください。"));
+          return;
+        }
+        path=trail;
+        close();
+      };
+    });
+  } else if (districtAt(state.x,state.z)) showRegionalMap(true);
+  else campusMap();
+};
 function mapRoom(r: (typeof rooms)[number], connected: boolean) {
   const status = roomStatus(r.id, state, chase);
   return `<button data-room="${r.id}" class="map-room ${status} ${roomAt(state.x, state.z)?.id === r.id ? "current" : ""}" ${status === "unavailable" || !connected ? "disabled" : ""}><small>${r.tag}</small>${r.name}<span>${!connected ? "OTHER FLOOR" : status === "available" ? "WALK HERE" : status.toUpperCase()}</span></button>`;
@@ -1229,11 +1384,29 @@ $("#journal").onclick = () => {
   );
   const h = $(".history");
   h.before(status);
+  const pending = adventureScenes.filter(scene => scene.requires && state.campaign.day >= scene.day &&
+    state.campaign.flags.includes("adventure-"+scene.requires) &&
+    !state.campaign.flags.includes("adventure-"+scene.id));
+  if (pending.length) {
+    const heading=document.createElement("h3");
+    heading.textContent=localized("Around the valley", "谷の出来事");
+    h.before(heading);
+    for (const scene of pending) {
+      const room=interiors.find(item=>item.id===scene.room);
+      if (!room) continue;
+      const note=document.createElement("p");
+      note.textContent=localized(`Continue at ${words(room.name,language)}`,`${words(room.name,language)}で続きを聞く`)+
+        (scene.requiresParty && !state.party.includes(scene.requiresParty) ? localized(` · with ${companionText(scene.requiresParty)}`, ` · ${companionText(scene.requiresParty)}と一緒に`) : "");
+      h.before(note);
+    }
+  }
   if (!state.history.length) h.textContent = t("The story is just beginning.");
   for (const entry of state.history) {
     const p = document.createElement("p");
     const divider = entry.indexOf(": ");
-    p.textContent =
+    const adventureLine = language === "ja" && adventureScenes.flatMap(scene => scene.choices)
+      .flatMap(choice => [choice.text, choice.response]).find(line => line[0] === entry);
+    p.textContent = adventureLine ? adventureLine[1] :
       language === "ja" && divider >= 0
         ? `${t(entry.slice(0, divider))}：${t(entry.slice(divider + 2))}`
         : entry;
@@ -1617,7 +1790,8 @@ function updateHud() {
   );
   const district = areaAt(state.x, state.z);
   const localDistrict=districtAt(state.x,state.z);
-  const room = localDistrict ? words(localDistrict.name,language) : t(
+  const inside = interiorAt(state.x,state.z);
+  const room = inside ? words(inside.name,language) : localDistrict ? words(localDistrict.name,language) : t(
     roomAt(state.x, state.z)?.name ||
       (district === "ground" ? "Central Corridor" : floorNames[district]),
   );
@@ -1802,6 +1976,7 @@ function frame(now: number) {
     const district = areaAt(state.x, state.z);
     const room = roomAt(state.x, state.z)?.id;
     const localDistrict=districtAt(state.x,state.z);
+    const inside=interiorAt(state.x,state.z);
     const regionalWeather=localDistrict && weatherFor(localDistrict,state.campaign.day);
     const outdoor = localDistrict ? localDistrict.setting==="open" : district === "yard" || room === "terrace";
     const track: Track = onTitle
@@ -1815,8 +1990,17 @@ function frame(now: number) {
             : experimentMusic ?? (
                 state.campaign.day === 7 && campaignMusic
                   ? "morning"
+                  : inside
+                    ? inside.theme === "factory" || inside.theme === "campus" ? "workroom"
+                      : inside.theme === "station" || inside.theme === "inn" ? "waiting"
+                      : inside.theme === "restaurant" || inside.theme === "shop" ? "arcade" : "light"
                   : localDistrict
-                    ? localDistrict.setting==="below" ? "beneath" : localDistrict.rest ? "light" : "people"
+                    ? localDistrict.setting==="below" ? "beneath"
+                      : localDistrict.id==="factory" || localDistrict.id==="annex" ? "workroom"
+                      : localDistrict.id==="market" ? "arcade"
+                      : localDistrict.id==="station" || localDistrict.id==="inn" ? "waiting"
+                      : localDistrict.id==="forest" || localDistrict.id==="river" ? "rain"
+                      : localDistrict.rest ? "light" : "people"
                   : district === "memory"
                     ? "ethan"
                     : district === "lower"
@@ -1828,8 +2012,8 @@ function frame(now: number) {
     audio.update(
       track,
       inactive || manualPause || (modal && !onTitle && !campaignMusic),
-      onTitle || district === "memory" ? false : localDistrict ? regionalWeather==="rain" ? "field" : regionalWeather==="roof" ? "roof" : false : outdoor ? "field" : "roof",
-      onTitle || localDistrict || district === "memory" ? 0 : machineryLevel(facility(state), room),
+      onTitle || district === "memory" || inside ? false : localDistrict ? regionalWeather==="rain" ? "field" : regionalWeather==="roof" ? "roof" : false : outdoor ? "field" : "roof",
+      onTitle || inside || localDistrict || district === "memory" ? 0 : machineryLevel(facility(state), room),
     );
   }
   if (now >= nextHud) {
