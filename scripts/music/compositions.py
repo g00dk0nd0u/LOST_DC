@@ -126,3 +126,28 @@ PIECES = (
         "A5:2 G5 F5 C6:2 A5:2 | F5:2 E5 D5:2 C5 A4:2 | D5 F5 A5:2 D6 C6 A5:2 | F5:3 A4 C5:2 F5:2",
     )),
 )
+
+# M2.3 arrangements for places where the valley's ordinary life continues.
+PIECES += (
+    Piece('arcade', 'Lanterns Before Dawn', 108, 'street', (12,24,73,32), 'ABaCBaCA', (
+        'Cmaj7 Am7 Fmaj7 G7', 'Dm7 G7 Cmaj7 A7', 'F6 Fm6 Em7 A7',
+    ), (
+        'E5:2 G5 A5:2 G5 E5 C5 | A4:2 C5 E5:2 G5 E5 C5 | F5:2 A5 G5 E5 F5:2 C5 | D5 B4 G4:2 B4 D5 G5:2',
+        'F5:2 A5 C6:2 A5 F5 E5 | D5:2 G5 B5:2 G5 D5 B4 | E5 G5:2 C6 B5 A5 G5:2 | C#5 E5 A5:2 G5 E5 C#5:2',
+        'A4 C5 F5:2 A5 G5 F5:2 | Ab4 C5 F5:2 Ab5 G5 F5:2 | G4 B4 E5:2 G5 F#5 E5:2 | A4:2 C#5 E5 A5:2 E5 r',
+    )),
+    Piece('waiting', 'The Last Seat Is Yours', 78, 'memory', (0,73,11,32), 'AbCABaBC', (
+        'Fmaj7 Dm9 Bbmaj7 Cadd9', 'Gm7 C7 Fmaj7 A7', 'Dm9 Gm9 Bbmaj7 Csus',
+    ), (
+        'A4:2 C5 F5:3 E5:2 | D5:2 F5 A5:3 G5:2 | F5:2 D5 Bb4:3 C5:2 | E5:2 D5 C5:3 G4:2',
+        'Bb4:2 D5 G5:3 F5:2 | E5:2 D5 C5:3 G4:2 | A4 C5 F5:2 A5 G5 F5:2 | E5:2 C#5 A4:3 E5:2',
+        'F5 A5 D6:2 C6 A5 F5:2 | G5:2 F5 D5 Bb4:2 A4:2 | Bb4 D5 F5:3 A5:2 | G5:2 E5 D5:2 C5:3',
+    )),
+    Piece('workroom', 'A Mark in the Margin', 92, 'walk', (10,11,89,33), 'aBCAbCAB', (
+        'Em9 Cmaj7 Gmaj7 D7', 'Am9 Em9 Fmaj7 B7', 'Cmaj7 Gmaj7 Am7 D7',
+    ), (
+        'E4:2 G4 B4:2 E5 D5:2 | C5:2 B4 G4:2 E4:3 | G4 B4 D5:2 B4 G4:2 | A4:2 F#4 D4:2 F#4 A4:2',
+        'A4:2 C5 E5:2 G5 E5:2 | G4:2 B4 E5:2 D5 B4:2 | A4 C5 F5:2 E5 C5:2 | B4 D#5 F#5:2 E5 D#5:2',
+        'C5:2 E5 G5:2 E5 D5:2 | B4:2 D5 G5:2 F#5 D5:2 | A4 C5 E5:2 G5 E5:2 | F#4 A4 D5:2 C5 A4:2',
+    )),
+)
