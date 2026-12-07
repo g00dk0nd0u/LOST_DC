@@ -206,6 +206,8 @@ export function refuge(p: Point) {
   }
   // Expanded rooms provide their own authored safety metadata.
   if (expansionAt(p.x,p.z)) return expansionRoomAt(p.x,p.z)?.safe ?? false;
+  // The first relay cabinet has a small hiding pocket; the aisles still have patrols.
+  if (gap(p, SIM.relayAlcove) < SIM.relayAlcove.radius) return true;
   // These are authored recovery spaces. Other floors are not automatically safe.
   if (areaAt(p.x, p.z) === "memory") return true;
   const room = roomAt(p.x, p.z)?.id;

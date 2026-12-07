@@ -14,6 +14,7 @@ export const SIM = {
   sprintRestart: 24,
   distractionSeconds: 12,
   relay: { x: 32.4, z: 2.9 },
+  relayAlcove: { x: 32.5, z: 3.5, radius: 1.15 },
   charger: { x: 3.55, z: 15.2 },
 } as const;
 

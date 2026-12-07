@@ -24,11 +24,30 @@ describe('campus chase tuning', () => {
     expect(refuge({x:5,z:7})).toBe(true);
     expect(refuge({x:5,z:16})).toBe(true);
     expect(refuge({x:68,z:8})).toBe(false);
+    expect(refuge(SIM.relayAlcove)).toBe(true);
+    expect(refuge({x:32.5,z:5})).toBe(false);
     expect(refuge({x:194,z:6})).toBe(true);
     const floor=expansionFloors.find(f=>f.id==='operations')!;
     const safe=floor.safeRooms[0];
     expect(refuge({x:safe.entry[0],z:safe.entry[1]})).toBe(true);
     expect(refuge({x:floor.x+24,z:18})).toBe(false);
+  });
+
+  it('lets a player lose an active pursuit at the relay alcove', () => {
+    const state = fresh();
+    Object.assign(state, { stage: 1, x: SIM.relayAlcove.x, z: SIM.relayAlcove.z });
+    const chase = createChase();
+    for (const enemy of chase.enemies) enemy.active = false;
+    const dog = chase.enemies.find(enemy => enemy.spec.id === 'dog')!;
+    Object.assign(dog, { active: true, x: 32.5, z: 4.5, mode: 'pursuit',
+      facing: Math.PI, heading: Math.PI, attention: 1, memory: {x: 32.5, z: 3.5} });
+    chase.contact = true;
+    chase.pursuing = true;
+    const hp = state.hp;
+    for (let i = 0; i < 80; i++) tickChase(chase, state, SIM.step, false);
+    expect(state.hp).toBe(hp);
+    expect(chase.pursuing).toBe(false);
+    expect(chase.contact).toBe(false);
   });
 
   it('creates only floor-local patrol routes and preserves peaceful entry', () => {

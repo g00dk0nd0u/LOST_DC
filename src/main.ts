@@ -1088,7 +1088,10 @@ function action() {
         state.relay = true;
         state.inventory.push("Relay tile");
         audio.effect("item");
-        notify("Relay tile found. Bring it to Iman.");
+        notify(localized(
+          "Relay tile found. Wait behind the cabinet if followed, then use the map to reach Iman in Auxiliary Power.",
+          "中継タイルを入手。追われていたら盤の陰でやり過ごし、地図から補助電源室のイマンへ。"
+        ));
         persist();
       },
     };
@@ -1403,7 +1406,7 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   const relay = modalRoot.querySelector<HTMLButtonElement>("#relay-route");
   if (relay)
     relay.onclick = () => {
-      path = pathfind([state.x, state.z], [32.5, 3.5], chase.obstacles);
+      path = pathfind([state.x, state.z], [SIM.relayAlcove.x, SIM.relayAlcove.z], chase.obstacles);
       close();
     };
   const button = modalRoot.querySelector<HTMLButtonElement>("#stairs-route");
