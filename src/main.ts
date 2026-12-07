@@ -1,3 +1,4 @@
+import { rescueDialogue, visitorDialogue } from "./data/region-dialogue";
 import { byDistrict, districtAt, exits, flagFor, restPoint, routeStatus, stationPoint, weatherFor, type District } from "./data/region";
 import { acceptRescue, completeRescueStop, foundFlag, helpFlag, regionalPhase, rescueStep, restInDistrict, visitAllowed } from "./game/region";
 import { regionalMap } from "./ui-region";
@@ -711,12 +712,10 @@ function companionTalk(id: CompanionId) {
   };
 }
 function talkWithVisitor(id: "grandpa" | "thief") {
-  const koga = id === "grandpa";
-  const name = koga ? localized("Mr. Koga", "古賀さん") : localized("Cart Collector", "台車の男");
-  panel(name, localized("A moment to talk", "少し立ち話"), `
+  const dialogue = visitorDialogue[id];
+  panel(words(dialogue.name, language), localized("A moment to talk", "少し立ち話"), `
     <div class="campaign-scene"><img class="portrait" alt="" src="${portrait(enemyArt[id], "pleased")}">
-      <p>${koga ? localized("The flashlight stays pointed at the pavement. ‘My hearing’s fine. I just wanted someone to answer.’", "懐中電灯は地面を向いたままだ。「耳は悪くない。返事が聞きたかっただけだ」") :
-        localized("‘I wanted one trolley. Funny how quickly that sounded like a crime.’ He leaves the handle facing you.", "「台車が一台ほしかっただけだ。あっという間に犯罪みたいになったな」取っ手をこちらへ向けてくれた。")}</p></div>`);
+      <p>${words(dialogue.text, language)}</p></div>`);
   audio.effect("dialogue");
 }
 const exitFrom = (district?: District) => exits(district?.id ?? "campus");
@@ -742,20 +741,14 @@ function regionalResident(d: District) {
   const rescueStop = (step===0 || step===3) && d.id==="market" || step===1 && d.id==="station" || step===2 && d.id==="inn";
   audio.effect("dialogue");
   if (rescueStop && phase !== "report") {
-    const lines = [
-      ["Two households are still at the station. We can take them to the inn. Who do we call first?", "駅に二世帯残っている。宿へ案内できるよ。誰に先に声をかける？"],
-      ["Koji hands you a lamp. Two tired neighbors stand up when they see your party. The road is passable on foot.", "コウジがランプを手渡す。疲れた住民二人が、あなたたちを見て立ち上がる。道は徒歩なら通れる。"],
-      ["Fumi has blankets and hot water. The strangers insist they can make their own tea, and then fall asleep before it’s brewed.", "フミが毛布とお湯を用意した。二人は自分でお茶をいれると言い張り、いれる前に寝てしまった。"],
-      ["Yui adds their names in pencil. ‘You don’t have to put it in the system. They’re here, and they’re warm.’", "ユイは鉛筆で名前を書き足す。「システムに入れなくていい。ここにいて、暖かい。それで十分」"],
-    ] as const;
-    panel(words(d.resident[0],language),localized("Valley relay","谷の救助リレー"),
-      `<p>${words(lines[step],language)}</p>${step===0
-        ? `<button id="rescue-hill">${localized("Call the hill households","山側の世帯に連絡する")}</button><button id="rescue-clinic">${localized("Call the clinic runners","診療所の配達係に連絡する")}</button>`
-        : `<button id="rescue-next" class="primary">${localized("Keep the relay moving","救助を引き継ぐ")}</button>`}`);
+    panel(words(d.resident[0],language),words(rescueDialogue.title, language),
+      `<p>${words(rescueDialogue.lines[step],language)}</p>${step===0
+        ? rescueDialogue.choices.map(choice => `<button id="rescue-${choice.id}">${words(choice.text, language)}</button>`).join("")
+        : `<button id="rescue-next" class="primary">${words(rescueDialogue.next, language)}</button>`}`);
     if (step===0) {
-      for (const choice of ["hill","clinic"] as const) $("#rescue-"+choice).onclick=()=>{
-        if (acceptRescue(state,choice)) {
-          state.inventory.push(choice==="hill" ? "Canned coffee" : "Pocket first aid");
+      for (const choice of rescueDialogue.choices) $("#rescue-"+choice.id).onclick=()=>{
+        if (acceptRescue(state,choice.id)) {
+          state.inventory.push(choice.reward);
           persist();
         }
         close();
@@ -764,7 +757,7 @@ function regionalResident(d: District) {
       if (completeRescueStop(state,d.id)) {
         if (step===3) {
           state.inventory.push("Plum jelly");
-          state.history.push(localized("Valley relay completed. The stranded neighbors found a warm room.","谷の救助リレー完了。立ち往生した住民は暖かい部屋にたどり着いた。"));
+          state.history.push(words(rescueDialogue.complete, language));
         }
         persist();
       }
