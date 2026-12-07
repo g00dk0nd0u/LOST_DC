@@ -1,0 +1,9 @@
+# M2.4 campus implementation notes
+
+The annex is an original fictional game environment, not a plan of an actual data centre. [Reference research](REFERENCES.md) identifies the public drawings reviewed and the general spatial ideas abstracted from them.
+
+The [floor plates](floor-plans.svg), [building schematic](campus-plan.svg), [conceptual sections](sections.svg), [axonometric](axonometric.svg) and [room schedule](room-schedule.md) are generated from `src/data/expansion.ts` by `node --experimental-strip-types scripts/m24-architecture.mjs`. Their dimensions are nominal gameplay metres. The floor-plan drawings compress the vertical drawing axis, so their two printed dimensions should be used instead of measuring the image. Section elevations are descriptive: floors are loaded separately at local height zero, connected by abstract passages. These are game design diagrams, not construction documents.
+
+The annex adds 64 named rooms in eight separately loaded floors across three fictional buildings, including four wider halls. The original campus and its existing coordinates remain in place, so old save positions do not require coordinate remapping. Passage access is tied to campaign day, and there is a local list map, resident, discovery and patrol per floor. This additive approach leaves the original campus smaller than the requested rebuilt main campus; the annex does not yet provide fully individual quests or distinct people in every room. Doors between rooms are architectural openings rather than interactive door objects. Stacked building exteriors and a geographic master map remain future work.
+
+`occlusion-before.png` and `occlusion-after.png` show the same reception position on baseline and this branch. The wall cutaway remains deliberate, while characters now participate in furniture depth testing.
