@@ -1,3 +1,4 @@
+import { valleyEpilogue, valleyReactions } from "./data/region-dialogue";
 import { facility } from "./game/facility";
 import {
   chapters,
@@ -37,8 +38,11 @@ export function presentTask(ui: Present, current: Task, loungeCopy = false) {
   );
   const art = campaignCast[task.speaker];
   const picture = art ? `<img src="${portrait(art)}" alt="">` : "";
-  const scene = (narration: Line) =>
-    `<div class="campaign-scene">${picture}<p class="lead">${w(narration)}</p></div>`;
+  const extra = valleyReactions.filter(reaction => reaction.day === state.campaign.day &&
+    reaction.room === task.room && state.campaign.flags.includes(reaction.flag))
+    .map(reaction => `<p>${w(reaction.text)}</p>`).join("");
+  const scene = (narration: Line, includeRegional = false) =>
+    `<div class="campaign-scene">${picture}<p class="lead">${w(narration)}</p></div>${includeRegional ? extra : ""}`;
   const buttons = (items: readonly { text: Line }[]) =>
     items
       .map(({ text }, i) => `<button data-reply="${i}">${w(text)}</button>`)
@@ -47,7 +51,7 @@ export function presentTask(ui: Present, current: Task, loungeCopy = false) {
   panel(
     task.speaker,
     chapter,
-    `${scene(task.scene)}<div class="menu-stack">${buttons(task.choices.length ? task.choices : picks.map((k) => ({ text: endings[k].choice })))}</div>`,
+    `${scene(task.scene,true)}<div class="menu-stack">${buttons(task.choices.length ? task.choices : picks.map((k) => ({ text: endings[k].choice })))}</div>`,
   );
   root.querySelectorAll<HTMLButtonElement>("[data-reply]").forEach((button) => {
     button.onclick = () => {
@@ -134,10 +138,13 @@ export function presentEnding(ui: Present, ending: Ending) {
   const { lang, panel, root, close } = ui;
   const w = (text: Line) => words(text, lang);
   const result = endings[ending];
+  const regional = Object.entries(valleyEpilogue)
+    .filter(([flag]) => ui.state.campaign.flags.includes(flag))
+    .map(([,line]) => `<p>${words(line,lang)}</p>`).join("");
   panel(
     w(result.title),
     lang === "ja" ? "終幕" : "EPILOGUE",
-    `<img class="epilogue-art" src="${epilogueArt(ending, 0)}" alt=""><p class="lead">${w(result.scene)}</p>
+    `<img class="epilogue-art" src="${epilogueArt(ending, 0)}" alt=""><p class="lead">${w(result.scene)}</p>${regional}
     <p class="muted">${lang === "ja" ? "企画・シナリオ・ビジュアル・音楽　LOST_DC" : "Story, artwork and music by the LOST_DC project"}</p>
     <button id="campaign-continue" class="primary">${lang === "ja" ? "もう少しここにいる" : "Stay a little longer"}</button>`,
   );

@@ -1,3 +1,4 @@
+import { interiors, outsideDoor } from "./data/interiors";
 import { districts, districtAt, exits, flagFor, links, regionalDistricts, routeStatus, type Copy, type District, type DistrictId } from "./data/region";
 import { nextRegionalExit, regionalPhase, rescueStep, visitAllowed } from "./game/region";
 import type { State } from "./game/state";
@@ -95,7 +96,10 @@ function localMap(d: District, lang: Language, s: State) {
   const marked = d.places.map(([kind,x,z,a,b]) => `<i class="plan-${kind}" style="left:${x/36*100}%;top:${z/34*100}%;width:${a/36*100}%;height:${b/34*100}%"></i>`).join("");
   return `<div class="district-plan" aria-hidden="true">${marked}
     <i class="plan-you" style="left:${(s.x-d.origin)/36*100}%;top:${s.z/34*100}%"></i><i class="plan-task" style="left:${point[2]/36*100}%;top:${point[3]/34*100}%"></i></div>
-    <div class="region-routes">${button(d.resident[0],d.resident[2],d.resident[3])}
+    <div class="region-routes">${interiors.filter(room=>room.district===d.id).map(room=>{
+      const door=outsideDoor(room);
+      return button(room.name,door.x-d.origin,door.z);
+    }).join("")}${button(d.resident[0],d.resident[2],d.resident[3])}
     ${phase==="search"?button(d.objective[0],d.objective[2],d.objective[3]):""}
     ${d.rest?button(["Rest spot","休憩所"],19.5,20):""}</div>`;
 }

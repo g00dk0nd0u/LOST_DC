@@ -26,3 +26,20 @@ export const rescueDialogue = {
   next: ['Keep the relay moving', '救助を引き継ぐ'],
   complete: ['Valley relay completed. The stranded neighbors found a warm room.', '谷の救助リレー完了。立ち往生した住民は暖かい部屋にたどり着いた。'],
 } as const;
+
+export const valleyEpilogue = {
+  'valley-clinic-route': ['Yui’s handwritten route brings medicine to the hill households.', 'ユイの手書きの道案内で、山の家々に薬が届く。'],
+  'valley-convoy-route': ['Riku’s passengers find seats beside the people they waited for.', 'リクの乗客たちは、一緒に待った人の隣に座る。'],
+  'valley-record': ['Aki keeps both accounts beside the unexplained mark.', 'アキは分からない印の隣に、二人の証言を残す。'],
+  'valley-ren-postcard': ['Ren’s sister finds the little kettle on his postcard.', 'レンの妹は絵はがきの小さなやかんを見つける。'],
+} as const;
+
+/** Optional regional experiences add context to existing campaign conversations. */
+export const valleyReactions = [
+  { day: 3, room: 'generator', flag: 'valley-clinic-route', text: ['Yui’s runner left a paper map here for the next medicine delivery. Iman folds it into the team’s notes.', 'ユイの配達係が、次の薬の配達用に紙の地図を置いていった。イマンはそれをチームの記録に挟む。'] },
+  { day: 3, room: 'generator', flag: 'valley-convoy-route', text: ['Riku’s passengers have shared their walking route. Mara adds the slower crossings to the team’s notes.', 'リクの乗客たちが歩いた道を教えてくれた。マラは時間のかかる渡り道をチームの記録に書き加える。'] },
+  { day: 4, room: 'client', flag: 'valley-board', text: ['Hana’s paper notice board is already carrying messages between households who disagree about the assistant.', 'ハナの紙の掲示板は、アシスタントについて意見の違う家々の間でも、すでに伝言を運んでいる。'] },
+  { day: 4, room: 'client', flag: 'valley-consent', text: ['Mio’s list gives each household a choice about how its messages are delivered.', 'ミオの一覧には、各家庭が伝言の届け方を選べるように書かれている。'] },
+  { day: 5, room: 'isolation', flag: 'valley-record', text: ['Iman checks Aki’s envelope once more. The unexplained mark is still there, beside two different accounts of the same event.', 'イマンはアキの封筒をもう一度確かめる。分からない印は、同じ出来事についての二つの異なる証言と並んで残っている。'] },
+  { day: 6, room: 'archive', flag: 'valley-ren-postcard', text: ['Ren checks that the corner of his postcard is still tucked inside the guest book. Fumi has drawn a tiny kettle beside it.', 'レンは自分の絵はがきの端がまだ宿帳に挟まっているか確かめる。フミがその横に小さなやかんを描いている。'] },
+] as const;

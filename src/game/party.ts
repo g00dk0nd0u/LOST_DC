@@ -16,7 +16,7 @@ export function storyParty(s: Story): CompanionId[] {
     case 5: return beat < 2
       ? ["iman", ...(has("mugi-friend") || has("mutual") ? ["mugi" as const] : [])]
       : ["iman"];
-    case 6: return beat === 0 ? ["iman"] : has("testimony") ? ["mara", "ren"] : ["ren"];
+    case 6: return beat === 0 ? (has("valley-ren-postcard") ? ["iman", "ren"] : ["iman"]) : has("testimony") ? ["mara", "ren"] : ["ren"];
     case 7: return ending === "listen" ? ["iman"] : ending === "air" ? ["mara", "ren"] :
       ["mara", "eli", ...(has("mugi-friend") || has("mutual") ? ["mugi" as const] : [])];
     default: return [];

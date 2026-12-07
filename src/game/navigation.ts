@@ -1,3 +1,4 @@
+import { interiorAt } from "../data/interiors";
 import { districtAt } from "../data/region";
 import { blocked, clearLine, radius, type Rect } from "../data/world";
 export function pathfind(
@@ -5,6 +6,7 @@ export function pathfind(
   to: [number, number],
   extra: readonly Rect[] = [],
 ): [number, number][] {
+  if (interiorAt(...from) !== interiorAt(...to)) return [];
   if (districtAt(...from) !== districtAt(...to)) return [];
   const size = 0.5;
   const key = (x: number, z: number) => `${x},${z}`;

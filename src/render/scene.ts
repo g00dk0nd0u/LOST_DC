@@ -1,3 +1,9 @@
+import { travelerAt, travelerArt } from "../data/travelers";
+import { interiorCast } from "./interior-cast";
+import { interiors } from "../data/interiors";
+import { adventureFor } from "../game/adventures";
+import { interiorAt, interiorResident } from "../data/interiors";
+import { InteriorView } from "./interior";
 import { districtAt, districts, local, stationPoint, weatherFor } from "../data/region";
 import { DistrictView } from "./district";
 import {
@@ -135,9 +141,13 @@ export class View {
   private readonly surfaces = new SurfaceLighting();
   private campus = new T.Group();
   private regional: DistrictView;
+  private indoors: InteriorView;
   private resident: Figure;
+  private traveler: Figure;
   private lead = new T.Sprite(flag("◆"));
-  private residentFrame: ReturnType<typeof spriteAtlas>;
+  private residentFrames: ReturnType<ReturnType<typeof spriteAtlas>>[];
+  private residentIndex = "region-0";
+  private interiorResidentFrames: ReturnType<ReturnType<typeof spriteAtlas>>[];
   private light = new T.AmbientLight(
     roomLight.blackout.ambientColor,
     roomLight.blackout.ambient,
@@ -256,12 +266,17 @@ export class View {
     this.scene.add(this.campus, this.lead);
     this.lead.scale.set(.65,.65,1);
     this.regional = new DistrictView(this.scene, this.cubeGeometry, this.surfaces);
-    this.residentFrame = spriteAtlas(districts.map((d,i) => ({
+    this.indoors = new InteriorView(this.scene, this.cubeGeometry, this.surfaces);
+    const residentAtlas = spriteAtlas(districts.map((d,i) => ({
       id: d.id, color: ["#d1a284","#b18272","#cc967d"][i%3],
       hair: ["#554253","#754d46","#777080","#373149"][i%4],
       shirt: ["#cc826b","#bfaa7b","#8da891","#7f95b0"][i%4],
     })));
-    this.resident = this.figure(this.residentFrame(0));
+    this.residentFrames = districts.map((_, index) => residentAtlas(index));
+    const insideAtlas = spriteAtlas([...interiorCast]);
+    this.interiorResidentFrames = interiors.map((_, index) => insideAtlas(index));
+    this.resident = this.figure(this.residentFrames[0]);
+    this.traveler = this.figure(spriteAtlas([travelerArt])(0));
     const art = [playerArt, ...actors, ...cast.map((e) => enemyArt[e.id])];
     const atlas = spriteAtlas(art);
     this.player = this.withMark(this.figure(atlas(0)));
@@ -1105,8 +1120,10 @@ export class View {
     this.needsFrame = false;
     const floor = elevation(s.x, s.z);
     const district = districtAt(s.x, s.z);
-    this.campus.visible = !district;
+    const interior = interiorAt(s.x, s.z);
+    this.campus.visible = !district && !interior;
     this.regional.show(district);
+    this.indoors.show(interior);
     if (floor !== this.activeFloor) {
       this.activeFloor = floor;
       for (const batch of this.floorBatches)
@@ -1150,7 +1167,7 @@ export class View {
     const weather = district && weatherFor(district, s.campaign.day);
     this.rain.draw(
       this.age,
-      district ? weather === "rain" || weather === "mist" : area === "yard" || roomAt(s.x, s.z)?.id === "terrace",
+      interior ? false : district ? weather === "rain" || weather === "mist" : area === "yard" || roomAt(s.x, s.z)?.id === "terrace",
       reduced,
     );
     const task = goal(s);
@@ -1160,12 +1177,23 @@ export class View {
         ? endings[s.campaign.ending].room
         : null);
     const destination = objective && rooms.find((r) => r.id === objective);
-    this.beacon.visible = !district && !!destination && !c.contact;
-    this.resident.sprite.visible = this.resident.shadow.visible = !!district;
+    this.beacon.visible = !district && !interior && !!destination && !c.contact;
+    this.resident.sprite.visible = this.resident.shadow.visible = !!district || !!interior;
     this.lead.visible = false;
+    if (interior) {
+      const person = interiorResident(interior,s.campaign.day);
+      this.selectResident(interiors.indexOf(interior), true);
+      this.paint(this.resident, person, Math.atan2(s.x-person.x,s.z-person.z), 0, false);
+      this.lead.visible = Boolean(adventureFor(s,interior.id)) && !c.contact;
+      this.lead.position.set(person.x,1.82+(reduced ? 0 : .11*Math.sin(this.age*4)),person.z);
+    }
+    const visitor = travelerAt(s);
+    this.traveler.sprite.visible = this.traveler.shadow.visible = Boolean(interior && visitor?.room === interior);
+    if (interior && visitor?.room === interior)
+      this.paint(this.traveler,visitor,Math.atan2(s.x-visitor.x,s.z-visitor.z),0,false);
     if (district) {
       const person = stationPoint(district, district.resident);
-      this.resident.set = this.residentFrame(districts.indexOf(district)).set;
+      this.selectResident(districts.indexOf(district));
       this.paint(this.resident, person, Math.atan2(s.x-person.x,s.z-person.z), 0, false);
       const flags = s.campaign.flags;
       const next = !flags.includes("region-help-"+district.id) || flags.includes("region-found-"+district.id)
@@ -1183,7 +1211,7 @@ export class View {
     }
     for (const [name, guest] of this.guests) {
       guest.sprite.visible = guest.shadow.visible = false;
-      if (district || task?.speaker !== name || !destination || destination.id === "lounge")
+      if (district || interior || task?.speaker !== name || !destination || destination.id === "lounge")
         continue;
       const [x, z] = destination.entry;
       if (elevation(x, z) !== floor) continue;
@@ -1229,7 +1257,7 @@ export class View {
       const pose = follower ?? shot?.staff[a.id];
       const f = this.people[i];
       f.mark!.visible = false;
-      f.sprite.visible = f.shadow.visible = !district || !!follower;
+      f.sprite.visible = f.shadow.visible = (!district && !interior) || !!follower;
       if (!f.sprite.visible) return;
       f.sprite.material.opacity = follower?.leaving ? Math.min(1, follower.leaving / .4) : 1;
       if (follower && (follower.joined > 0 || c.escaped > 1.9)) this.markAt(f, follower, 3);
@@ -1304,7 +1332,7 @@ export class View {
     this.surfaces.update(lamps, c.obstacles, floor, s.night, s);
     const hour = (Math.floor(SIM.startMinute + s.elapsed) % 1440) / 60;
     const daylight = hour >= 6 && hour < 18.5;
-    const tone = s.night ? "visor" : district ? district.setting + (daylight ? "-day" : "-night") : area;
+    const tone = s.night ? "visor" : interior ? "interior-"+interior.theme : district ? district.setting + (daylight ? "-day" : "-night") : area;
     const power = facility(s);
     const powerChanged = this.powerTone !== power.source;
     this.powerTone = power.source;
@@ -1313,6 +1341,8 @@ export class View {
       document.body.classList.toggle("night", s.night);
       const light = s.night
         ? roomLight.visor
+        : interior
+          ? { ambientColor:"#f4d2b8", fillColor:"#f2c58f", ambient:1.15, fill:1.0, background:"#302538" }
         : district
           ? district.setting === "below"
             ? {...roomLight.blackout, ambientColor:"#a3a0d0", background:"#20213a", ambient:.74, fill:.61}
@@ -1335,7 +1365,7 @@ export class View {
               }
             : roomLight.blackout;
       this.light.color.set(light.ambientColor);
-      const present = !district && !s.night && area !== "memory";
+      const present = !district && !interior && !s.night && area !== "memory";
       const ambient = !present
         ? 1
         : power.source === "external"
@@ -1353,7 +1383,12 @@ export class View {
         this.scene.fog.color.set(light.background);
     }
     if (recompute || dt === 0 || powerChanged) {
-      if (district) {
+      if (interior) {
+        this.emergency.forEach((lamp,i) => {
+          lamp.intensity = i===0 ? 1.1 : 0;
+          if (i===0) { lamp.position.set(interior.origin+10,2,7); lamp.color.set("#ffca91"); lamp.distance=12; }
+        });
+      } else if (district) {
         const closest = district.places.filter(p=> p[0]==="lamp")
           .map(([,x,z])=>local(district,x+.5,z+.5))
           .sort((a,b)=>Math.hypot(a.x-s.x,a.z-s.z)-Math.hypot(b.x-s.x,b.z-s.z));
@@ -1368,15 +1403,15 @@ export class View {
       } else this.emergencyAt(s, floor, power);
     }
     for (const [meshFloor, mesh] of this.poolMeshes)
-      mesh.visible = !district && floor === meshFloor;
+      mesh.visible = !district && !interior && floor === meshFloor;
     this.circuitLevels.value.set(
       1,
       circuitLevel(power, "essential"),
       circuitLevel(power, "cooling"),
       circuitLevel(power, "it"),
     );
-    this.rackIndicators.visible = !district && floor === 0 && power.it;
-    for (const wall of district ? [] : this.wallMeshes) {
+    this.rackIndicators.visible = !district && !interior && floor === 0 && power.it;
+    for (const wall of district || interior ? [] : this.wallMeshes) {
       const r = wall.rect;
       // A small isometric view ray against every wall segment in the player's foreground.
       let hides = false;
@@ -1421,6 +1456,15 @@ export class View {
     });
   }
 
+  private selectResident(index: number, indoors = false) {
+    const key = `${indoors ? "inside" : "region"}-${index}`;
+    if (this.residentIndex === key) return;
+    this.residentIndex = key;
+    const frames = indoors ? this.interiorResidentFrames[index] : this.residentFrames[index];
+    this.resident.sprite.material.map = frames.map;
+    this.resident.set = frames.set;
+    this.resident.sprite.material.needsUpdate = true;
+  }
   private updateEnemy(e: Enemy, f: Figure, friendly: boolean, follower?: PartyPose) {
     const dog = e.spec.id === "dog";
     const warning = e.mode === "suspicious" || e.mode === "alert";

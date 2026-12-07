@@ -1259,3 +1259,4 @@ html[lang="ja"] .overline {
 .district-plan .plan-you,.district-plan .plan-task {width:9px;height:9px;transform:translate(-50%,-50%); z-index:1;}
 .district-plan .plan-you {background:#f9d88a;border-radius:50%;}
 .district-plan .plan-task {background:#92c4a9;}
+.adventure-companion { border-left: 3px solid #dcae82; padding-left: .7rem; color: #e4d6b5; }
