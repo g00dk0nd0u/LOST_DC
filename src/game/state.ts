@@ -1,3 +1,4 @@
+import { expansionAt } from "../data/expansion";
 import { interiorAt } from "../data/interiors";
 import { byDistrict } from "../data/region";
 import { districtAt } from "../data/region";
@@ -241,6 +242,8 @@ export function decode(raw: string): State | null {
     if (!Array.isArray(party) || party.length > 3 ||
         new Set(party).size !== party.length || !party.every(validCompanion)) return null;
     const v: State = { ...fresh(), ...s, party };
+    const expansion = expansionAt(v.x,v.z);
+    if (expansion && (v.stage<1 || v.campaign.day<expansion.day)) return null;
     const district = districtAt(v.x,v.z);
     if (district && (v.stage!==4 || v.campaign.day<district.day)) return null;
     const interior = interiorAt(v.x, v.z);

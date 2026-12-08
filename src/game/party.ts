@@ -1,3 +1,4 @@
+import { SIM } from "./tuning";
 import { elevation } from "../data/campus";
 import { blocked, clearLine, type Point, type Rect } from "../data/world";
 import type { CompanionId } from "../data/companions";
@@ -128,7 +129,7 @@ export class Party {
       f.joined = Math.max(0, f.joined - dt);
       const target = Math.max(this.marks[0].along, preceding - (crouched ? .72 : spacing));
       const delta = target - f.along;
-      const advance = Math.min(Math.abs(delta), dt * (running ? 5.2 : 4.2));
+      const advance = Math.min(Math.abs(delta), dt * (running ? SIM.partyRunCatch : SIM.partyWalkCatch));
       const p = this.sample(f.along + Math.sign(delta) * advance);
       const moved = gap(f, p);
       f.speed = 0;
@@ -138,7 +139,7 @@ export class Party {
         f.z = p.z;
         f.along = p.along;
         f.speed = moved / dt;
-        f.running = p.running && f.speed > 2.5;
+        f.running = p.running && f.speed > SIM.walk;
         f.stuck = 0;
       } else if ((f.stuck += dt) > 1.1) {
         for (const offset of [0, .45, .95, 1.5, 2.1]) {

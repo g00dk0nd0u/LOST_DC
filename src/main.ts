@@ -1,3 +1,4 @@
+import { expansionAt, expansionRoomAt, expansionFloors, type CampusFloor, type CampusPortal } from "./data/expansion";
 import { travelerArt } from "./data/travelers";
 import { travelerAt } from "./game/travelers";
 import { interiorResident, shopHours } from "./game/interiors";
@@ -62,6 +63,7 @@ import {
   doorCenter,
   roomStatus,
   dawnPatrols,
+  expansionPatrol,
   districtPatrol,
   distractDog,
   refuge,
@@ -128,7 +130,8 @@ let state: State = load() || fresh();
 const resumed =
   state.elapsed > 0 || state.stage > 0 || state.history.length > 0;
 const loadedDistrict = districtAt(state.x,state.z);
-let chase = loadedDistrict ? districtPatrol(loadedDistrict) : dawnPatrols(state.campaign.day),
+const loadedExpansion = expansionAt(state.x,state.z);
+let chase = loadedExpansion ? expansionPatrol(loadedExpansion) : loadedDistrict ? districtPatrol(loadedDistrict) : dawnPatrols(state.campaign.day),
   motion: Motion = { heading: Math.PI / 2, speed: 0, running: false },
   feet = 0,
   winded = false,
@@ -549,7 +552,8 @@ const campaignUi = () => ({
 });
 function nextDay() {
   if (!advanceChapter(state)) return;
-  chase = dawnPatrols(state.campaign.day);
+  const expanded=expansionAt(state.x,state.z);
+  chase = expanded ? expansionPatrol(expanded) : dawnPatrols(state.campaign.day);
   advance(state, 0, false, false);
   close();
   persist();
@@ -863,10 +867,8 @@ function presentAdventure(interior: Interior, scene: AdventureScene) {
   const face = `<img class="portrait" alt="" src="${portrait(interiorPortrait(interior))}">`;
   const choices = scene.choices.map((choice,index) =>
     `<button data-adventure-choice="${index}">${w(choice.text)}</button>`).join("");
-  const symbols: readonly (readonly [string,string])[] = scene.id === "passengers-board"
-    ? [["Cup","湯飲み"],["Sun","太陽"],["Rain","雨"]]
-    : [["Square","四角"],["Circle","丸"],["Wave","波"]];
-  const cardValues = [0,0,0];
+  const symbols = scene.puzzle?.symbols ?? [];
+  const cardValues = scene.puzzle?.solution.map(() => 0) ?? [];
   const cards = scene.puzzle ? `<div class="signal-grid">${cardValues.map((_,index)=>
     `<button data-card="${index}">${w(symbols[0])}</button>`).join("")}</div><p id="adventure-feedback" role="status"></p>` : "";
   panel(words(interior.resident,language),words(interior.name,language),
@@ -880,7 +882,7 @@ function presentAdventure(interior: Interior, scene: AdventureScene) {
   });
   modalRoot.querySelectorAll<HTMLButtonElement>("[data-adventure-choice]").forEach(button=>{
     button.onclick=()=>{
-      if (scene.puzzle && !scene.puzzle.every((value,index)=>value===cardValues[index])) {
+      if (scene.puzzle && !scene.puzzle.solution.every((value,index)=>value===cardValues[index])) {
         $("#adventure-feedback").textContent=localized("The marks are out of order. Compare them with the note.","印の順番が違う。メモと比べよう。");
         return;
       }
@@ -930,7 +932,104 @@ function indoorAction(interior: Interior) {
     }};
   return {label:"LOOK",run:()=>notify(words(interior.name,language))};
 }
+const originalPassage = {x:27.5,z:11};
+function visitExpansion(destination: CampusFloor | undefined, arrival: Point) {
+  if (chase.contact) { notify(localized("Find cover before using the passage.", "追跡を振り切ってから通路へ。")); return; }
+  Object.assign(state,arrival);
+  chase = destination ? expansionPatrol(destination) : dawnPatrols(state.campaign.day,1.8);
+  path=[];
+  resetInput();
+  motion.speed=0;
+  motion.heading=0;
+  resetParty();
+  audio.effect("door");
+  persist();
+  notify(destination ? localized(destination.name,destination.nameJa) : localized("Central Corridor", "中央廊下"));
+}
+function expansionPortal(floor: CampusFloor, portal: CampusPortal) {
+  const destination=expansionFloors.find(item=>item.id===portal.destination);
+  if (state.campaign.day<portal.day || (destination && state.campaign.day<destination.day)) {
+    notify(localized(`This route opens on day ${portal.day}.`, `この通路は${portal.day}日目に開きます。`));
+    return;
+  }
+  visitExpansion(destination,portal.arrival);
+}
+function expansionAction(floor: CampusFloor) {
+  const portal=floor.portals.find(item=>near(item.point,1.15));
+  if (portal) return {label:localized("PASSAGE", "通路へ"),run:()=>expansionPortal(floor,portal)};
+  if (!chase.contact && near(floor.resident.point,1.6)) return {label:localized("TALK", "話す"),run:()=>{
+    const line=state.campaign.day>=5 ? floor.resident.later : floor.resident.dialogue;
+    panel(words(floor.resident.name,language),localized(floor.name,floor.nameJa),`<p>${words(line,language)}</p>`);
+    audio.effect("dialogue");
+  }};
+  if (!chase.contact && near(floor.discovery.point,1.45)) return {label:localized("INSPECT", "調べる"),run:()=>{
+    panel(words(floor.discovery.name,language),localized(floor.name,floor.nameJa),`<p>${words(floor.discovery.text,language)}</p>
+      <button id="campus-discovery" class="primary">${localized("Keep the note", "メモを残す")}</button>`);
+    $("#campus-discovery").onclick=()=>{
+      if (!state.found.includes(floor.discovery.id)) {
+        state.found.push(floor.discovery.id);
+        state.history.push(words(floor.discovery.text,language));
+        audio.effect("item");
+        rpgEvent(localized("A small discovery.", "小さな発見。"),"item");
+        persist();
+      }
+      close();
+    };
+  }};
+  if (!chase.contact && expansionRoomAt(state.x,state.z)?.safe)
+    return {label:localized("RECOVER", "休息"),run:openCare};
+  const room=expansionRoomAt(state.x,state.z);
+  return {label:localized("LOOK", "調べる"),run:()=>notify(room ? localized(room.description,room.descriptionJa) : localized(floor.name,floor.nameJa))};
+}
+function expansionMap(selected?: CampusFloor) {
+  if (chase.contact) { notify("Shake the pursuit before checking the map."); return; }
+  const current=expansionAt(state.x,state.z);
+  const floor=selected ?? current ?? expansionFloors[0];
+  const available=(f:CampusFloor)=>state.stage>=1 && state.campaign.day>=f.day;
+  const options=expansionFloors.map(item=>`<button data-expanded-floor="${item.id}" aria-pressed="${item===floor}" ${available(item)?"":"disabled"}>${localized(item.buildingName,item.buildingNameJa)} · ${item.level}</button>`).join("");
+  const roomButtons=floor.rooms.map(room=>{
+    const found=state.found.includes(room.id);
+    return `<button data-expanded-room="${room.id}" class="map-room ${found?"":"unseen"}" ${current===floor?"":"disabled"}><small>${room.tag}</small>${found ? localized(room.name,room.nameJa) : localized("Undiscovered room", "未発見の部屋")}<span>${current===floor ? localized("WALK HERE", "歩く") : localized("OTHER FLOOR", "別の階")}</span></button>`;
+  }).join("");
+  const targetIndex=expansionFloors.indexOf(floor), currentIndex=current?expansionFloors.indexOf(current):-1;
+  const direction=Math.sign(targetIndex-currentIndex);
+  const next=current && direction ? current.portals.find(item=>item.destination===expansionFloors[currentIndex+direction]?.id) : undefined;
+  panel(localized("Campus map", "キャンパス地図"),localized(floor.name,floor.nameJa),`<div class="floor-tabs">${options}</div>
+    <p>${localized("Explore rooms and follow the marked passages between floors.", "部屋を探索し、案内された通路で階を移動できます。")}</p>
+    <div class="map-grid">${roomButtons}</div>
+    ${!current ? `<button id="campus-route">${localized("Walk to the campus passage", "キャンパス通路へ")}</button>` : ""}
+    ${next ? `<button id="campus-next">${localized("Walk to the next passage", "次の通路へ")}</button>` : ""}
+    ${current ? `<button id="campus-back">${localized("Passages from this floor", "この階の通路")}</button>` : ""}
+    <p class="muted">${localized(floor.buildingName,floor.buildingNameJa)} · ${floor.level} · ${floor.rooms.length} ${localized("rooms", "室")}</p>`);
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-expanded-floor]").forEach(button=>button.onclick=()=>{
+    const destination=expansionFloors.find(item=>item.id===button.dataset.expandedFloor);
+    if (destination) expansionMap(destination);
+  });
+  const walk=(point:Point)=>{
+    const route=pathfind([state.x,state.z],[point.x,point.z],chase.obstacles);
+    if (!route.length && Math.hypot(state.x-point.x,state.z-point.z)>.5) { notify("No clear route from here."); return; }
+    path=route; close();
+  };
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-expanded-room]").forEach(button=>button.onclick=()=>{
+    const room=floor.rooms.find(item=>item.id===button.dataset.expandedRoom);
+    if(room) walk({x:room.entry[0],z:room.entry[1]});
+  });
+  const entry=modalRoot.querySelector<HTMLButtonElement>("#campus-route");
+  if (entry) entry.onclick=()=>walk(originalPassage);
+  const nextButton=modalRoot.querySelector<HTMLButtonElement>("#campus-next");
+  if (nextButton && next) nextButton.onclick=()=>walk(next.point);
+  const back=modalRoot.querySelector<HTMLButtonElement>("#campus-back");
+  if (back && current) back.onclick=()=>{
+    panel(localized("Passages", "通路"),current.name,current.portals.map((item,index)=>
+      `<button data-campus-portal="${index}" ${state.campaign.day<item.day?"disabled":""}>${item.name}</button>`).join(""));
+    modalRoot.querySelectorAll<HTMLButtonElement>("[data-campus-portal]").forEach(button=>button.onclick=()=>walk(current.portals[Number(button.dataset.campusPortal)].point));
+  };
+}
 function action() {
+  const expansion=expansionAt(state.x,state.z);
+  if (expansion) return expansionAction(expansion);
+  if (state.stage>=1 && near(originalPassage,1.0))
+    return {label:localized("CAMPUS", "構内へ"),run:()=>visitExpansion(expansionFloors[0],{x:expansionFloors[0].x+24,z:18})};
   const interior = interiorAt(state.x,state.z);
   if (interior) return indoorAction(interior);
   const district = districtAt(state.x,state.z);
@@ -989,7 +1088,10 @@ function action() {
         state.relay = true;
         state.inventory.push("Relay tile");
         audio.effect("item");
-        notify("Relay tile found. Bring it to Iman.");
+        notify(localized(
+          "Relay tile found. Wait behind the cabinet if followed, then use the map to reach Iman in Auxiliary Power.",
+          "中継タイルを入手。追われていたら盤の陰でやり過ごし、地図から補助電源室のイマンへ。"
+        ));
         persist();
       },
     };
@@ -1287,7 +1389,7 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   panel(
     "Know your way back.",
     floorNames[area],
-    `<div class="floor-tabs">${tabs}${state.stage===4 && state.campaign.day>=2 ? `<button id="open-region">${localized("Valley map","広域地図")}</button>` : ""}</div>
+    `<div class="floor-tabs">${tabs}${state.stage>=1 ? `<button id="open-expanded-campus">${localized("Campus buildings", "構内の建物")}</button>` : ""}${state.stage===4 && state.campaign.day>=2 ? `<button id="open-region">${localized("Valley map","広域地図")}</button>` : ""}</div>
      <p>${connected ? t("Tap a room to walk there. Shut doors open again after a few seconds.") : t("Use the service stairs to change floors.")}</p>
      <div class="map-grid">${roomGrid}</div>
      ${connected && area === "ground" && state.stage === 1 && !state.relay ? `<button id="relay-route">${localized("Walk to the relay aisle", "中継器の通路へ歩く")}</button>` : ""}
@@ -1297,12 +1399,14 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   modalRoot
     .querySelectorAll<HTMLButtonElement>("[data-area]")
     .forEach((b) => (b.onclick = () => campusMap(b.dataset.area as Area)));
+  const expandedMap=modalRoot.querySelector<HTMLButtonElement>("#open-expanded-campus");
+  if(expandedMap) expandedMap.onclick=()=>expansionMap();
   const valley=modalRoot.querySelector<HTMLButtonElement>("#open-region");
   if(valley) valley.onclick=()=>showRegionalMap();
   const relay = modalRoot.querySelector<HTMLButtonElement>("#relay-route");
   if (relay)
     relay.onclick = () => {
-      path = pathfind([state.x, state.z], [32.5, 3.5], chase.obstacles);
+      path = pathfind([state.x, state.z], [SIM.relayAlcove.x, SIM.relayAlcove.z], chase.obstacles);
       close();
     };
   const button = modalRoot.querySelector<HTMLButtonElement>("#stairs-route");
@@ -1338,6 +1442,7 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   );
 }
 $("#map").onclick = () => {
+  if (expansionAt(state.x,state.z)) { expansionMap(); return; }
   if (chase.pursuing) { notify("Shake the pursuit before checking the map."); return; }
   const inside=interiorAt(state.x,state.z);
   if (inside) {
@@ -1791,7 +1896,8 @@ function updateHud() {
   const district = areaAt(state.x, state.z);
   const localDistrict=districtAt(state.x,state.z);
   const inside = interiorAt(state.x,state.z);
-  const room = inside ? words(inside.name,language) : localDistrict ? words(localDistrict.name,language) : t(
+  const expanded = expansionAt(state.x,state.z);
+  const room = expanded ? ((expansionRoomAt(state.x,state.z) ? localized(expansionRoomAt(state.x,state.z)!.name,expansionRoomAt(state.x,state.z)!.nameJa) : localized(expanded.name,expanded.nameJa))) : inside ? words(inside.name,language) : localDistrict ? words(localDistrict.name,language) : t(
     roomAt(state.x, state.z)?.name ||
       (district === "ground" ? "Central Corridor" : floorNames[district]),
   );
@@ -1908,7 +2014,7 @@ function step(dt: number) {
   motion.speed = moved / dt;
   motion.running = sprint && moved > 0.001;
   feet += moved;
-  if (feet > (sprint ? 0.71 : 0.58)) {
+  if (feet > (sprint ? 1.05 : 0.82)) {
     audio.effect(
       sprint
         ? "run"
@@ -1943,7 +2049,7 @@ function step(dt: number) {
     notify(
       r.id === "hall" && !state.relay && state.stage === 1
         ? "Relay tile is near the green network cabinet."
-        : r.description,
+        : expansionRoomAt(state.x,state.z) ? localized(expansionRoomAt(state.x,state.z)!.description,expansionRoomAt(state.x,state.z)!.descriptionJa) : r.description,
     );
   }
   autosave += dt;
@@ -1977,6 +2083,7 @@ function frame(now: number) {
     const room = roomAt(state.x, state.z)?.id;
     const localDistrict=districtAt(state.x,state.z);
     const inside=interiorAt(state.x,state.z);
+    const expanded=expansionAt(state.x,state.z);
     const regionalWeather=localDistrict && weatherFor(localDistrict,state.campaign.day);
     const outdoor = localDistrict ? localDistrict.setting==="open" : district === "yard" || room === "terrace";
     const track: Track = onTitle
@@ -1990,6 +2097,8 @@ function frame(now: number) {
             : experimentMusic ?? (
                 state.campaign.day === 7 && campaignMusic
                   ? "morning"
+                  : expanded
+                    ? expanded.level === "B1" ? "beneath" : expanded.level === "Roof" ? "rain" : "corridors"
                   : inside
                     ? inside.theme === "factory" || inside.theme === "campus" ? "workroom"
                       : inside.theme === "station" || inside.theme === "inn" ? "waiting"
@@ -2012,8 +2121,8 @@ function frame(now: number) {
     audio.update(
       track,
       inactive || manualPause || (modal && !onTitle && !campaignMusic),
-      onTitle || district === "memory" || inside ? false : localDistrict ? regionalWeather==="rain" ? "field" : regionalWeather==="roof" ? "roof" : false : outdoor ? "field" : "roof",
-      onTitle || inside || localDistrict || district === "memory" ? 0 : machineryLevel(facility(state), room),
+      onTitle || district === "memory" || inside || expanded ? false : localDistrict ? regionalWeather==="rain" ? "field" : regionalWeather==="roof" ? "roof" : false : outdoor ? "field" : "roof",
+      onTitle || inside || expanded || localDistrict || district === "memory" ? 0 : machineryLevel(facility(state), room),
     );
   }
   if (now >= nextHud) {

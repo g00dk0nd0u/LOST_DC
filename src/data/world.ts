@@ -1,3 +1,4 @@
+import { expansionAt, expansionRoomAt } from "./expansion";
 import { interiorAt } from "./interiors";
 import { districtAt } from "./region";
 import {
@@ -198,7 +199,7 @@ export const center = (r: Rect): Point => ({
 export const contains = (r: Rect, x: number, z: number, pad = 0) =>
   x > r.x - pad && x < r.x + r.w + pad && z > r.z - pad && z < r.z + r.d + pad;
 export const solids: Rect[] = [...walls, ...props];
-export const localSolids = (x: number, z: number) => interiorAt(x,z)?.solids ?? districtAt(x,z)?.solids ?? solids;
+export const localSolids = (x: number, z: number) => expansionAt(x,z)?.solids ?? interiorAt(x,z)?.solids ?? districtAt(x,z)?.solids ?? solids;
 export const radius = 0.24;
 export function blocked(
   x: number,
@@ -206,6 +207,10 @@ export function blocked(
   r = radius,
   extra: readonly Rect[] = [],
 ) {
+  const expansion = expansionAt(x,z);
+  if (expansion)
+    return expansionAt(x-r,z-r)!==expansion || expansionAt(x+r,z+r)!==expansion ||
+      expansion.solids.some(obstacle=>contains(obstacle,x,z,r)) || extra.some(obstacle=>contains(obstacle,x,z,r));
   const interior = interiorAt(x, z);
   if (interior)
     return interiorAt(x - r, z - r) !== interior || interiorAt(x + r, z + r) !== interior ||
@@ -278,7 +283,7 @@ export function clearLine(
   return d < 1e-6 || rayDistance(a, dx / d, dz / d, d, extra, pad) >= d - 1e-6;
 }
 export function roomAt(x: number, z: number) {
-  return rooms.find(
+  return expansionRoomAt(x,z) ?? rooms.find(
     (r) => x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.d,
   );
 }

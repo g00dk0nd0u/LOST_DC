@@ -1,9 +1,11 @@
+import { expansionAt, expansionRoomAt, type CampusFloor } from "../data/expansion";
 import { interiorAt } from "../data/interiors";
 import { districtAt, local, restPoint, type District } from "../data/region";
 import { isFriendly } from "./party";
 import { isDogSnack } from "./items";
-import { elevation } from "../data/campus";
+import { areaAt, elevation } from "../data/campus";
 import {
+  blocked,
   center,
   clearLine,
   contains,
@@ -92,7 +94,7 @@ export const cast = [
 ] as const;
 export type EnemyId = (typeof cast)[number]["id"];
 type Phase =
-  "wander" | "suspicious" | "alert" | "pursuit" | "search" | "return";
+  "wander" | "pause" | "suspicious" | "investigate" | "alert" | "pursuit" | "search" | "exhausted" | "return" | "neutral" | "friendly";
 export type Enemy = Point & {
   spec: Omit<(typeof cast)[number], "route"> & { route: readonly (readonly [number, number])[] };
   // Lamp heading is authoritative for both perception and the surface shader.
@@ -108,6 +110,12 @@ export type Enemy = Point & {
   timer: number;
   memory: Point;
   routeIndex: number;
+  patrolStops: number;
+  pauseRemaining: number;
+  searchPoint: Point | null;
+  searchMoves: number;
+  pursuitTime: number;
+  exhaustedFor: number;
   path: [number, number][];
   repath: number;
   speed: number;
@@ -126,6 +134,7 @@ export type Chase = {
   escaped: number;
   shield: number;
   cooldown: number;
+  alarm: { origin: Point; floor: number; ttl: number; caller: EnemyId; heard: EnemyId[] } | null;
 };
 export type Cue =
   | "wet-step"
@@ -160,6 +169,12 @@ export function createChase(shield = 0): Chase {
       timer: 0,
       memory: { x: 0, z: 0 },
       routeIndex: 1,
+      patrolStops: 0,
+      pauseRemaining: 0,
+      searchPoint: null,
+      searchMoves: 0,
+      pursuitTime: 0,
+      exhaustedFor: 0,
       path: [],
       repath: 0,
       speed: 0,
@@ -176,9 +191,11 @@ export function createChase(shield = 0): Chase {
     escaped: 0,
     shield,
     cooldown: 0,
+    alarm: null,
   };
 }
 
+const safeRooms = new Set(["reception", "lounge", "bath-a", "bath-b", "bath-common"]);
 export function refuge(p: Point) {
   const interior = interiorAt(p.x, p.z);
   if (interior) return ['home', 'clinic', 'inn'].includes(interior.theme);
@@ -187,10 +204,17 @@ export function refuge(p: Point) {
     const rest = restPoint(district);
     return !district.patrol || Boolean(district.rest && gap(p, rest) < 3.5);
   }
-  return (p.x >= 0 && p.x < 9.5 && (p.z > 13.55 || p.z < 8.45)) || p.x >= 64;
+  // Expanded rooms provide their own authored safety metadata.
+  if (expansionAt(p.x,p.z)) return expansionRoomAt(p.x,p.z)?.safe ?? false;
+  // The first relay cabinet has a small hiding pocket; the aisles still have patrols.
+  if (gap(p, SIM.relayAlcove) < SIM.relayAlcove.radius) return true;
+  // These are authored recovery spaces. Other floors are not automatically safe.
+  if (areaAt(p.x, p.z) === "memory") return true;
+  const room = roomAt(p.x, p.z)?.id;
+  return room !== undefined && safeRooms.has(room);
 }
 const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
-export const threat = (e: Enemy) => e.mode === "pursuit" || e.mode === "search";
+export const threat = (e: Enemy) => e.mode === "pursuit" || e.mode === "search" || e.mode === "exhausted" || e.mode === "investigate";
 export const region = (p: Point) => (p.x < 20 ? 0 : 1);
 export function roomStatus(id: string, s: State, c: Chase) {
   if (id === "electrical" && s.stage >= 2) return "restored";
@@ -344,6 +368,7 @@ const loadingAisle = [
   [38.5, 6.3],
 ] as const;
 export function patrolRoute(e: Enemy, day: number) {
+  if (expansionAt(e.x,e.z)) return e.spec.route;
   if (districtAt(e.x, e.z)) return e.spec.route;
   if (e.spec.id === "grandpa" && day >= 4) return gateRounds;
   if (e.spec.id === "punk" && day >= 4) return nightWatch;
@@ -376,15 +401,47 @@ export function districtPatrol(district: District) {
   }
   return chase;
 }
+/** One floor's bounded patrol set. No character receives a remote player position. */
+export function expansionPatrol(floor: CampusFloor, shield = 1.8): Chase {
+  const chase = createChase(shield);
+  const primary: EnemyId | undefined = floor.id === "arrival" ? undefined :
+    floor.id === "operations" ? "grandpa" : floor.id === "compute-one" ? "punk" :
+    floor.id === "compute-two" ? "thief" : floor.id === "power" ? "thief" :
+    floor.id === "cooling" ? "shopper" : floor.id === "roof" ? "punk" : "grandpa";
+  const secondary: EnemyId | undefined = floor.id === "compute-one" ? "thief" :
+    floor.id === "compute-two" ? "dog" : undefined;
+  chase.enemies.forEach((enemy, index) => {
+    const route = enemy.spec.id === secondary
+      ? [floor.patrols[1],floor.patrols[2],floor.patrols[0]]
+      : index % 2 ? [...floor.patrols].reverse() : [...floor.patrols];
+    const start = route[0], next = route[1];
+    enemy.spec = { ...enemy.spec, route };
+    enemy.x = start[0];
+    enemy.z = start[1];
+    enemy.heading = enemy.facing = Math.atan2(next[0]-start[0],next[1]-start[1]);
+    enemy.active = enemy.spec.id === primary || enemy.spec.id === secondary;
+  });
+  return chase;
+}
 function patrol(e: Enemy, dt: number, obstacles: readonly Rect[], day: number) {
   const route = patrolRoute(e, day);
   const [x, z] = route[e.routeIndex % route.length];
   if (gap(e, { x, z }) < 0.24) {
     e.routeIndex++;
-    e.mode = "wander";
+    e.patrolStops++;
     e.repath = 0;
+    const pauseEvery = e.spec.id === "punk" ? 3 : e.spec.id === "thief" ? 2 : 2;
+    if (e.patrolStops % pauseEvery === 0) {
+      const base = e.spec.id === "thief" ? 1.15 : e.spec.id === "grandpa" ? .62 : .35;
+      const variation = ((e.patrolStops * 7 + day * 3 + e.spec.name.length) % 5) * .12;
+      e.pauseRemaining = base + variation;
+      e.mode = "pause";
+    } else e.mode = "wander";
     brake(e, dt);
-  } else travel(e, { x, z }, e.spec.walk, dt, obstacles);
+  } else {
+    const rhythm = e.spec.id === "thief" ? (Math.sin(e.sweep * .58) > .7 ? 1.34 : .72) : 1;
+    travel(e, { x, z }, e.spec.walk * rhythm, dt, obstacles);
+  }
   const pace = e.spec.id === "punk" ? 1.18 : e.spec.id === "thief" ? .8 : 1;
   e.sweep += dt * CHASE.patrolTempo * pace;
   aim(e, e.facing + Math.sin(e.sweep) * CHASE.patrolSweep * pace, dt);
@@ -402,8 +459,24 @@ function search(e: Enemy, c: Chase, s: State, dt: number, safe: boolean) {
     travel(e, e.memory, pursuitSpeed(e, s.difficulty) * 0.64, dt, c.obstacles);
     aim(e, e.facing, dt);
   } else {
-    brake(e, dt);
     e.scanTime += dt;
+    if (!safe && e.scanTime > .65 && e.searchMoves === 0) {
+      // The only anchor is the last sighting. The bounded offset never reveals
+      // the player's current position and is clipped by the same world geometry.
+      const side = (e.routeIndex + s.campaign.day) % 2 ? 1 : -1;
+      const offset = e.spec.id === "punk" ? 1.45 : e.spec.id === "thief" ? .65 : 1.0;
+      const candidate = { x: e.memory.x + side * offset, z: e.memory.z + offset * .55 };
+      if (!blocked(candidate.x, candidate.z, .28, c.obstacles) &&
+          elevation(candidate.x, candidate.z) === elevation(e.x, e.z) &&
+          clearLine(e, candidate, c.obstacles, .28)) e.searchPoint = candidate;
+      e.searchMoves++;
+    }
+    if (e.searchPoint && gap(e,e.searchPoint) > .24) {
+      travel(e,e.searchPoint,e.spec.walk,dt,c.obstacles);
+    } else {
+      e.searchPoint = null;
+      brake(e, dt);
+    }
     aim(
       e,
       e.scanBase + Math.sin(e.scanTime * CHASE.searchTempo * (e.spec.id === "punk" ? 1.25 : 1)) * CHASE.searchSweep,
@@ -411,7 +484,7 @@ function search(e: Enemy, c: Chase, s: State, dt: number, safe: boolean) {
     );
   }
   if (
-    e.scanTime >= difficulty[s.difficulty].search ||
+    e.scanTime >= difficulty[s.difficulty].search * (e.spec.id === "grandpa" ? 1.12 : e.spec.id === "punk" ? .88 : 1) ||
     (safe && e.timer >= 1.3)
   ) {
     e.mode = "return";
@@ -450,6 +523,7 @@ export function tickChase(
   c.shield = Math.max(0, c.shield - dt);
   c.cooldown = Math.max(0, c.cooldown - dt);
   c.escaped = Math.max(0, c.escaped - dt);
+  if (c.alarm && (c.alarm.ttl -= dt) <= 0) c.alarm = null;
   for (const door of doors)
     if (c.doors[door.id]) {
       c.doors[door.id] -= dt;
@@ -466,13 +540,30 @@ export function tickChase(
   const district = districtAt(s.x, s.z);
   for (const e of c.enemies) {
     e.speed = 0;
-    if (district ? e.spec.id !== district.patrol || isFriendly(s, e.spec.id) ||
-        (e.spec.id === "punk" && s.campaign.flags.includes("passenger-list")) : isFriendly(s, e.spec.id)) {
+    const allied = isFriendly(s, e.spec.id) ||
+      Boolean(district && e.spec.id === "punk" && s.campaign.flags.includes("passenger-list"));
+    if (allied || (district && e.spec.id !== district.patrol)) {
       e.active = false;
-      e.mode = "wander";
+      e.mode = allied ? "friendly" : "neutral";
       continue;
     }
-    if (!e.active && c.heat[region(e)] >= cfg.heat) e.active = true;
+    if (e.mode === "friendly" || e.mode === "neutral") e.mode = "wander";
+    // Calls travel only to characters close to the caller. They convey danger,
+    // never the player's position or a path to the player's current location.
+    if (c.alarm && !c.alarm.heard.includes(e.spec.id) &&
+        elevation(e.x,e.z) === c.alarm.floor &&
+        gap(e,c.alarm.origin) < (c.alarm.caller === "shopper" ? 11.5 : 10) &&
+        c.heat[region(e)] >= cfg.heat) {
+      c.alarm.heard.push(e.spec.id);
+      e.active = true;
+      if (e.mode === "wander" || e.mode === "pause" || e.mode === "return") {
+        e.mode = "alert";
+        e.attention = .6;
+        // The caller's location is known; the player's hidden location is not.
+        e.memory = { ...c.alarm.origin };
+        e.pauseRemaining = 0;
+      }
+    }
     if (!e.active) continue;
     e.repath -= dt;
     e.surprised = Math.max(0, e.surprised - dt);
@@ -487,6 +578,28 @@ export function tickChase(
       !safe &&
       elevation(e.x, e.z) === floor &&
       detects(e, s, c.obstacles, sprint);
+    if (e.mode === "exhausted") {
+      // Catch a breath without learning the player's unseen location.
+      if (sees) {
+        c.exposed ||= !dog;
+        e.memory = {x:s.x,z:s.z};
+      }
+      e.exhaustedFor -= dt;
+      brake(e,dt);
+      e.sweep += dt * CHASE.searchTempo;
+      aim(e,e.facing + Math.sin(e.sweep)*.35,dt);
+      if (e.exhaustedFor <= 0) {
+        e.mode = sees ? "pursuit" : "search";
+        e.reaction = sees ? cfg.reaction : 0;
+        e.timer = 0;
+        e.scanBase = null;
+        e.scanTime = 0;
+        e.searchPoint = null;
+        e.searchMoves = 0;
+        e.pursuitTime = 0;
+      }
+      continue;
+    }
     if (sees) {
       c.exposed ||= !dog;
       e.timer = 0;
@@ -506,10 +619,13 @@ export function tickChase(
         cue(dog ? "bark" : "notice");
       if (e.mode === "pursuit" && prior !== "pursuit" && prior !== "search") {
         e.surprised = 0.8;
+        e.pursuitTime = 0;
         e.reaction = cfg.reaction;
         e.pace = 0;
         c.heat[region(e)] = Math.min(1, c.heat[region(e)] + 0.58);
         cue(dog ? "bark" : "discover");
+        c.alarm = { origin:{x:e.x,z:e.z}, floor:elevation(e.x,e.z), ttl:1.2,
+          caller:e.spec.id, heard:[e.spec.id] };
       }
       aim(e, Math.atan2(e.memory.x - e.x, e.memory.z - e.z), dt);
     } else {
@@ -520,15 +636,30 @@ export function tickChase(
         e.timer = 0;
         e.scanBase = null;
         e.scanTime = 0;
+        e.searchPoint = null;
+        e.searchMoves = 0;
         e.repath = 0;
         e.path = [];
       }
-      if ((e.mode === "suspicious" || e.mode === "alert") && e.attention <= 0)
-        e.mode = "wander";
+      if ((e.mode === "suspicious" || e.mode === "alert") && e.attention <= 0) {
+        e.mode = safe ? "wander" : "investigate";
+        e.timer = 0;
+        e.path = [];
+        e.repath = 0;
+      }
     }
 
     switch (e.mode) {
-      case "pursuit":
+      case "pursuit": {
+        e.pursuitTime += dt;
+        const limit = e.spec.id === "thief" ? 5.5 : e.spec.id === "punk" ? 7 :
+          e.spec.id === "shopper" ? 7.5 : e.spec.id === "dog" ? 9 : 10;
+        if (e.pursuitTime >= limit) {
+          e.mode = "exhausted";
+          e.exhaustedFor = e.spec.id === "thief" ? 1.4 : .85;
+          brake(e,dt);
+          break;
+        }
         c.heat[region(e)] = Math.min(1, c.heat[region(e)] + dt * 0.065);
         if (e.reaction > 0) {
           brake(e, dt);
@@ -544,8 +675,26 @@ export function tickChase(
         }
         travel(e, e.memory, pursuitSpeed(e, s.difficulty), dt, c.obstacles);
         break;
+      }
+      case "investigate":
+        if (gap(e,e.memory) < .4 || e.timer > 2.4) {
+          e.mode = "return";
+          e.path = [];
+          e.repath = 0;
+        } else {
+          travel(e,e.memory,e.spec.walk,dt,c.obstacles);
+          aim(e,e.facing,dt);
+        }
+        break;
       case "search":
         search(e, c, s, dt, safe);
+        break;
+      case "pause":
+        brake(e, dt);
+        e.pauseRemaining -= dt;
+        e.sweep += dt * CHASE.patrolTempo;
+        aim(e, e.facing + Math.sin(e.sweep) * CHASE.patrolSweep, dt);
+        if (e.pauseRemaining <= 0) e.mode = "wander";
         break;
       case "return":
       case "wander":
@@ -555,7 +704,7 @@ export function tickChase(
         brake(e, dt);
     }
   }
-  const pursuing = c.enemies.some((e) => e.active && e.mode === "pursuit");
+  const pursuing = c.enemies.some((e) => e.active && (e.mode === "pursuit" || e.mode === "exhausted"));
   if (c.pursuing && !pursuing) cue("lost");
   c.pursuing = pursuing;
   const contact = c.enemies.some((e) => e.active && threat(e));

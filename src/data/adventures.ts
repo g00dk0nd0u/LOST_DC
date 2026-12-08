@@ -4,7 +4,8 @@ import type { CompanionId } from './companions';
 export type AdventureChoice = { text: Copy; response: Copy; flag?: string; reward?: string };
 export type AdventureScene = {
   id: string; room: string; day: number; requires?: string; requiresParty?: CompanionId; scene: Copy; companion: Copy;
-  choices: readonly AdventureChoice[]; puzzle?: readonly number[];
+  choices: readonly AdventureChoice[];
+  puzzle?: { symbols: readonly Copy[]; solution: readonly number[] };
 };
 export const adventureScenes: readonly AdventureScene[] = [
   { id:'passengers-start',room:'store',day:3,
@@ -15,7 +16,7 @@ export const adventureScenes: readonly AdventureScene[] = [
       {text:['Take the full list to the clinic.','名簿を診療所に届ける。'],response:['Kei folds the list inward. “Yui will know why it matters.”','ケイは名簿を内側に折った。「ユイなら大切に扱ってくれる」'],flag:'passengers-medical'},
       {text:['Ask passengers to identify themselves.','乗客本人に名乗ってもらう。'],response:['“Slow, but theirs to decide.” Kei points you toward the station.','「時間はかかるけど、本人が決められるね」ケイが駅を指さす。'],flag:'passengers-consent'},
     ]},
-  { id:'passengers-board',room:'station',day:3,requires:'passengers-start',puzzle:[1,2,0],
+  { id:'passengers-board',room:'station',day:3,requires:'passengers-start',puzzle:{symbols:[['Cup','湯飲み'],['Sun','太陽'],['Rain','雨']],solution:[1,2,0]},
     scene:['Koji’s paper board shows three meeting marks: sun, rain, cup. The shuffled cards must match the board so the passengers can find their groups.','コウジの紙の案内板には、太陽、雨、湯飲みの三つの目印がある。乗客が仲間を見つけられるよう、ばらばらのカードを合わせよう。'],
     companion:['Eli: “Finally, a timetable I can fix without apologizing to a machine.”','エリ「やっと機械に謝らずに直せる時刻表だ」'],
     choices:[{text:['Hang the sorted cards.','並べたカードを掛ける。'],response:['Riku recognizes the cup and waves to two people by the door. “We can walk together.”','リクは湯飲みの印に気づき、入り口の二人に手を振った。「一緒に歩けるね」']}]},
@@ -41,7 +42,7 @@ export const adventureScenes: readonly AdventureScene[] = [
     scene:['Aki’s pattern machine prints the same leaf whenever the lights flicker. An operator wants to scrap it; the apprentice asks for one more look.','アキの模様の機械は、灯りが揺れるたびに同じ葉を印刷する。作業員は廃棄したいと言い、見習いはもう一度見せてほしいと言う。'],
     companion:['Iman: “Let’s write down what we see before we decide what it means.”','イマン「何を意味するか決める前に、見えたことを書いておこう」'],
     choices:[{text:['Keep a sample and ask the east crew.','見本を残し、東の作業員に聞く。'],response:['The apprentice labels the sample with the time, not a diagnosis.','見習いは原因ではなく時刻を見本に書いた。']}]},
-  { id:'machine-check',room:'workshop',day:4,requires:'machine-start',puzzle:[2,0,1],
+  { id:'machine-check',room:'workshop',day:4,requires:'machine-start',puzzle:{symbols:[['Square','四角'],['Circle','丸'],['Wave','波']],solution:[2,0,1]},
     scene:['Tomo has three fictional signal cards: wave, square, circle. The marks on Aki’s print line up in that order. Arrange the cards to compare the records.','トモは波、四角、丸の三枚の仮想信号カードを持っている。アキの印刷の印はその順に並んでいる。カードを合わせて記録を比べよう。'],
     companion:['Ren: “If the pattern is a message, it picked an inconvenient font.”','レン「これが伝言なら、ずいぶん読みにくいフォントだ」'],
     choices:[{text:['Compare the two records.','二つの記録を比べる。'],response:['The cards match a harmless test pattern from before the outage. A second mark remains unexplained.','カードは停電前の無害な試験模様と一致した。もう一つの印は、まだ分からない。']}]},

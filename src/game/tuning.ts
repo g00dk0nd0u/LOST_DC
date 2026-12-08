@@ -3,8 +3,10 @@ export const SIM = {
   gameMinutesPerSecond: 3,
   startMinute: 19 * 60 + 14,
   generatorMinutes: 72 * 60,
-  walk: 3.4,
-  run: 4.8,
+  walk: 4.8,
+  run: 7.0,
+  partyWalkCatch: 5.6,
+  partyRunCatch: 8.0,
   doorSeconds: 7,
   rechargeMinutes: 12,
   retryMinutes: 25,
@@ -12,6 +14,7 @@ export const SIM = {
   sprintRestart: 24,
   distractionSeconds: 12,
   relay: { x: 32.4, z: 2.9 },
+  relayAlcove: { x: 32.5, z: 3.5, radius: 1.15 },
   charger: { x: 3.55, z: 15.2 },
 } as const;
 
