@@ -21,3 +21,12 @@ Reviewed on 7 December 2026. These are public architectural publications. The ob
 - Treat each publication as a source of general architectural ideas. All room positions, circulation, equipment groupings and gameplay transitions are designed specifically for the fictional world.
 
 The source drawings are linked for review and are not distributed as game assets.
+
+## Day 1 main building
+
+Sora's shared arrival space informed the staffed reception desk. ZED Ishikari's
+distinct equipment volumes informed the row of fan housings in the cooling
+gallery. The fictional freight apron leads from the yard to receiving, with a
+cart turning space in Hall B. Staff reach Hall A by the central corridor.
+If its two staff entrances close, the relay remains reachable through the
+cooling gallery and Hall B. These rooms share one walkable ground floor.

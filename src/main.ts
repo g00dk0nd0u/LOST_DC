@@ -1129,7 +1129,7 @@ function action() {
         `TALK · ${staff.name.split(" ")[0].toUpperCase()}`,
         `${t(staff.name.split(" ")[0])}と話す`,
       ),
-      run: () => talk(conversation(staff.id, state.stage)),
+      run: () => talk(conversation(staff.id, state.stage, state.relay)),
     };
   if (!chase.contact) {
     const friendly = chase.enemies.find((e) => {
@@ -1363,15 +1363,19 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
         `<button data-area="${id}" aria-pressed="${id === area}">${t(floorNames[id])}</button>`,
     )
     .join("");
-  const roomGrid =
-    area === "ground"
-      ? `${[...stops.slice(0, 3), stops[6]].map((r) => mapRoom(r, connected)).join("")}
-       <div class="map-corridor">← CENTRAL CORRIDOR → <span>Visitors reported</span></div>
-       ${stops
-         .slice(3, 6)
-         .map((r) => mapRoom(r, connected))
-         .join("")}`
-      : stops.map((r) => mapRoom(r, connected)).join("");
+  const currentRoom = roomAt(state.x, state.z);
+  const location = currentRoom ? t(currentRoom.name) : current === "ground"
+    ? localized("Staff corridor", "職員通路") : t(floorNames[current]);
+  const roomRow = (ids: string[]) => ids.map(id => {
+    const room = stops.find(r => r.id === id);
+    return room ? mapRoom(room, connected) : "";
+  }).join("");
+  const roomGrid = area === "ground" ? `
+    ${roomRow(["reception", "noc", "mmr", "hall"])}
+    <div class="map-corridor">${localized("Staff corridor → Hall A", "職員通路 → ホールA")}</div>
+    ${roomRow(["lounge", "staging", "electrical", "hall-b"])}
+    <div class="map-corridor">${localized("Freight route · Yard → Dock → Cooling → Hall B", "搬入路　構内 → 荷捌き場 → 冷却設備室 → ホールB")}</div>
+    ${roomRow(["receiving", "plant"])}` : stops.map(r => mapRoom(r, connected)).join("");
   const levelOrder: Area[] = ["memory", "lower", "ground", "second", "third"];
   const here = current === "yard" ? "ground" : current;
   const there = area === "yard" ? "ground" : area;
@@ -1391,10 +1395,16 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
     floorNames[area],
     `<div class="floor-tabs">${tabs}${state.stage>=1 ? `<button id="open-expanded-campus">${localized("Campus buildings", "構内の建物")}</button>` : ""}${state.stage===4 && state.campaign.day>=2 ? `<button id="open-region">${localized("Valley map","広域地図")}</button>` : ""}</div>
      <p>${connected ? t("Tap a room to walk there. Shut doors open again after a few seconds.") : t("Use the service stairs to change floors.")}</p>
+     <p class="muted">◇ ${localized("Your location", "現在地")} · ${location}</p>
+     ${area === "ground" && state.stage < 4 ? `<p><b>${localized("Destination", "目的地")}</b> · ${[
+       localized("Mara at Reception", "受付のマーラ"),
+       state.relay ? localized("Iman in Auxiliary Power", "補助電源室のイマン") : localized("Green network cabinet in Data Hall A", "データホールAの緑の通信盤"),
+       localized("Mara at Reception", "受付のマーラ"), localized("Eli in the Staff Lounge", "職員休憩室のエリ"),
+     ][state.stage]}</p>` : ""}
      <div class="map-grid">${roomGrid}</div>
      ${connected && area === "ground" && state.stage === 1 && !state.relay ? `<button id="relay-route">${localized("Walk to the relay aisle", "中継器の通路へ歩く")}</button>` : ""}
      ${!connected && access ? '<button id="stairs-route" class="primary">Walk to the stairs</button>' : ""}
-     <p class="muted">${localized(`◇ Your location: ${roomAt(state.x, state.z)?.name || floorNames[current]}`, `◇ 現在地　${t(roomAt(state.x, state.z)?.name || floorNames[current])}`)}</p>`,
+`,
   );
   modalRoot
     .querySelectorAll<HTMLButtonElement>("[data-area]")

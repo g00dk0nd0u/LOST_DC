@@ -1,4 +1,8 @@
 export const ui: Record<string, string> = {
+  "Find the green cabinet in Data Hall A. The staff corridor goes straight there. If it gets crowded, go through the Cooling Gallery and Hall B, then north into Hall A. Bring the tile back here to Auxiliary Power.": "データホールAの緑の通信盤を探して。職員通路をまっすぐ行けるよ。混んでいたら冷却設備室からホールBを抜けて北へ。タイルを取ったら、この補助電源室に戻ってきて。",
+  "Receiving Dock": "搬入・荷捌き場",
+  "Cooling Gallery": "冷却設備室",
+  "Data Hall B": "データホールB",
   "Seven Days in Kyushu": "九州、七日間",
   "Opening story": "オープニング",
   "Next scene": "次の場面",

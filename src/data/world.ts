@@ -106,11 +106,27 @@ export const rooms: Room[] = [
     description:
       "Rows of sleeping racks. A little dog has claimed the warmest aisle.",
   },
+  {
+    id: "receiving", name: "Receiving Dock", tag: "08",
+    x: 10, z: 22, w: 10, d: 7, entry: [15, 25], color: "#a48365",
+    description: "A cart waits under the amber dock lamp. Its manifest lists one very urgent kettle.",
+  },
+  {
+    id: "plant", name: "Cooling Gallery", tag: "09",
+    x: 20, z: 22, w: 10, d: 7, entry: [25, 25], color: "#578889",
+    description: "Three blue fan housings face a broad aisle worn smooth by cart wheels.",
+  },
+  {
+    id: "hall-b", name: "Data Hall B", tag: "10",
+    x: 30, z: 13, w: 12, d: 16, entry: [36, 21], color: "#676181",
+    description: "Short violet rack banks leave a turning bay for deliveries.",
+  },
   ...campusRooms,
 ];
 export type Prop = Rect & { kind: string; color?: string };
 export const props: Prop[] = [
-  { x: 1, z: 2, w: 4, d: 1.4, kind: "desk" },
+  { x: 1, z: 2, w: 2.4, d: 1.4, kind: "desk" },
+  { x: 3.8, z: 2, w: 1.2, d: 1.4, kind: "console" },
   { x: 1.3, z: 5, w: 1.3, d: 1, kind: "seat" },
   { x: 7.8, z: 1.3, w: 0.8, d: 0.8, kind: "plant" },
   { x: 1, z: 7, w: 1, d: 1, kind: "plant" },
@@ -147,13 +163,28 @@ export const props: Prop[] = [
     })),
   ),
   { x: 27, z: 14, w: 1.5, d: 1, kind: "console" },
+  { x: 11, z: 27, w: 3, d: 1, kind: "crate" },
+  { x: 17, z: 23, w: 1.5, d: 1, kind: "cart" },
+  ...[21, 24, 27].map(x => ({ x, z: 27, w: 1.5, d: 1, kind: "cooling" })),
+  ...[16, 19, 23].flatMap(z => [34, 38].map(x => ({
+    x, z, w: 1.4, d: 2, kind: "server",
+  }))),
   ...campusProps,
 ];
 export const walls: Rect[] = [];
 const wall = (x: number, z: number, w: number, d: number) =>
   walls.push({ x, z, w, d });
 wall(-0.25, -0.25, 30.5, 0.25);
-wall(-0.25, 22, 30.5, 0.25);
+wall(-0.25, 22, 14.25, 0.25);
+wall(16, 22, 8, 0.25);
+wall(26, 22, 4, 0.25);
+wall(10, 22, 0.24, 2);
+wall(10, 27, 0.24, 2);
+wall(10, 29, 32.24, 0.24);
+for (const x of [20, 30]) {
+  wall(x, 22, 0.24, 2);
+  wall(x, 26, 0.24, 3);
+}
 wall(-0.25, 0, 0.25, 9.9);
 wall(-0.25, 12.1, 0.25, 9.9);
 walls.push(...campusWalls);
@@ -161,8 +192,9 @@ wall(30, 0, 0.22, 4);
 wall(30, 6, 0.22, 4);
 wall(30, 12, 0.22, 10);
 wall(30, -0.24, 12.24, 0.24);
-wall(42, 0, 0.24, 13.24);
-wall(30, 13, 12.24, 0.24);
+wall(42, 0, 0.24, 29);
+wall(30, 13, 5, 0.24);
+wall(37, 13, 5, 0.24);
 for (const x of [10, 20]) {
   wall(x - 0.12, 0, 0.24, 4);
   wall(x - 0.12, 6, 0.24, 3);
@@ -176,6 +208,7 @@ for (const x of [0, 10, 20])
   }
 export type Point = { x: number; z: number };
 export const doors = [
+  { id: "hall-freight", name: "Data Hall B", x: 35, z: 12.85, w: 2, d: 0.3 },
   { id: "hall-front", name: "Data Hall", x: 29.91, z: 10, w: 0.3, d: 2 },
   { id: "hall-side", name: "Data Hall", x: 29.91, z: 4, w: 0.3, d: 2 },
   { id: "staff", name: "Staff Lounge", x: 9.85, z: 15, w: 0.3, d: 2 },

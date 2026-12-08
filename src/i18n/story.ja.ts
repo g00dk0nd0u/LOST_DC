@@ -66,8 +66,8 @@ export const story: Record<string, string> = {
   "ONE SMALL THING": "できることを一つずつ",
   "The radio needs a tiny island of power, not the whole building. This training panel makes it simple: match each signal to the markings above it, then send the link. My dad taught me to fix radios. He would have hated this interface.":
     "無線に必要なのは、ごく一部の電力だけ。この練習パネルなら簡単よ。上の印に合わせて信号をそろえたら、回線を送信。無線の直し方は父に教わったけど、この画面を見たら嫌な顔をするだろうな。",
-  "There it is. A little island of power. The utility is still out, and the server racks stay asleep until cooling comes back. But the emergency radio gets its voice. Go tell Mara.":
-    "つながった。小さな電力の島ね。商用電源はまだで、冷却が戻るまではサーバーラックも眠ったまま。でも非常用無線は声を取り戻した。マラに伝えて。",
+  "There it is. A little island of power. The utility is still out, and the server racks stay asleep until cooling comes back. But the emergency radio gets its voice. Mara is at Reception. Go tell her the valley can hear us.":
+    "つながった。小さな電力の島ね。商用電源はまだで、冷却が戻るまではサーバーラックも眠ったまま。でも非常用無線は声を取り戻した。受付にいるマーラに、谷まで声が届くって伝えて。",
   "Let’s restore the auxiliary link.": "補助回線を復旧しよう。",
   "I’m heading back to Mara.": "マラのところに戻るよ。",
   "One small thing at a time. It adds up.":

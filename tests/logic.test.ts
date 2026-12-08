@@ -196,6 +196,8 @@ describe("navigation, doors and occlusion", () => {
       s = fresh();
     expect(toggleDoor(c, "hall-front", s)).toBe(true);
     expect(toggleDoor(c, "hall-side", s)).toBe(true);
+    expect(pathfind([5, 7], [34, 10], c.obstacles).length).toBeGreaterThan(0);
+    expect(toggleDoor(c, "hall-freight", s)).toBe(true);
     expect(roomStatus("hall", s, c)).toBe("unavailable");
     expect(pathfind([5, 7], [34, 10], c.obstacles)).toHaveLength(0);
     expect(clearLine({ x: 28, z: 11 }, { x: 33, z: 11 }, c.obstacles)).toBe(

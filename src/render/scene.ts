@@ -474,7 +474,8 @@ export class View {
   private buildGround() {
     this.box(17, -0.47, 11, 64, 0.56, 48, "#333d53");
     this.box(15, -0.18, 11, 30.6, 0.33, 22.6, "#50516c");
-    this.box(36, -0.18, 6.5, 12.6, 0.33, 13.6, "#4b536a");
+    this.box(26, -0.18, 25.5, 32.6, 0.33, 7.6, "#50516c");
+    this.box(36, -0.18, 11, 12.6, 0.33, 22.6, "#4b536a");
     for (const a of campusAreas.filter((a) => a.id !== "ground")) {
       this.box(
         a.x + a.w / 2,
@@ -537,6 +538,16 @@ export class View {
     }
     for (let x = 1; x < 30; x += 2)
       this.box(x, 0.019, 11.94, 1.05, 0.014, 0.07, "#c6ab91");
+    // Twin cart tracks connect the unloading apron to the fan gallery and Hall B.
+    for (const z of [25.1, 25.9]) {
+      this.box(16, 0.026, z, 36, 0.015, 0.075, "#dcb87c");
+    }
+    for (const x of [35.5, 36.3]) {
+      this.box(x, 0.026, 19.5, 0.075, 0.015, 12, "#dcb87c");
+    }
+    // The staff route starts at the security desk and turns toward the relay aisle.
+    this.box(5, 0.026, 8.2, 0.12, 0.015, 5.6, "#89bcbd");
+    this.box(17.8, 0.026, 11, 25.7, 0.015, 0.12, "#89bcbd");
     for (const z of [2.9, 6.2, 10.3]) {
       this.box(36, 0.02, z, 9.1, 0.017, 0.05, "#b49985");
       this.box(36, 0.02, z + 0.16, 9.1, 0.017, 0.04, "#7a8296");
@@ -722,13 +733,14 @@ export class View {
       }
       this.box(x, 1.88, z + 0.095, 1.72, 0.46, 0.22, "#8b738a");
       const captions: Record<string, string> = {
-        reception: "RECEPTION",
+        reception: "SECURITY DESK",
         noc: "WATCH ROOM",
         mmr: "CROSS CONNECT",
         lounge: "THE BREAK ROOM",
-        staging: "LOADING",
-        electrical: "AUXILIARY",
-        hall: "DATA HALL",
+        staging: "DISPATCH",
+        electrical: "AUX / UPS",
+        hall: "HALL A / RELAY",
+        "hall-b": "HALL B / FREIGHT",
       };
       this.decal(
         x,
