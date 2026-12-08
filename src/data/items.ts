@@ -51,6 +51,8 @@ type Discovery = {
   item: ItemName;
 };
 export const discoveries: readonly Discovery[] = [
+  { id: "hall-c-cell", room: "hall-c", point: [36,42], label: ["Night crew supply", "夜勤の備品"], scene: ["A cell marked for the long walk home.", "帰り道に、と書かれた予備電池。"], item: "Spare monocular cell" },
+  { id: "hall-d-log", room: "hall-d", point: [36,68], label: ["Last shift log", "最後の当直記録"], scene: ["Four hall checks, four signatures. Someone added a small muddy paw print.", "四つのホールに四人の署名。端に泥の肉球が一つ。"], item: "Night duty note" },
   { id: "crane", room: "reception", point: [2.8, 4.6], label: ["Reception desk", "受付の机"], scene: ["A paper crane is propping up an invoice. Mara wrote ‘unofficial structural reinforcement’ on its wing.", "請求書の下に折り鶴が挟まっている。羽にマラの字で「非公式の補強材」とある。"], item: "Paper crane" },
   { id: "vending", room: "lounge", point: [2.65, 14.2], label: ["Vending machine", "自動販売機"], scene: ["The motor is off. The return slot has one can and a note from Eli: ‘It finally paid rent.’", "モーターは止まっている。取り出し口に缶が一本とエリのメモ。「やっと家賃を払ったな」"], item: "Canned coffee" },
   { id: "sofa", room: "lounge", point: [4.5, 18], label: ["Lounge cushion", "休憩室のクッション"], scene: ["A plum jelly was hiding behind the cushion. It has a date on it. Mercifully, a future date.", "クッションの裏に梅ゼリーが隠れていた。日付が書いてある。ありがたいことに、まだ先の日付だ。"], item: "Plum jelly" },

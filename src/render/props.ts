@@ -53,6 +53,18 @@ export function furniture(box: Box, decal: Decal, props: Prop[]) {
       c: string,
     ) => box(x + dx, y, z + dz, a, h, l, c);
     b(0, 0.026, 0.12, w + 0.15, 0.02, d + 0.19, "#2b2c48");
+    if (kind === "rack-row") {
+      const count = 9, pitch = w/count;
+      const face = faces.get("server") ?? equipmentFace("server");
+      faces.set("server",face);
+      b(0,1.3,0,w,2.5,d,"#35475a");
+      for(let i=0;i<count;i++) {
+        const offset=(i+.5)*pitch-w/2;
+        b(offset,2.61,0,pitch-.035,.1,d,"#687988");
+        decal(x+offset,1.34,z+d/2+.012,pitch-.05,2.25,face);
+      }
+      continue;
+    }
     if (kind === "bearing") {
       b(0, 0.13, 0, w, 0.21, d, "#575e78");
       for (let i = 0; i < 5; i++)

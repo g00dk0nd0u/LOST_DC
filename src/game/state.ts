@@ -11,6 +11,7 @@ import { validCompanion, type CompanionId } from "../data/companions";
 import { storyParty } from "./party";
 export type State = {
   version: 4;
+  mainFloorRevision?: 2;
   party: CompanionId[];
   campaign: Campaign;
   difficulty: Difficulty;
@@ -36,6 +37,7 @@ export type State = {
 };
 export const fresh = (mode: Difficulty = "story"): State => ({
   version: 4,
+  mainFloorRevision: 2,
   party: [],
   campaign: newCampaign(),
   difficulty: mode,
@@ -201,6 +203,12 @@ export function decode(raw: string): State | null {
         : parsed.version === 2
           ? { ...parsed, version: 4, campaign: newCampaign() }
           : { ...parsed, version: 4 };
+    // Both previous ground plans fit this footprint. Retain a legal position,
+    // or return to Reception when a previous aisle is now solid or outdoors.
+    if (!parsed.mainFloorRevision && s.x >= 0 && s.x <= 42 && s.z >= 0 && s.z <= 29 &&
+        (s.x >= 10 || s.z <= 22) && blocked(s.x,s.z)) {
+      [s.x,s.z] = [5,7];
+    }
     if (
       s.version !== 4 ||
       !validCampaign(s.campaign, s.stage) ||

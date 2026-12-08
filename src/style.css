@@ -1260,3 +1260,5 @@ html[lang="ja"] .overline {
 .district-plan .plan-you {background:#f9d88a;border-radius:50%;}
 .district-plan .plan-task {background:#92c4a9;}
 .adventure-companion { border-left: 3px solid #dcae82; padding-left: .7rem; color: #e4d6b5; }
+
+.main-floor-plan { display: block; width: 100%; max-height: 27vh; margin: 6px auto; background: #242537; }

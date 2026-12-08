@@ -112,7 +112,7 @@ export function conversation(id: string, stage: number, hasRelay = false): Conve
       eyebrow: "ONE SMALL THING",
       text:
         stage === 1 && !hasRelay
-          ? "Find the green cabinet in Data Hall A. The staff corridor goes straight there. If it gets crowded, go through the Cooling Gallery and Hall B, then north into Hall A. Bring the tile back here to Auxiliary Power."
+          ? "Find the green cabinet in Data Hall A. The staff corridor goes straight there. If it gets crowded, go south along the plant service aisle into Hall B, then north into Hall A. Bring the tile back here to Auxiliary Power."
           : stage < 2
           ? "The radio needs a tiny island of power, not the whole building. This training panel makes it simple: match each signal to the markings above it, then send the link. My dad taught me to fix radios. He would have hated this interface."
           : "There it is. A little island of power. The utility is still out, and the server racks stay asleep until cooling comes back. But the emergency radio gets its voice. Mara is at Reception. Go tell her the valley can hear us.",

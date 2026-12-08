@@ -218,7 +218,7 @@ export const threat = (e: Enemy) => e.mode === "pursuit" || e.mode === "search" 
 export const region = (p: Point) => (p.x < 20 ? 0 : 1);
 export function roomStatus(id: string, s: State, c: Chase) {
   if (id === "electrical" && s.stage >= 2) return "restored";
-  if (id === "hall" && c.doors["hall-front"] && c.doors["hall-side"] && c.doors["hall-freight"])
+  if (id === "hall" && c.doors["hall-front"] && c.doors["hall-side"] && c.doors["hall-freight"] && c.doors["hall-dock"])
     return "unavailable";
   if (
     c.enemies.some((e) => e.active && threat(e) && roomAt(e.x, e.z)?.id === id)

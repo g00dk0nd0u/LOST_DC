@@ -198,6 +198,7 @@ describe("navigation, doors and occlusion", () => {
     expect(toggleDoor(c, "hall-side", s)).toBe(true);
     expect(pathfind([5, 7], [34, 10], c.obstacles).length).toBeGreaterThan(0);
     expect(toggleDoor(c, "hall-freight", s)).toBe(true);
+    expect(toggleDoor(c, "hall-dock", s)).toBe(true);
     expect(roomStatus("hall", s, c)).toBe("unavailable");
     expect(pathfind([5, 7], [34, 10], c.obstacles)).toHaveLength(0);
     expect(clearLine({ x: 28, z: 11 }, { x: 33, z: 11 }, c.obstacles)).toBe(
@@ -650,4 +651,13 @@ it("uses a first-aid kit and cell once without consuming full resources", async 
   s.battery = 30;
   expect(useItem(s, "Spare monocular cell")).toBe("used");
   expect(s.battery).toBe(75);
+});
+
+it("recovers a previous main-floor aisle occupied by a new rack without losing the briefing", () => {
+  const saved = {...fresh(), mainFloorRevision: undefined, x: 37.5, z: 17.5, stage: 1, relay: true};
+  expect(blocked(saved.x, saved.z)).toBe(true);
+  expect(decode(JSON.stringify(saved))).toMatchObject({
+    x: 5, z: 7, stage: 1, relay: true, mainFloorRevision: 2,
+  });
+  expect(decode(JSON.stringify({...saved, x: 25, z: 16}))).toMatchObject({x: 25, z: 16});
 });

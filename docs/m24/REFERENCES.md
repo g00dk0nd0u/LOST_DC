@@ -24,9 +24,6 @@ The source drawings are linked for review and are not distributed as game assets
 
 ## Day 1 main building
 
-Sora's shared arrival space informed the staffed reception desk. ZED Ishikari's
-distinct equipment volumes informed the row of fan housings in the cooling
-gallery. The fictional freight apron leads from the yard to receiving, with a
-cart turning space in Hall B. Staff reach Hall A by the central corridor.
-If its two staff entrances close, the relay remains reachable through the
-cooling gallery and Hall B. These rooms share one walkable ground floor.
+The revised ground floor uses the four-hall study and equipment section in
+[the main-building design notes](../main-building/plan.md). Those notes include
+the primary sources, the original block study and the measured comparison.

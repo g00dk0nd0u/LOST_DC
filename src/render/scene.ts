@@ -345,14 +345,16 @@ export class View {
     });
   }
   private flushBoxes() {
-    const floors = new Map<number, typeof this.boxes>();
+    const floors = new Map<string, typeof this.boxes>();
     for (const box of this.boxes) {
-      if (!floors.has(box.floor)) floors.set(box.floor, []);
-      floors.get(box.floor)!.push(box);
+      const cell = [box.floor, Math.floor(box.matrix.elements[12]/20), Math.floor(box.matrix.elements[14]/20)].join(",");
+      if (!floors.has(cell)) floors.set(cell, []);
+      floors.get(cell)!.push(box);
     }
     const mat = this.surfaces.attach(new T.MeshLambertMaterial()),
       color = new T.Color();
-    for (const [floor, boxes] of floors) {
+    for (const boxes of floors.values()) {
+      const floor = boxes[0].floor;
       const mesh = new T.InstancedMesh(this.cubeGeometry, mat, boxes.length);
       boxes.forEach((box, i) => {
         mesh.setMatrixAt(i, box.matrix);
@@ -413,7 +415,7 @@ export class View {
         Math.floor(i / cols) * cellH,
       ),
     );
-    const groups = new Map<number, T.BufferGeometry[]>();
+    const groups = new Map<string, T.BufferGeometry[]>();
     for (const { art, matrix } of this.decals) {
       const index = sources.indexOf(art);
       const piece = this.planeGeometry.clone().applyMatrix4(matrix);
@@ -430,15 +432,17 @@ export class View {
               atlas.height,
         );
       const floor = elevation(matrix.elements[12], matrix.elements[14]);
-      const group = groups.get(floor);
+      const cell = [floor,Math.floor(matrix.elements[12]/20),Math.floor(matrix.elements[14]/20)].join(",");
+      const group = groups.get(cell);
       if (group) group.push(piece);
-      else groups.set(floor, [piece]);
+      else groups.set(cell, [piece]);
     }
     const decals = this.surfaces.attach(
       new T.MeshBasicMaterial({ map: texture(atlas), color: "#d9d1d9" }),
       true,
     );
-    for (const [floor, parts] of groups) {
+    for (const [cell, parts] of groups) {
+      const floor = Number(cell.split(",")[0]);
       const mesh = new T.Mesh(mergeGeometries(parts), decals);
       this.floorBatches.push({ mesh, floor });
       this.scene.add(mesh);
@@ -473,10 +477,7 @@ export class View {
   }
   private buildGround() {
     this.box(17, -0.47, 11, 64, 0.56, 48, "#333d53");
-    this.box(15, -0.18, 11, 30.6, 0.33, 22.6, "#50516c");
-    this.box(26, -0.18, 25.5, 32.6, 0.33, 7.6, "#50516c");
-    this.box(36, -0.18, 11, 12.6, 0.33, 22.6, "#4b536a");
-    for (const a of campusAreas.filter((a) => a.id !== "ground")) {
+    for (const a of campusAreas) {
       this.box(
         a.x + a.w / 2,
         -0.21,
@@ -538,12 +539,10 @@ export class View {
     }
     for (let x = 1; x < 30; x += 2)
       this.box(x, 0.019, 11.94, 1.05, 0.014, 0.07, "#c6ab91");
-    // Twin cart tracks connect the unloading apron to the fan gallery and Hall B.
-    for (const z of [25.1, 25.9]) {
-      this.box(16, 0.026, z, 36, 0.015, 0.075, "#dcb87c");
-    }
-    for (const x of [35.5, 36.3]) {
-      this.box(x, 0.026, 19.5, 0.075, 0.015, 12, "#dcb87c");
+    for (const x of [58.4,59.6]) this.box(x,.028,33,.11,.015,110,"#ddad70");
+    for (const z of [-19.5,-18]) this.box(45,.028,z,28,.015,.11,"#ddad70");
+    for (const z of [0,26,52,78]) {
+      this.decal(56.25,.045,z+1,3.5,1.2,sign("HALL " + "ABCD"[z/26]),0,true);
     }
     // The staff route starts at the security desk and turns toward the relay aisle.
     this.box(5, 0.026, 8.2, 0.12, 0.015, 5.6, "#89bcbd");
@@ -737,10 +736,10 @@ export class View {
         noc: "WATCH ROOM",
         mmr: "CROSS CONNECT",
         lounge: "THE BREAK ROOM",
-        staging: "DISPATCH",
+        crew: "DISPATCH", staging: "RACK STAGING",
         electrical: "AUX / UPS",
         hall: "HALL A / RELAY",
-        "hall-b": "HALL B / FREIGHT",
+        "hall-b": "HALL B / FREIGHT", "hall-c":"HALL C", "hall-d":"HALL D",
       };
       this.decal(
         x,
@@ -765,6 +764,31 @@ export class View {
           r.id === "lounge" ? 0.27 : 0.15,
         );
       }
+    }
+    // Paired headers run above the fan banks. Gantries stop short of the
+    // inspection aisle so that the player's silhouette remains readable.
+    for (const x of [13.2,22.2]) {
+      for (const dx of [-.27,.27]) this.box(x+dx,3.1,52,.24,.26,23,dx<0?"#77a8ad":"#a47872");
+      for (const z of [42,47,52,57,62]) {
+        this.box(x,2.72,z,1.4,.13,.24,"#a6aab0");
+        this.box(x+.64,1.48,z,.13,2.5,.15,"#747b8b");
+      }
+    }
+    for (const x of [35,43,51]) {
+      this.box(x,1.85,-22.7,5.7,3.65,.3,"#454e60");
+      for (let i=0;i<9;i++) this.box(x,.45+i*.34,-22.49,5.2,.27,.14,"#82909a");
+      this.box(x,3.84,-22.25,6.1,.22,.95,"#c59c75");
+      this.decal(x,3.43,-22.36,1.45,.5,sign("BAY " + (1+(x-35)/8)));
+      for (const dx of [-2.9,2.9]) this.box(x+dx,.62,-21.95,.21,1.23,.21,"#dba856");
+    }
+    for (let bay=0;bay<4;bay++) {
+      const z=bay*26-11;
+      for (const x of [36.5,45.5,54]) {
+        this.box(x,2.1,z,.22,4.2,.26,"#82909f");
+        this.box(x,3.85,z+10,.28,.22,20,"#697b8a");
+      }
+      this.box(45,4.15,z,18,.3,.3,"#97a6ac");
+      this.decal(45,3.71,z+.22,2.5,.6,sign("HALL " + "ABCD"[bay]));
     }
     for (const z of [4.3, 8.5]) {
       this.box(36.65, 2.77, z, 9.2, 0.125, 0.36, "#737181");

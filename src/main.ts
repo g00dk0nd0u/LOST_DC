@@ -1,3 +1,4 @@
+import { mainFloorMap } from "./main-floor-map";
 import { expansionAt, expansionRoomAt, expansionFloors, type CampusFloor, type CampusPortal } from "./data/expansion";
 import { travelerArt } from "./data/travelers";
 import { travelerAt } from "./game/travelers";
@@ -1366,16 +1367,11 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   const currentRoom = roomAt(state.x, state.z);
   const location = currentRoom ? t(currentRoom.name) : current === "ground"
     ? localized("Staff corridor", "職員通路") : t(floorNames[current]);
-  const roomRow = (ids: string[]) => ids.map(id => {
-    const room = stops.find(r => r.id === id);
-    return room ? mapRoom(room, connected) : "";
-  }).join("");
-  const roomGrid = area === "ground" ? `
-    ${roomRow(["reception", "noc", "mmr", "hall"])}
-    <div class="map-corridor">${localized("Staff corridor → Hall A", "職員通路 → ホールA")}</div>
-    ${roomRow(["lounge", "staging", "electrical", "hall-b"])}
-    <div class="map-corridor">${localized("Freight route · Yard → Dock → Cooling → Hall B", "搬入路　構内 → 荷捌き場 → 冷却設備室 → ホールB")}</div>
-    ${roomRow(["receiving", "plant"])}` : stops.map(r => mapRoom(r, connected)).join("");
+  const destination: [number,number] | undefined = state.campaign.day !== 1 ? undefined :
+    [[5,7],state.relay ? [25,16] : [32.5,3.5],[5,7],[5,16]][state.stage] as [number,number] | undefined;
+  const herePoint: [number,number] | undefined = current === "ground" ? [state.x,state.z] : undefined;
+  const trail = area === "ground" && herePoint && destination ? pathfind(herePoint,destination,chase.obstacles) : [];
+  const roomGrid = stops.map(r=>mapRoom(r,connected)).join("");
   const levelOrder: Area[] = ["memory", "lower", "ground", "second", "third"];
   const here = current === "yard" ? "ground" : current;
   const there = area === "yard" ? "ground" : area;
@@ -1401,6 +1397,7 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
        state.relay ? localized("Iman in Auxiliary Power", "補助電源室のイマン") : localized("Green network cabinet in Data Hall A", "データホールAの緑の通信盤"),
        localized("Mara at Reception", "受付のマーラ"), localized("Eli in the Staff Lounge", "職員休憩室のエリ"),
      ][state.stage]}</p>` : ""}
+     ${area === "ground" ? mainFloorMap(herePoint,destination,trail) : ""}
      <div class="map-grid">${roomGrid}</div>
      ${connected && area === "ground" && state.stage === 1 && !state.relay ? `<button id="relay-route">${localized("Walk to the relay aisle", "中継器の通路へ歩く")}</button>` : ""}
      ${!connected && access ? '<button id="stairs-route" class="primary">Walk to the stairs</button>' : ""}
