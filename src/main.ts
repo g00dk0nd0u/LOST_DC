@@ -1397,7 +1397,7 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
        state.relay ? localized("Iman in Auxiliary Power", "補助電源室のイマン") : localized("Green network cabinet in Data Hall A", "データホールAの緑の通信盤"),
        localized("Mara at Reception", "受付のマーラ"), localized("Eli in the Staff Lounge", "職員休憩室のエリ"),
      ][state.stage]}</p>` : ""}
-     ${area === "ground" ? `${mainFloorMap(herePoint,destination,trail)}<div class="plan-key">${localized(
+     ${area === "ground" ? `<button id="open-floor-detail">${localized("Explore floor plan", "地図を全画面で見る")}</button>${mainFloorMap(herePoint,destination,trail)}<div class="plan-key">${localized(
        "A–D · Halls | EA / UA / MA · Electrical, UPS, cooling for A (likewise B–D) | SA · Service A → west exit",
        "A〜D ホール｜EA・UA・MA はA用の電気・UPS・冷却（B〜Dも同様）｜SA 保守前室A → 西出口")}
        <br>${localized("AP · Apron → LD · Dock → UP · Unpacking → ST · Staging → FG · Freight gallery",
@@ -1411,6 +1411,49 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   modalRoot
     .querySelectorAll<HTMLButtonElement>("[data-area]")
     .forEach((b) => (b.onclick = () => campusMap(b.dataset.area as Area)));
+  const detail = modalRoot.querySelector<HTMLButtonElement>("#open-floor-detail");
+  if (detail) detail.onclick = () => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "floor-detail";
+    dialog.setAttribute("aria-label", detail.textContent!);
+    const goal = destination && roomAt(...destination);
+    dialog.innerHTML = `<header><strong>${t(floorNames.ground)}</strong>
+      <button data-zoom aria-pressed="false">${localized("Zoom in","拡大")}</button>
+      <button data-back>${localized("Back to map","地図一覧へ")}</button>
+      <button data-play>${localized("Resume game","ゲームへ")}</button></header>
+      <div class="floor-scroll">${mainFloorMap(herePoint,destination,trail)}</div>
+      <footer><span>● ${localized("Here","現在地")} · ${location}</span>
+      ${goal ? `<span>◆ ${localized("Goal","目的地")} · ${t(goal.name)}</span>` : ""}
+      <output>${localized("Tap a room","部屋をタップ")}</output>
+      <button data-go disabled>${localized("Walk here","ここへ歩く")}</button></footer>`;
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.onclose = () => dialog.remove();
+    const find = (selector: string) => dialog.querySelector<HTMLButtonElement>(selector)!;
+    find("[data-back]").onclick = () => dialog.close();
+    find("[data-play]").onclick = () => { dialog.close(); close(); };
+    const svg = dialog.querySelector("svg")!;
+    const zoom = find("[data-zoom]");
+    zoom.onclick = () => {
+      const enlarged = dialog.classList.toggle("zoomed");
+      zoom.setAttribute("aria-pressed", String(enlarged));
+      zoom.textContent = enlarged ? localized("Zoom out","縮小") : localized("Zoom in","拡大");
+    };
+    const walk = find("[data-go]");
+    svg.onclick = event => {
+      const matrix = svg.getScreenCTM();
+      if (!matrix) return;
+      const point = new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+      const room = stops.find(r => point.y >= r.x && point.y < r.x+r.w && point.x >= r.z && point.x < r.z+r.d);
+      if (!room) return;
+      dialog.querySelector("output")!.textContent = t(room.name);
+      walk.disabled = !connected;
+      walk.onclick = () => {
+        dialog.close();
+        modalRoot.querySelector<HTMLButtonElement>(`[data-room="${room.id}"]`)?.click();
+      };
+    };
+  };
   const expandedMap=modalRoot.querySelector<HTMLButtonElement>("#open-expanded-campus");
   if(expandedMap) expandedMap.onclick=()=>expansionMap();
   const valley=modalRoot.querySelector<HTMLButtonElement>("#open-region");

@@ -1264,3 +1264,23 @@ html[lang="ja"] .overline {
 .main-floor-plan { display: block; width: 100%; max-height: 27vh; margin: 6px auto; background: #242537; }
 
 .plan-key { margin: 4px 0 10px; line-height: 1.45; font-size: 12px; color: #f1d7ae; }
+
+@media (orientation: landscape) {
+  .main-floor-plan { max-height: none; }
+}
+dialog.floor-detail {
+  position: fixed; inset: 0; margin: 0; width: 100vw; height: 100dvh;
+  max-width: none; max-height: none; box-sizing: border-box; border: 0;
+  padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: #242537; color: #fff;
+}
+.floor-detail[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; }
+.floor-detail header, .floor-detail footer { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 2px 0; }
+.floor-detail header strong { margin-right: auto; }
+.floor-detail button { min-height: 42px; }
+.floor-detail footer span:first-child { color: #84fff0; }
+.floor-detail footer span:nth-child(2) { color: #ffd065; }
+.floor-detail output { margin-left: auto; }
+.floor-scroll { overflow: auto; touch-action: pan-x pan-y; overscroll-behavior: contain; }
+.floor-scroll .main-floor-plan { width: 100%; height: 100%; max-height: none; margin: 0; touch-action: pan-x pan-y; }
+.zoomed .floor-scroll .main-floor-plan { width: max(150%, 880px); height: auto; }

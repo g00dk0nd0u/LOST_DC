@@ -30,3 +30,9 @@ Ishikari illustrates repeatable modules and the space required for cooling equip
 [English portrait map](map.png) · [English landscape map](map-landscape.png) · [Japanese portrait](map-ja-390.png) · [Japanese landscape](map-ja-844.png)
 
 [North delivery court](apron.png) · [Receiving](dock.png) · [Hall C](hall.png) · [Service vestibule C](service-c.png) · [Cooling plant C](plant.png)
+
+## Touch floor plan
+
+Choose **Explore floor plan** on the First Floor map. The full-screen view shows the current room and Day 1 destination. Zoom in and swipe to inspect an area. Tap a room to see its name, then choose **Walk here** to start walking. **Back to map** restores the room list and **Resume game** returns directly to play.
+
+[English landscape detail](map-detail-en-844.png) · [Japanese landscape detail](map-detail-ja-844.png) · [English portrait detail](map-detail-en-390.png) · [Japanese portrait detail](map-detail-ja-390.png)
