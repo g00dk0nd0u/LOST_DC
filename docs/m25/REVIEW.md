@@ -43,3 +43,9 @@ and carts. The ground floor still has 5,616 reachable indoor tile centers.
 [Ground-floor collision plan](../main-building/ground-floor.svg) ·
 [Staff, freight and maintenance routes](../main-building/routes.svg) ·
 [Adjacency table](../main-building/adjacency.md)
+
+A new landscape touch playthrough reached Day 2 and walked to the refreshed
+receiving dock, Service C, Cooling C and Data Hall C.
+
+[Receiving dock](dock.png) · [Service C and its frames](service-c.png) ·
+[Cooling C](plant.png) · [Data Hall C](hall.png)
