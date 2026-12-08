@@ -145,8 +145,7 @@ export const walls: Rect[] = [];
 const wall = (x: number, z: number, w: number, d: number) =>
   walls.push({ x, z, w, d });
 wall(-0.25, -0.25, 30.5, 0.25);
-wall(-0.25, 22, 24.25, 0.22);
-wall(28, 22, 2, 0.22);
+wall(-0.25, 22, 30.25, 0.22);
 walls.push(...technicalWalls);
 wall(-0.25, 0, 0.25, 9.9);
 wall(-0.25, 12.1, 0.25, 9.9);
@@ -172,7 +171,7 @@ export const doors = [
   { id: "hall-front", name: "Data Hall A", x: 29.91, z: 10, w: 0.3, d: 2 },
   { id: "hall-side", name: "Data Hall A", x: 29.91, z: 4, w: 0.3, d: 2 },
   { id: "staff", name: "Staff Lounge", x: 9.85, z: 15, w: 0.3, d: 2 },
-  { id: "staging", name: "Equipment Staging", x: 19.85, z: 15, w: 0.3, d: 2 },
+  { id: "staging", name: "Auxiliary Power", x: 19.85, z: 15, w: 0.3, d: 2 },
   ...[5, 15, 25].flatMap((x) =>
     [9, 13].map((z) => ({
       id: `door-${x}-${z}`,

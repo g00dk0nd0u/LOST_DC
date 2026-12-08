@@ -61,9 +61,16 @@ export function furniture(box: Box, decal: Decal, props: Prop[]) {
       for(let i=0;i<count;i++) {
         const offset=(i+.5)*pitch-w/2;
         b(offset,2.61,0,pitch-.035,.1,d,"#687988");
+        b(offset,2.28,d/2+.025,.27,.09,.03,i%3===0?"#d4b16d":"#a0bbb9");
         decal(x+offset,1.34,z+d/2+.012,pitch-.05,2.25,face);
       }
       continue;
+    }
+    if (kind === "cart") {
+      // Tagged antistatic transit cases sit on the deck, within the cart footprint.
+      b(-w*.14,1.10,0,w*.44,.20,d*.73,"#535d77");
+      b(-w*.14,1.21,0,w*.45,.04,d*.73,"#83939e");
+      b(-w*.14,1.12,d*.375,w*.22,.06,.03,"#d2af73");
     }
     if (kind === "bearing") {
       b(0, 0.13, 0, w, 0.21, d, "#575e78");

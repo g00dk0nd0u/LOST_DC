@@ -1,4 +1,4 @@
-import { apron, dockBays, dockFaceZ, plantGroups } from "../data/main-building";
+import { apron, dockBays, dockFaceZ, plantGroups, technicalOpenings } from "../data/main-building";
 import { expansionAt, expansionFloors } from "../data/expansion";
 import { ExpansionView } from "./expansion";
 import { travelerArt } from "../data/travelers";
@@ -261,10 +261,13 @@ export class View {
     this.buildGround();
     for (const r of walls) this.buildWall(r);
     this.buildDoors();
+    this.buildFixedPortals();
     this.buildRoomDetails();
     furniture(this.box.bind(this), this.decal.bind(this), props);
     this.buildOutside();
     this.buildCampusDetails();
+    this.buildHallArchitecture();
+    this.buildStaffArchitecture();
     decorateLandmarks(this.box.bind(this), this.decal.bind(this));
     this.flushBoxes();
     this.flushDecorations();
@@ -638,6 +641,25 @@ export class View {
     group.add(new T.Mesh(wall, this.wallMaterial));
     this.wallMeshes.push({ rect: r, group, height: h });
   }
+  private buildFixedPortals() {
+    const portals = [
+      ...technicalOpenings,
+      {x:-.25,z:9.9,w:.25,d:2.2}, // Arrival from the campus yard
+      ...[10,20].map(x => ({x:x-.12,z:4,w:.24,d:2})), // Staff cross-connections
+    ];
+    for (const portal of portals) {
+      const {x,z} = center(portal);
+      if (doors.some(door => Math.hypot(x-center(door).x,z-center(door).z)<.3)) continue;
+      const horizontal = portal.w > portal.d;
+      const width = horizontal ? portal.w : portal.d;
+      for (const side of [-1,1]) {
+        const offset = side * (width/2+.04);
+        this.box(x+(horizontal?offset:0),1.03,z+(horizontal?0:offset),.15,2.06,.15,"#a4aabe");
+      }
+      this.box(x,2.12,z,horizontal?width+.23:.26,.18,horizontal?.26:width+.23,"#778397");
+      this.box(x,.024,z,horizontal?width:.6,.016,horizontal?.6:width,"#6d8a8c");
+    }
+  }
   private buildDoors() {
     for (const door of doors) {
       const { x, z } = center(door),
@@ -689,7 +711,10 @@ export class View {
   }
   private buildRoomDetails() {
     for (const r of rooms) {
-      const x = r.x + r.w * 0.5,
+      const isVestibule = plantGroups.some(group => group.vestibule === r);
+      if (isVestibule || r === apron) continue;
+      const isPlant = plantGroups.some(group => group.systems.some(system => system.room === r));
+      const x = r.x + r.w * 0.5 + (isPlant ? 2.9 : 0),
         z = r.z;
       if (r.id === "fuel" || r.id === "gis" || r.id === "carport") {
         this.box(x, 0.85, z, 0.11, 1.62, 0.11, "#7f7d89");
@@ -822,6 +847,61 @@ export class View {
     for (const x of [4.8, 14.8, 24.8, 29])
       this.pool(x, 10.65, 1.85, "#faca86", 0.13);
   }
+  private buildStaffArchitecture() {
+    const finishes = [
+      ["reception", "#9ebec2"], ["noc", "#677fae"], ["mmr", "#8eaaa8"],
+      ["lounge", "#cf9b82"], ["crew", "#c4a688"], ["electrical", "#bbaa79"],
+      ["workshop", "#cda86c"], ["client", "#a88fae"], ["training", "#82b4c5"],
+      ["fiber", "#80afc6"], ["archive", "#c2a388"], ["bath-common", "#7bafae"],
+    ] as const;
+    for (const [id, finish] of finishes) {
+      const room = rooms.find(candidate => candidate.id === id);
+      if (!room) continue;
+      const {x,z,w,d} = room;
+      // Inlaid thresholds and low perimeter trim remain visible in cutaway.
+      this.box(x+w/2,.021,z+d/2,w-.52,.014,.06,finish);
+      this.box(x+.27,.026,z+d/2,.072,.013,d-.52,finish);
+      this.box(x+w-.27,.026,z+d/2,.072,.013,d-.52,finish);
+      for (const fraction of [.26,.74]) {
+        this.box(x+w*fraction,2.64,z+d*.55,1.15,.12,.36,"#666778");
+        this.box(x+w*fraction,2.56,z+d*.55,.96,.04,.29,finish);
+      }
+    }
+    const terrace = rooms.find(room => room.id === "terrace")!;
+    for (let x = terrace.x+.4; x < terrace.x+terrace.w; x += 2)
+      this.box(x,.58,terrace.z+terrace.d-.15,.13,1.16,.17,"#9fa6ae");
+    this.box(terrace.x+terrace.w/2,1.17,terrace.z+terrace.d-.15,terrace.w,.11,.16,"#9fa6ae");
+    for (const z of [2.0,5.5,8.8]) {
+      this.box(-.25,2.48,z,.68,.21,2.55,"#718191");
+      this.box(-.48,2.36,z,.23,.06,2.25,"#b5ac92");
+    }
+  }
+
+  private buildHallArchitecture() {
+    for (const [index, group] of plantGroups.entries()) {
+      const hall = group.hall;
+      const tint = ["#a8d9e1", "#bdb5e7", "#9bd5c1", "#e0bba8"][index];
+      // Floor-level guides and ceiling-height luminaires span rack rows
+      // without adding objects to the cross aisles.
+      for (const offset of [4.8,9.8,15.8,21.8]) {
+        const z = hall.z + offset;
+        this.box(44,2.94,z,15,.12,.31,"#626d80");
+        this.box(44,2.86,z,14.6,.06,.15,tint);
+        this.box(54.8,.024,z,.09,.019,3.1,tint);
+      }
+      for (const [number, offset] of [5,10,16,22].entries())
+        this.decal(54.1,.038,hall.z+offset,1.1,.43,sign(hall.tag + "0" + (number+1)),0,true);
+
+      for (const {room,kind} of group.systems) {
+        const edge = room.x + .42;
+        for (let z = room.z + 4; z < room.z + room.d - 1; z += 4) {
+          this.box(edge,.44,z,.055,.8,.12,"#8996a6");
+          this.box(edge,1.87,z,.055,.14,1.9,kind === "cooling" ? "#83a3ad" : "#c9a879");
+        }
+      }
+    }
+  }
+
   private buildCampusDetails() {
     for (const [x, z, w, d] of [
       [-34, 11.9, 2.2, 0.94],
@@ -913,50 +993,51 @@ export class View {
     }
   }
   private buildOutside() {
-    for (let i = 0; i < 11; i++) {
-      const x = -12 + i * 6,
-        z = -13 - (i % 3) * 3;
-      const mesh = new T.Mesh(
-        new T.ConeGeometry(7, 5 + (i % 4), 4),
-        this.material(i % 2 ? "#344760" : "#35435e"),
+    // Extend the visible site beyond the navigable apron and walks. All
+    // above-grade scenery sits outside the collision footprint.
+    this.box(13, -.65, 29, 129, .55, 152, "#374c54");
+    this.box(13, -.28, -42, 121, .1, 11, "#50566a");
+    this.box(44, -.27, -38, 12, .1, 11, "#50566a");
+    for (let x = -44; x < 68; x += 5)
+      this.box(x, -.216, -42, 2.6, .012, .09, "#b6a387");
+
+    this.box(-20, -.27, -7, 25, .16, 14, "#555869");
+    for (let x = -30; x <= -10; x += 3.1) {
+      this.box(x, -.18, -8, .095, .016, 6, "#b3a6a0");
+    }
+    this.box(-31, -.17, -11, 23, .018, .13, "#b3a6a0");
+    for (const [x,color] of [[-27.5,"#897783"],[-18.2,"#627683"]] as const) {
+      this.box(x,.39,-8,1.8,.77,4.4,color);
+      this.box(x,.92,-8.15,1.65,.5,2.15,"#384e62");
+      this.box(x,.47,-5.78,1.45,.13,.07,"#c38780");
+    }
+
+    for (let z = -19; z < 94; z += 4) {
+      this.box(62.25,.54,z,.46,1.08,.3,"#8d9ca3");
+      this.box(63.16,-.13,z,1.2,.12,3.8,"#707c82");
+    }
+    this.box(62.37,.99,34,.31,.24,109,"#8d9ca3");
+    this.box(31,.58,91.25,62,.94,.36,"#748695");
+    this.box(31,1.08,91.3,62,.17,.47,"#a3b0ae");
+
+    for (let cluster = 0; cluster < 12; cluster++) {
+      const x = -43 + cluster * 10;
+      const tree = new T.Mesh(
+        new T.ConeGeometry(2.4 + cluster % 3, 5 + cluster % 4, 4),
+        this.material(cluster % 2 ? "#536e71" : "#405e65"),
       );
-      mesh.position.set(x, 1.2, z);
-      mesh.rotation.y = Math.PI * 0.25;
-      this.scene.add(mesh);
+      tree.position.set(x, 2.2, -53 - (cluster % 3) * 4);
+      tree.rotation.y = Math.PI * .25;
+      this.scene.add(tree);
     }
-    this.box(13, -0.14, 25, 36, 0.065, 2.4, "#5a586e");
-    for (let i = 0; i < 11; i++)
-      this.box(i * 3 - 2, -0.103, 25, 0.86, 0.02, 0.075, "#9d8a8a");
-    for (let i = 0; i < 17; i++) {
-      const x = -4 + ((i * 7) % 45),
-        z = i % 2 === 0 ? -3.3 : 27.5;
-      this.box(x, 0.49, z, 0.24, 1.25, 0.24, "#64526a");
-      for (let j = 0; j < 3; j++)
-        this.box(
-          x,
-          0.91 + j * 0.57,
-          z,
-          1.29 - j * 0.32,
-          0.65,
-          1.23 - j * 0.28,
-          ["#446667", "#537a74", "#5f8478"][j],
-        );
-      this.box(x - 0.13, 2.38, z, 0.26, 0.39, 0.29, "#70958a");
-    }
-    for (let i = 0; i < 6; i++) {
-      this.box(
-        35.5,
-        -0.15,
-        16.6 + i * 0.94,
-        10.6,
-        0.08,
-        0.74,
-        i % 2 ? "#4e685f" : "#615e69",
-      );
-      for (const x of [32, 34.6, 37.1, 39.7])
-        this.box(x, 0.04, 16.6 + i * 0.94, 0.36, 0.32, 0.33, "#657d70");
-    }
+    // The arrival walk passes the illuminated name board at the yard edge.
+    this.box(-10,1.6,-.2,5.6,1.6,.35,"#505a71");
+    for (const x of [-12.4,-7.6])
+      this.box(x,.7,-.2,.2,1.4,.35,"#7d8997");
+    this.decal(-10,1.7,.01,5.25,1.05,sign("KYUSHU DATA CENTER"));
+    this.pool(-10,1.15,2.4,"#f8cb93",.16);
   }
+
   private pool(
     x: number,
     z: number,
