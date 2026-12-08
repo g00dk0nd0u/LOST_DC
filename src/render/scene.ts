@@ -1,4 +1,4 @@
-import { apron, dockBays, dockFaceZ } from "../data/main-building";
+import { apron, dockBays, dockFaceZ, plantGroups } from "../data/main-building";
 import { expansionAt, expansionFloors } from "../data/expansion";
 import { ExpansionView } from "./expansion";
 import { travelerArt } from "../data/travelers";
@@ -768,12 +768,12 @@ export class View {
     }
     // Paired headers run above the fan banks. Gantries stop short of the
     // inspection aisle so that the player's silhouette remains readable.
-    for (const x of [13.2,22.2]) {
-      for (const dx of [-.27,.27]) this.box(x+dx,3.1,52,.24,.26,23,dx<0?"#77a8ad":"#a47872");
-      for (const z of [42,47,52,57,62]) {
-        this.box(x,2.72,z,1.4,.13,.24,"#a6aab0");
-        this.box(x+.64,1.48,z,.13,2.5,.15,"#747b8b");
-      }
+    for (const group of plantGroups) {
+      const cooling=group.systems[2].room;
+      for(const x of [22,28]) for(const dx of [-.2,.2])
+        this.box(x+dx,2.95,cooling.z+cooling.d/2,.23,.24,cooling.d-1,dx<0?"#78abb2":"#ac8373");
+      this.decal(2,.07,group.z+2,3,1.1,sign("EXIT / WEST"),0,true);
+      this.decal(28,.07,group.z+2,3,1.1,sign("HALL "+group.hall.tag),0,true);
     }
     for (const [index,bay] of dockBays.entries()) {
       const {x,width,open} = bay;

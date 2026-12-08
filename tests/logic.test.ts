@@ -657,7 +657,7 @@ it("recovers a previous main-floor aisle occupied by a new rack without losing t
   const saved = {...fresh(), mainFloorRevision: undefined, x: 37.5, z: 17.5, stage: 1, relay: true};
   expect(blocked(saved.x, saved.z)).toBe(true);
   expect(decode(JSON.stringify(saved))).toMatchObject({
-    x: 5, z: 7, stage: 1, relay: true, mainFloorRevision: 2,
+    x: 5, z: 7, stage: 1, relay: true, mainFloorRevision: 3,
   });
   expect(decode(JSON.stringify({...saved, x: 25, z: 16}))).toMatchObject({x: 25, z: 16});
 });
@@ -689,6 +689,13 @@ it("carries freight across the open shutter, through unpacking and staging, to a
 });
 
 it("resumes a save standing in the former dock side doorway", () => {
-  const saved = {...fresh(), x:30, z:-18, relay:true, stage:1};
+  const saved = {...fresh(), mainFloorRevision:2, x:30, z:-18, relay:true, stage:1};
   expect(decode(JSON.stringify(saved))).toMatchObject({x:43,z:-18,relay:true,stage:1});
+});
+
+
+it("preserves progress when the former inter-hall opening becomes a partition", () => {
+  const saved = {...fresh(),mainFloorRevision:2,x:36,z:13,stage:1,relay:true};
+  expect(blocked(saved.x,saved.z)).toBe(true);
+  expect(decode(JSON.stringify(saved))).toMatchObject({mainFloorRevision:3,x:5,z:7,stage:1,relay:true});
 });

@@ -11,7 +11,7 @@ import { validCompanion, type CompanionId } from "../data/companions";
 import { storyParty } from "./party";
 export type State = {
   version: 4;
-  mainFloorRevision?: 2;
+  mainFloorRevision?: 2 | 3;
   party: CompanionId[];
   campaign: Campaign;
   difficulty: Difficulty;
@@ -37,7 +37,7 @@ export type State = {
 };
 export const fresh = (mode: Difficulty = "story"): State => ({
   version: 4,
-  mainFloorRevision: 2,
+  mainFloorRevision: 3,
   party: [],
   campaign: newCampaign(),
   difficulty: mode,
@@ -209,6 +209,10 @@ export function decode(raw: string): State | null {
         s.z >= -20 && s.z <= -16 && blocked(s.x,s.z)) {
       [s.x,s.z] = [43,-18];
     }
+    if (parsed.mainFloorRevision === 2 && s.x >= 0 && s.x <= 62 &&
+        s.z >= -23 && s.z <= 91 && blocked(s.x,s.z)) {
+      [s.x,s.z] = [5,7];
+    }
     // Both previous ground plans fit this footprint. Retain a legal position,
     // or return to Reception when a previous aisle is now solid or outdoors.
     if (!parsed.mainFloorRevision && s.x >= 0 && s.x <= 42 && s.z >= 0 && s.z <= 29 &&
@@ -255,7 +259,7 @@ export function decode(raw: string): State | null {
     const party = parsed.version === 4 ? s.party : storyParty(s);
     if (!Array.isArray(party) || party.length > 3 ||
         new Set(party).size !== party.length || !party.every(validCompanion)) return null;
-    const v: State = { ...fresh(), ...s, party };
+    const v: State = { ...fresh(), ...s, party, mainFloorRevision: 3 };
     const expansion = expansionAt(v.x,v.z);
     if (expansion && (v.stage<1 || v.campaign.day<expansion.day)) return null;
     const district = districtAt(v.x,v.z);

@@ -1398,8 +1398,8 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
        localized("Mara at Reception", "受付のマーラ"), localized("Eli in the Staff Lounge", "職員休憩室のエリ"),
      ][state.stage]}</p>` : ""}
      ${area === "ground" ? `${mainFloorMap(herePoint,destination,trail)}<div class="plan-key">${localized(
-       "A–D · Data Halls A–D | U · UPS | M · Cooling | E · Electrical | S · Service aisle",
-       "A–D データホールA〜D｜U UPS｜M 冷却｜E 電気｜S 設備通路")}
+       "A–D · Halls | EA / UA / MA · Electrical, UPS, cooling for A (likewise B–D) | SA · Service A → west exit",
+       "A〜D ホール｜EA・UA・MA はA用の電気・UPS・冷却（B〜Dも同様）｜SA 保守前室A → 西出口")}
        <br>${localized("AP · Apron → LD · Dock → UP · Unpacking → ST · Staging → FG · Freight gallery",
        "AP 搬入前庭 → LD 荷捌き → UP 開梱 → ST 仮置き → FG 機材搬送路")}
        <br>${localized("Bay 2 open (green) · Bays 1 & 3 offline (red)", "中央の2番口は開放（緑）・1番口と3番口は停電閉鎖（赤）")}</div>` : ""}
