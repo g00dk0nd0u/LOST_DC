@@ -1,4 +1,4 @@
-import { apron, dockBays, dockFaceZ, plantGroups } from "../data/main-building";
+import { apron, dockBays, dockFaceZ, plantGroups, technicalOpenings } from "../data/main-building";
 import { expansionAt, expansionFloors } from "../data/expansion";
 import { ExpansionView } from "./expansion";
 import { travelerArt } from "../data/travelers";
@@ -261,6 +261,7 @@ export class View {
     this.buildGround();
     for (const r of walls) this.buildWall(r);
     this.buildDoors();
+    this.buildFixedPortals();
     this.buildRoomDetails();
     furniture(this.box.bind(this), this.decal.bind(this), props);
     this.buildOutside();
@@ -639,6 +640,25 @@ export class View {
     group.clear();
     group.add(new T.Mesh(wall, this.wallMaterial));
     this.wallMeshes.push({ rect: r, group, height: h });
+  }
+  private buildFixedPortals() {
+    const portals = [
+      ...technicalOpenings,
+      {x:-.25,z:9.9,w:.25,d:2.2}, // Arrival from the campus yard
+      ...[10,20].map(x => ({x:x-.12,z:4,w:.24,d:2})), // Staff cross-connections
+    ];
+    for (const portal of portals) {
+      const {x,z} = center(portal);
+      if (doors.some(door => Math.hypot(x-center(door).x,z-center(door).z)<.3)) continue;
+      const horizontal = portal.w > portal.d;
+      const width = horizontal ? portal.w : portal.d;
+      for (const side of [-1,1]) {
+        const offset = side * (width/2+.04);
+        this.box(x+(horizontal?offset:0),1.03,z+(horizontal?0:offset),.15,2.06,.15,"#a4aabe");
+      }
+      this.box(x,2.12,z,horizontal?width+.23:.26,.18,horizontal?.26:width+.23,"#778397");
+      this.box(x,.024,z,horizontal?width:.6,.016,horizontal?.6:width,"#6d8a8c");
+    }
   }
   private buildDoors() {
     for (const door of doors) {

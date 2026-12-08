@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import { plantGroups, apron } from "../src/data/main-building";
-import { roomAt, rooms } from "../src/data/world";
+import { plantGroups, apron, technicalOpenings } from "../src/data/main-building";
+import { roomAt, rooms, center, clearLine, blocked } from "../src/data/world";
 import { pathfind } from "../src/game/navigation";
-import { move } from "../src/game/state";
+import { decode, fresh, move } from "../src/game/state";
 
 type Position = [number,number];
 // Check the actual swept walk. An unrestricted path that shortcuts through an
@@ -46,3 +46,28 @@ for(const [i,g] of plantGroups.entries()) {
     }
   });
 }
+
+it("keeps every framed technical opening clear across its wall", () => {
+  for (const opening of technicalOpenings) {
+    const {x,z} = center(opening);
+    const acrossX = opening.w < opening.d ? .7 : 0;
+    const acrossZ = opening.w > opening.d ? .7 : 0;
+    expect(clearLine({x:x-acrossX,z:z-acrossZ},{x:x+acrossX,z:z+acrossZ}),
+      `opening at ${x}, ${z}`).toBe(true);
+  }
+});
+
+it("separates Auxiliary Power from Service B and keeps staff access to Hall A", () => {
+  expect(blocked(26,22)).toBe(true);
+  trace([5,7],[15,7],["reception","noc","outside"]);
+  trace([5,7],[25,16],["reception","noc","mmr","crew","electrical","outside"]);
+  trace([5,7],[34,10],["reception","noc","mmr","hall","outside"]);
+});
+
+it("resumes a save from the closed Auxiliary Power opening", () => {
+  const roomSave = {...fresh(), x:26, z:22.11};
+  const resumed = decode(JSON.stringify(roomSave));
+  expect(resumed?.stage).toBe(roomSave.stage);
+  expect([resumed?.x,resumed?.z]).toEqual([26,21.5]);
+  expect(blocked(26,21.5)).toBe(false);
+});

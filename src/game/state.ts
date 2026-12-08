@@ -213,6 +213,12 @@ export function decode(raw: string): State | null {
         s.z >= -23 && s.z <= 91 && blocked(s.x,s.z)) {
       [s.x,s.z] = [5,7];
     }
+    // Saves made while crossing the former Auxiliary Power shortcut
+    // resume just inside the room instead of inside the new partition.
+    if (parsed.mainFloorRevision === 3 && s.x >= 24 && s.x <= 28 &&
+        Math.abs(s.z - 22.11) < .36 && blocked(s.x,s.z)) {
+      [s.x,s.z] = [26,21.5];
+    }
     // Both previous ground plans fit this footprint. Retain a legal position,
     // or return to Reception when a previous aisle is now solid or outdoors.
     if (!parsed.mainFloorRevision && s.x >= 0 && s.x <= 42 && s.z >= 0 && s.z <= 29 &&

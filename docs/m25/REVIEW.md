@@ -24,3 +24,22 @@ A continuous ten-minute New Game walkthrough and the complete room-by-room
 visual gate are still required.
 
 [Published delivery apron](published-apron.png) · [Revised Reception after New Game](reception.png)
+
+## Ground-floor threshold follow-up
+
+The room adjacency review found a residual opening between Auxiliary Power
+and Service B. A full partition now keeps that staff room separate from
+the west service approach. Current-layout saves inside the former opening
+resume at the adjacent clear edge of Auxiliary Power.
+
+The renderer now places jambs, headers and thresholds from the same gaps
+that generate technical partitions. The central loading shutter keeps its
+existing assembly. Regressions sweep all technical openings, walk from
+receiving to each hall and from each west entry to its own plant, and
+check staff access to Network Operations, Auxiliary Power and Hall A.
+Rack asset labels and tagged transit cases sit within existing equipment
+and carts. The ground floor still has 5,616 reachable indoor tile centers.
+
+[Ground-floor collision plan](../main-building/ground-floor.svg) ·
+[Staff, freight and maintenance routes](../main-building/routes.svg) ·
+[Adjacency table](../main-building/adjacency.md)

@@ -62,7 +62,15 @@ export const technicalProps: Prop[] = [
 
 // Cut each partition once. The clear intervals are shared by walking and sight.
 export const technicalWalls: Rect[]=[];
+export const technicalOpenings: Rect[] = [];
 function partition(vertical:boolean, fixed:number,start:number,end:number,gaps:number[][]=[]) {
+  if (fixed !== dockFaceZ) {
+    for (const [from, to] of gaps) {
+      technicalOpenings.push(vertical
+        ? {x:fixed,z:from,w:.22,d:to-from}
+        : {x:from,z:fixed,w:to-from,d:.22});
+    }
+  }
   let cursor=start;
   for(const [a,b] of [...gaps,[end,end]]) {
     if(a>cursor) technicalWalls.push(vertical?{x:fixed,z:cursor,w:.22,d:a-cursor}:{x:cursor,z:fixed,w:a-cursor,d:.22});
