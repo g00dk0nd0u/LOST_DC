@@ -1,3 +1,4 @@
+import { apron, technicalRooms, technicalProps, technicalWalls } from "./main-building";
 import { expansionAt, expansionRoomAt } from "./expansion";
 import { interiorAt } from "./interiors";
 import { districtAt } from "./region";
@@ -69,8 +70,8 @@ export const rooms: Room[] = [
     description: "Someone has written “SPA, EVENTUALLY” on the kettle.",
   },
   {
-    id: "staging",
-    name: "Equipment Staging",
+    id: "crew",
+    name: "Crew Dispatch",
     tag: "05",
     x: 10,
     z: 13,
@@ -93,24 +94,14 @@ export const rooms: Room[] = [
     description:
       "A fictional training interface. Three signals. One small hope.",
   },
-  {
-    id: "hall",
-    name: "Data Hall",
-    tag: "07",
-    x: 30,
-    z: 0,
-    w: 12,
-    d: 13,
-    color: "#485978",
-    entry: [34, 10],
-    description:
-      "Rows of sleeping racks. A little dog has claimed the warmest aisle.",
-  },
+  ...technicalRooms,
   ...campusRooms,
+  apron,
 ];
 export type Prop = Rect & { kind: string; color?: string };
 export const props: Prop[] = [
-  { x: 1, z: 2, w: 4, d: 1.4, kind: "desk" },
+  { x: 1, z: 2, w: 2.4, d: 1.4, kind: "desk" },
+  { x: 3.8, z: 2, w: 1.2, d: 1.4, kind: "console" },
   { x: 1.3, z: 5, w: 1.3, d: 1, kind: "seat" },
   { x: 7.8, z: 1.3, w: 0.8, d: 0.8, kind: "plant" },
   { x: 1, z: 7, w: 1, d: 1, kind: "plant" },
@@ -147,22 +138,22 @@ export const props: Prop[] = [
     })),
   ),
   { x: 27, z: 14, w: 1.5, d: 1, kind: "console" },
+  ...technicalProps,
   ...campusProps,
 ];
 export const walls: Rect[] = [];
 const wall = (x: number, z: number, w: number, d: number) =>
   walls.push({ x, z, w, d });
 wall(-0.25, -0.25, 30.5, 0.25);
-wall(-0.25, 22, 30.5, 0.25);
+wall(-0.25, 22, 24.25, 0.22);
+wall(28, 22, 2, 0.22);
+walls.push(...technicalWalls);
 wall(-0.25, 0, 0.25, 9.9);
 wall(-0.25, 12.1, 0.25, 9.9);
 walls.push(...campusWalls);
 wall(30, 0, 0.22, 4);
 wall(30, 6, 0.22, 4);
 wall(30, 12, 0.22, 10);
-wall(30, -0.24, 12.24, 0.24);
-wall(42, 0, 0.24, 13.24);
-wall(30, 13, 12.24, 0.24);
 for (const x of [10, 20]) {
   wall(x - 0.12, 0, 0.24, 4);
   wall(x - 0.12, 6, 0.24, 3);
@@ -176,8 +167,10 @@ for (const x of [0, 10, 20])
   }
 export type Point = { x: number; z: number };
 export const doors = [
-  { id: "hall-front", name: "Data Hall", x: 29.91, z: 10, w: 0.3, d: 2 },
-  { id: "hall-side", name: "Data Hall", x: 29.91, z: 4, w: 0.3, d: 2 },
+  { id: "hall-dock", name: "Freight Gallery", x: 55.95, z: 9, w: 0.32, d: 3 },
+  { id: "hall-freight", name: "Service A", x: 29.95, z: -12, w: 0.3, d: 2 },
+  { id: "hall-front", name: "Data Hall A", x: 29.91, z: 10, w: 0.3, d: 2 },
+  { id: "hall-side", name: "Data Hall A", x: 29.91, z: 4, w: 0.3, d: 2 },
   { id: "staff", name: "Staff Lounge", x: 9.85, z: 15, w: 0.3, d: 2 },
   { id: "staging", name: "Equipment Staging", x: 19.85, z: 15, w: 0.3, d: 2 },
   ...[5, 15, 25].flatMap((x) =>

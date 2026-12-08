@@ -5,7 +5,7 @@ export type Conversation = {
   text: string;
   choices: Choice[];
 };
-export function conversation(id: string, stage: number): Conversation {
+export function conversation(id: string, stage: number, hasRelay = false): Conversation {
   if (id === "mara" && stage === 0)
     return {
       speaker: "mara",
@@ -16,19 +16,19 @@ export function conversation(id: string, stage: number): Conversation {
           label: "I’ll find Iman. Keep everyone together.",
           effect: "accept",
           reply:
-            "That I can do. Pick up the relay tile by the network cabinet in the Data Hall. Iman’s waiting in Auxiliary Power. Watch the visitors’ flashlights. If you need a breather, come back here or head for the lounge.",
+            "That I can do. Pick up the relay tile by the network cabinet in Data Hall A. Iman’s waiting in Auxiliary Power. Watch the visitors’ flashlights. If you need a breather, come back here or head for the lounge.",
         },
         {
           label: "What happened outside?",
           effect: "accept",
           reply:
-            "The village went dark first. Some people blame us. Some need help. Don’t assume you can tell which is which by looking. The Data Hall has the relay tile Iman needs in Auxiliary Power.",
+            "The village went dark first. Some people blame us. Some need help. Don’t assume you can tell which is which by looking. Data Hall A has the relay tile Iman needs in Auxiliary Power.",
         },
         {
           label: "I was really hoping this was a drill.",
           effect: "accept",
           reply:
-            "Me too. My drill biscuits are much better. Get the tile from the Data Hall, then find Iman in Auxiliary Power. Try the night vision before you cross the corridor.",
+            "Me too. My drill biscuits are much better. Get the tile from Data Hall A, then find Iman in Auxiliary Power. Try the night vision before you cross the corridor.",
         },
       ],
     };
@@ -111,9 +111,11 @@ export function conversation(id: string, stage: number): Conversation {
       speaker: "iman",
       eyebrow: "ONE SMALL THING",
       text:
-        stage < 2
+        stage === 1 && !hasRelay
+          ? "Find the green cabinet in Data Hall A. The staff corridor goes straight there. If it gets crowded, take the west yard walk to Service A and enter Hall A from there. Bring the tile back here to Auxiliary Power."
+          : stage < 2
           ? "The radio needs a tiny island of power, not the whole building. This training panel makes it simple: match each signal to the markings above it, then send the link. My dad taught me to fix radios. He would have hated this interface."
-          : "There it is. A little island of power. The utility is still out, and the server racks stay asleep until cooling comes back. But the emergency radio gets its voice. Go tell Mara.",
+          : "There it is. A little island of power. The utility is still out, and the server racks stay asleep until cooling comes back. But the emergency radio gets its voice. Mara is at Reception. Go tell her the valley can hear us.",
       choices: [
         {
           label:

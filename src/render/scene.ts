@@ -1,3 +1,4 @@
+import { apron, dockBays, dockFaceZ, plantGroups } from "../data/main-building";
 import { expansionAt, expansionFloors } from "../data/expansion";
 import { ExpansionView } from "./expansion";
 import { travelerArt } from "../data/travelers";
@@ -345,14 +346,16 @@ export class View {
     });
   }
   private flushBoxes() {
-    const floors = new Map<number, typeof this.boxes>();
+    const floors = new Map<string, typeof this.boxes>();
     for (const box of this.boxes) {
-      if (!floors.has(box.floor)) floors.set(box.floor, []);
-      floors.get(box.floor)!.push(box);
+      const cell = [box.floor, Math.floor(box.matrix.elements[12]/20), Math.floor(box.matrix.elements[14]/20)].join(",");
+      if (!floors.has(cell)) floors.set(cell, []);
+      floors.get(cell)!.push(box);
     }
     const mat = this.surfaces.attach(new T.MeshLambertMaterial()),
       color = new T.Color();
-    for (const [floor, boxes] of floors) {
+    for (const boxes of floors.values()) {
+      const floor = boxes[0].floor;
       const mesh = new T.InstancedMesh(this.cubeGeometry, mat, boxes.length);
       boxes.forEach((box, i) => {
         mesh.setMatrixAt(i, box.matrix);
@@ -413,7 +416,7 @@ export class View {
         Math.floor(i / cols) * cellH,
       ),
     );
-    const groups = new Map<number, T.BufferGeometry[]>();
+    const groups = new Map<string, T.BufferGeometry[]>();
     for (const { art, matrix } of this.decals) {
       const index = sources.indexOf(art);
       const piece = this.planeGeometry.clone().applyMatrix4(matrix);
@@ -430,15 +433,17 @@ export class View {
               atlas.height,
         );
       const floor = elevation(matrix.elements[12], matrix.elements[14]);
-      const group = groups.get(floor);
+      const cell = [floor,Math.floor(matrix.elements[12]/20),Math.floor(matrix.elements[14]/20)].join(",");
+      const group = groups.get(cell);
       if (group) group.push(piece);
-      else groups.set(floor, [piece]);
+      else groups.set(cell, [piece]);
     }
     const decals = this.surfaces.attach(
       new T.MeshBasicMaterial({ map: texture(atlas), color: "#d9d1d9" }),
       true,
     );
-    for (const [floor, parts] of groups) {
+    for (const [cell, parts] of groups) {
+      const floor = Number(cell.split(",")[0]);
       const mesh = new T.Mesh(mergeGeometries(parts), decals);
       this.floorBatches.push({ mesh, floor });
       this.scene.add(mesh);
@@ -473,9 +478,7 @@ export class View {
   }
   private buildGround() {
     this.box(17, -0.47, 11, 64, 0.56, 48, "#333d53");
-    this.box(15, -0.18, 11, 30.6, 0.33, 22.6, "#50516c");
-    this.box(36, -0.18, 6.5, 12.6, 0.33, 13.6, "#4b536a");
-    for (const a of campusAreas.filter((a) => a.id !== "ground")) {
+    for (const a of campusAreas) {
       this.box(
         a.x + a.w / 2,
         -0.21,
@@ -537,6 +540,14 @@ export class View {
     }
     for (let x = 1; x < 30; x += 2)
       this.box(x, 0.019, 11.94, 1.05, 0.014, 0.07, "#c6ab91");
+    for (const x of [58.4,59.6]) this.box(x,.028,33,.11,.015,110,"#ddad70");
+    for (const z of [-19.5,-18]) this.box(45,.028,z,28,.015,.11,"#ddad70");
+    for (const z of [0,26,52,78]) {
+      this.decal(56.25,.045,z+1,3.5,1.2,sign("HALL " + "ABCD"[z/26]),0,true);
+    }
+    // The staff route starts at the security desk and turns toward the relay aisle.
+    this.box(5, 0.026, 8.2, 0.12, 0.015, 5.6, "#89bcbd");
+    this.box(17.8, 0.026, 11, 25.7, 0.015, 0.12, "#89bcbd");
     for (const z of [2.9, 6.2, 10.3]) {
       this.box(36, 0.02, z, 9.1, 0.017, 0.05, "#b49985");
       this.box(36, 0.02, z + 0.16, 9.1, 0.017, 0.04, "#7a8296");
@@ -722,13 +733,14 @@ export class View {
       }
       this.box(x, 1.88, z + 0.095, 1.72, 0.46, 0.22, "#8b738a");
       const captions: Record<string, string> = {
-        reception: "RECEPTION",
+        reception: "SECURITY DESK",
         noc: "WATCH ROOM",
         mmr: "CROSS CONNECT",
         lounge: "THE BREAK ROOM",
-        staging: "LOADING",
-        electrical: "AUXILIARY",
-        hall: "DATA HALL",
+        crew: "DISPATCH", staging: "RACK STAGING",
+        electrical: "AUX / UPS",
+        hall: "HALL A / RELAY",
+        "hall-b": "HALL B / FREIGHT", "hall-c":"HALL C", "hall-d":"HALL D",
       };
       this.decal(
         x,
@@ -753,6 +765,39 @@ export class View {
           r.id === "lounge" ? 0.27 : 0.15,
         );
       }
+    }
+    // Paired headers run above the fan banks. Gantries stop short of the
+    // inspection aisle so that the player's silhouette remains readable.
+    for (const group of plantGroups) {
+      const cooling=group.systems[2].room;
+      for(const x of [22,28]) for(const dx of [-.2,.2])
+        this.box(x+dx,2.95,cooling.z+cooling.d/2,.23,.24,cooling.d-1,dx<0?"#78abb2":"#ac8373");
+      this.decal(2,.07,group.z+2,3,1.1,sign("EXIT / WEST"),0,true);
+      this.decal(28,.07,group.z+2,3,1.1,sign("HALL "+group.hall.tag),0,true);
+    }
+    for (const [index,bay] of dockBays.entries()) {
+      const {x,width,open} = bay;
+      const z = dockFaceZ;
+      this.box(x,3.85,z,width+.45,.25,.72,"#c59c75");
+      for (const side of [-1,1]) {
+        this.box(x+side*width/2,1.8,z,.22,3.6,.4,"#bc9672");
+        this.box(x+side*width*.4,.038,z-5,.13,.03,9,"#e8c483");
+      }
+      const slats = open ? 2 : 10;
+      for(let i=0;i<slats;i++) this.box(x,3.48-i*.35,z,width,.34,.23,"#82909a");
+      const notice = sign(open ? "BAY 2 / OPEN" : "OFFLINE / NO POWER",open?"#9bd9a4":"#e7a185");
+      for (const side of [-1,1]) this.decal(x,open?3.22:2.1,z+side*.19,3.1,.52,notice,side<0?Math.PI:0);
+      this.decal(x,.065,z-6,2.2,1.2,sign("0"+(index+1)),0,true);
+    }
+    this.box(apron.x+apron.w/2,.03,apron.z+1,apron.w-1,.025,.18,"#a9bcb1");
+    for (let bay=0;bay<4;bay++) {
+      const z=bay*26-11;
+      for (const x of [36.5,45.5,54]) {
+        this.box(x,2.1,z,.22,4.2,.26,"#82909f");
+        this.box(x,3.85,z+10,.28,.22,20,"#697b8a");
+      }
+      this.box(45,4.15,z,18,.3,.3,"#97a6ac");
+      this.decal(45,3.71,z+.22,2.5,.6,sign("HALL " + "ABCD"[bay]));
     }
     for (const z of [4.3, 8.5]) {
       this.box(36.65, 2.77, z, 9.2, 0.125, 0.36, "#737181");

@@ -1,4 +1,33 @@
 export const ui: Record<string, string> = {
+  "Find the green cabinet in Data Hall A. The staff corridor goes straight there. If it gets crowded, take the west yard walk to Service A and enter Hall A from there. Bring the tile back here to Auxiliary Power.": "データホールAの緑の通信盤を探して。職員通路をまっすぐ行けるよ。混んでいたら西の屋外通路から保守前室Aを通ってホールAへ。タイルを取ったら、この補助電源室に戻ってきて。",
+  "Service A": "保守前室A",
+  "Cooling · A": "冷却設備室A",
+  "Electrical · A": "電気室A",
+  "UPS · A": "UPS室A",
+  "Service B": "保守前室B",
+  "Cooling · B": "冷却設備室B",
+  "Electrical · B": "電気室B",
+  "UPS · B": "UPS室B",
+  "Service C": "保守前室C",
+  "Cooling · C": "冷却設備室C",
+  "Electrical · C": "電気室C",
+  "UPS · C": "UPS室C",
+  "Service D": "保守前室D",
+  "Cooling · D": "冷却設備室D",
+  "Electrical · D": "電気室D",
+  "UPS · D": "UPS室D",
+  "Delivery Apron": "搬入前庭",
+  "Crew Dispatch": "職員詰所",
+  "Unpacking Bay": "開梱場",
+  "Freight Gallery": "機材搬送路",
+  "UPS Gallery": "UPS設備室",
+  "Electrical Gallery": "電気設備室",
+  "Plant Service Aisle": "設備通路",
+  "Data Hall C": "データホールC",
+  "Data Hall D": "データホールD",
+  "Receiving Dock": "搬入・荷捌き場",
+  "Cooling Gallery": "冷却設備室",
+  "Data Hall B": "データホールB",
   "Seven Days in Kyushu": "九州、七日間",
   "Opening story": "オープニング",
   "Next scene": "次の場面",
@@ -43,7 +72,7 @@ export const ui: Record<string, string> = {
   "Staff Lounge": "休憩室",
   "Equipment Staging": "搬入準備室",
   "Auxiliary Power": "補助電源室",
-  "Data Hall": "データホール",
+  "Data Hall A": "データホールA",
   "Central Corridor": "中央廊下",
   "Mara Santos": "マラ・サントス",
   "Ren Mori": "森レン",
@@ -63,15 +92,15 @@ export const ui: Record<string, string> = {
   "Relay tile": "中継タイル",
   "Find Mara in Reception": "受付のマラに話しかける",
   "Restore the auxiliary communications link": "補助通信回線を復旧する",
-  "Restore the link · find the Data Hall relay tile":
-    "データホールで中継タイルを探す",
+  "Restore the link · find Data Hall A relay tile":
+    "データホールAで中継タイルを探す",
   "Return to Mara with the good news": "マラに復旧を知らせる",
   "Rest with Eli in the Staff Lounge": "休憩室でエリと休む",
   "Chapter complete · A little light": "第1章クリア　小さな灯り",
   "Find Mara. Drag the stick or tap the floor.":
     "マラを探そう。スティックか床のタップで移動。",
-  "Objective updated · Find the tile in the Data Hall.":
-    "目的更新　データホールでタイルを探そう。",
+  "Objective updated · Find the tile in Data Hall A.":
+    "目的更新　データホールAでタイルを探そう。",
   "Your choice will travel with the team.":
     "この選択はチームの今後に影響します。",
   "HP restored. The charging dock is by the vending machine.":
@@ -91,8 +120,8 @@ export const ui: Record<string, string> = {
   "Stay a little longer": "もう少しここにいる",
   "Talk to Mara first.": "先にマラに話しかけよう。",
   "The auxiliary link is already restored.": "補助回線は復旧済みです。",
-  "Pick up the relay tile in the Data Hall first.":
-    "先にデータホールで中継タイルを拾おう。",
+  "Pick up the relay tile in Data Hall A first.":
+    "先にデータホールAで中継タイルを拾おう。",
   "Give the radio a voice.": "無線に声を",
   "AUXILIARY LINK / SIGNAL MATCH": "補助回線　信号合わせ",
   "Match the three signals to the marks on Iman’s note. This is a fictional game interface.":

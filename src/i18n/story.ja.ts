@@ -13,14 +13,14 @@ export const story: Record<string, string> = {
     "非常用発電機は間に合った。余計なことをしなければ、燃料は72時間分。補助回線を起こせば、レンが非常用無線で谷の外と連絡を取れる。イマンと一緒に頼める？ ……ちゃんと戻ってきてね。",
   "I’ll find Iman. Keep everyone together.":
     "イマンを探すよ。みんなを集めておいて。",
-  "That I can do. Pick up the relay tile by the network cabinet in the Data Hall. Iman’s waiting in Auxiliary Power. Watch the visitors’ flashlights. If you need a breather, come back here or head for the lounge.":
-    "任せて。データホールのネットワーク盤のそばに中継タイルがある。イマンは補助電源室よ。見かけない人たちの懐中電灯に気をつけて。息をつきたくなったら、ここか休憩室へ。",
+  "That I can do. Pick up the relay tile by the network cabinet in Data Hall A. Iman’s waiting in Auxiliary Power. Watch the visitors’ flashlights. If you need a breather, come back here or head for the lounge.":
+    "任せて。データホールAのネットワーク盤のそばに中継タイルがある。イマンは補助電源室よ。見かけない人たちの懐中電灯に気をつけて。息をつきたくなったら、ここか休憩室へ。",
   "What happened outside?": "外では何があったの？",
-  "The village went dark first. Some people blame us. Some need help. Don’t assume you can tell which is which by looking. The Data Hall has the relay tile Iman needs in Auxiliary Power.":
-    "最初に停電したのは集落よ。私たちを責める人もいれば、助けを求めてる人もいる。見た目で決めつけないでね。データホールに、補助電源室のイマンが必要としている中継タイルがある。",
+  "The village went dark first. Some people blame us. Some need help. Don’t assume you can tell which is which by looking. Data Hall A has the relay tile Iman needs in Auxiliary Power.":
+    "最初に停電したのは集落よ。私たちを責める人もいれば、助けを求めてる人もいる。見た目で決めつけないでね。データホールAに、補助電源室のイマンが必要としている中継タイルがある。",
   "I was really hoping this was a drill.": "訓練だったらよかったのに。",
-  "Me too. My drill biscuits are much better. Get the tile from the Data Hall, then find Iman in Auxiliary Power. Try the night vision before you cross the corridor.":
-    "私も。訓練のときはもっといいビスケットを出すもの。データホールでタイルを拾って、補助電源室のイマンのところへ。廊下に出る前に暗視装置を試してみて。",
+  "Me too. My drill biscuits are much better. Get the tile from Data Hall A, then find Iman in Auxiliary Power. Try the night vision before you cross the corridor.":
+    "私も。訓練のときはもっといいビスケットを出すもの。データホールAでタイルを拾って、補助電源室のイマンのところへ。廊下に出る前に暗視装置を試してみて。",
   "A SIGNAL, NOT A SOLUTION": "届いた声、その先は",
   "Ren heard a rescue dispatcher. They want a head count. Eli found a family at the delivery gate, too. One of them needs medicine. If we include them, a truck might be too small. What do we tell the dispatcher?":
     "レンが救助の担当者と話せた。人数を知りたいって。搬入口には家族連れがいて、薬が必要な人もいるとエリが言っていた。その家族も入れると、トラック一台じゃ足りないかも。どう伝えようか？",
@@ -66,8 +66,8 @@ export const story: Record<string, string> = {
   "ONE SMALL THING": "できることを一つずつ",
   "The radio needs a tiny island of power, not the whole building. This training panel makes it simple: match each signal to the markings above it, then send the link. My dad taught me to fix radios. He would have hated this interface.":
     "無線に必要なのは、ごく一部の電力だけ。この練習パネルなら簡単よ。上の印に合わせて信号をそろえたら、回線を送信。無線の直し方は父に教わったけど、この画面を見たら嫌な顔をするだろうな。",
-  "There it is. A little island of power. The utility is still out, and the server racks stay asleep until cooling comes back. But the emergency radio gets its voice. Go tell Mara.":
-    "つながった。小さな電力の島ね。商用電源はまだで、冷却が戻るまではサーバーラックも眠ったまま。でも非常用無線は声を取り戻した。マラに伝えて。",
+  "There it is. A little island of power. The utility is still out, and the server racks stay asleep until cooling comes back. But the emergency radio gets its voice. Mara is at Reception. Go tell her the valley can hear us.":
+    "つながった。小さな電力の島ね。商用電源はまだで、冷却が戻るまではサーバーラックも眠ったまま。でも非常用無線は声を取り戻した。受付にいるマーラに、谷まで声が届くって伝えて。",
   "Let’s restore the auxiliary link.": "補助回線を復旧しよう。",
   "I’m heading back to Mara.": "マラのところに戻るよ。",
   "One small thing at a time. It adds up.":

@@ -1,3 +1,4 @@
+import { mainFloorMap } from "./main-floor-map";
 import { expansionAt, expansionRoomAt, expansionFloors, type CampusFloor, type CampusPortal } from "./data/expansion";
 import { travelerArt } from "./data/travelers";
 import { travelerAt } from "./game/travelers";
@@ -431,7 +432,7 @@ function talk(c: Conversation) {
           state.elapsed,
           SIM.generatorMinutes - 1,
         );
-        notify("Objective updated · Find the tile in the Data Hall.");
+        notify("Objective updated · Find the tile in Data Hall A.");
       }
       if (["neighbors", "team", "ask"].includes(effect || "")) {
         decide(state, effect!);
@@ -492,7 +493,7 @@ function puzzle() {
   }
   if (!state.relay) {
     close();
-    notify("Pick up the relay tile in the Data Hall first.");
+    notify("Pick up the relay tile in Data Hall A first.");
     return;
   }
   let values = [0, 0, 0];
@@ -1129,7 +1130,7 @@ function action() {
         `TALK · ${staff.name.split(" ")[0].toUpperCase()}`,
         `${t(staff.name.split(" ")[0])}と話す`,
       ),
-      run: () => talk(conversation(staff.id, state.stage)),
+      run: () => talk(conversation(staff.id, state.stage, state.relay)),
     };
   if (!chase.contact) {
     const friendly = chase.enemies.find((e) => {
@@ -1363,15 +1364,14 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
         `<button data-area="${id}" aria-pressed="${id === area}">${t(floorNames[id])}</button>`,
     )
     .join("");
-  const roomGrid =
-    area === "ground"
-      ? `${[...stops.slice(0, 3), stops[6]].map((r) => mapRoom(r, connected)).join("")}
-       <div class="map-corridor">← CENTRAL CORRIDOR → <span>Visitors reported</span></div>
-       ${stops
-         .slice(3, 6)
-         .map((r) => mapRoom(r, connected))
-         .join("")}`
-      : stops.map((r) => mapRoom(r, connected)).join("");
+  const currentRoom = roomAt(state.x, state.z);
+  const location = currentRoom ? t(currentRoom.name) : current === "ground"
+    ? localized("Staff corridor", "職員通路") : t(floorNames[current]);
+  const destination: [number,number] | undefined = state.campaign.day !== 1 ? undefined :
+    [[5,7],state.relay ? [25,16] : [32.5,3.5],[5,7],[5,16]][state.stage] as [number,number] | undefined;
+  const herePoint: [number,number] | undefined = current === "ground" ? [state.x,state.z] : undefined;
+  const trail = area === "ground" && herePoint && destination ? pathfind(herePoint,destination,chase.obstacles) : [];
+  const roomGrid = stops.map(r=>mapRoom(r,connected)).join("");
   const levelOrder: Area[] = ["memory", "lower", "ground", "second", "third"];
   const here = current === "yard" ? "ground" : current;
   const there = area === "yard" ? "ground" : area;
@@ -1391,14 +1391,69 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
     floorNames[area],
     `<div class="floor-tabs">${tabs}${state.stage>=1 ? `<button id="open-expanded-campus">${localized("Campus buildings", "構内の建物")}</button>` : ""}${state.stage===4 && state.campaign.day>=2 ? `<button id="open-region">${localized("Valley map","広域地図")}</button>` : ""}</div>
      <p>${connected ? t("Tap a room to walk there. Shut doors open again after a few seconds.") : t("Use the service stairs to change floors.")}</p>
+     <p class="muted">◇ ${localized("Your location", "現在地")} · ${location}</p>
+     ${area === "ground" && state.stage < 4 ? `<p><b>${localized("Destination", "目的地")}</b> · ${[
+       localized("Mara at Reception", "受付のマーラ"),
+       state.relay ? localized("Iman in Auxiliary Power", "補助電源室のイマン") : localized("Green network cabinet in Data Hall A", "データホールAの緑の通信盤"),
+       localized("Mara at Reception", "受付のマーラ"), localized("Eli in the Staff Lounge", "職員休憩室のエリ"),
+     ][state.stage]}</p>` : ""}
+     ${area === "ground" ? `<button id="open-floor-detail">${localized("Explore floor plan", "地図を全画面で見る")}</button>${mainFloorMap(herePoint,destination,trail)}<div class="plan-key">${localized(
+       "A–D · Halls | EA / UA / MA · Electrical, UPS, cooling for A (likewise B–D) | SA · Service A → west exit",
+       "A〜D ホール｜EA・UA・MA はA用の電気・UPS・冷却（B〜Dも同様）｜SA 保守前室A → 西出口")}
+       <br>${localized("AP · Apron → LD · Dock → UP · Unpacking → ST · Staging → FG · Freight gallery",
+       "AP 搬入前庭 → LD 荷捌き → UP 開梱 → ST 仮置き → FG 機材搬送路")}
+       <br>${localized("Bay 2 open (green) · Bays 1 & 3 offline (red)", "中央の2番口は開放（緑）・1番口と3番口は停電閉鎖（赤）")}</div>` : ""}
      <div class="map-grid">${roomGrid}</div>
      ${connected && area === "ground" && state.stage === 1 && !state.relay ? `<button id="relay-route">${localized("Walk to the relay aisle", "中継器の通路へ歩く")}</button>` : ""}
      ${!connected && access ? '<button id="stairs-route" class="primary">Walk to the stairs</button>' : ""}
-     <p class="muted">${localized(`◇ Your location: ${roomAt(state.x, state.z)?.name || floorNames[current]}`, `◇ 現在地　${t(roomAt(state.x, state.z)?.name || floorNames[current])}`)}</p>`,
+`,
   );
   modalRoot
     .querySelectorAll<HTMLButtonElement>("[data-area]")
     .forEach((b) => (b.onclick = () => campusMap(b.dataset.area as Area)));
+  const detail = modalRoot.querySelector<HTMLButtonElement>("#open-floor-detail");
+  if (detail) detail.onclick = () => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "floor-detail";
+    dialog.setAttribute("aria-label", detail.textContent!);
+    const goal = destination && roomAt(...destination);
+    dialog.innerHTML = `<header><strong>${t(floorNames.ground)}</strong>
+      <button data-zoom aria-pressed="false">${localized("Zoom in","拡大")}</button>
+      <button data-back>${localized("Back to map","地図一覧へ")}</button>
+      <button data-play>${localized("Resume game","ゲームへ")}</button></header>
+      <div class="floor-scroll">${mainFloorMap(herePoint,destination,trail)}</div>
+      <footer><span>● ${localized("Here","現在地")} · ${location}</span>
+      ${goal ? `<span>◆ ${localized("Goal","目的地")} · ${t(goal.name)}</span>` : ""}
+      <output>${localized("Tap a room","部屋をタップ")}</output>
+      <button data-go disabled>${localized("Walk here","ここへ歩く")}</button></footer>`;
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.onclose = () => dialog.remove();
+    const find = (selector: string) => dialog.querySelector<HTMLButtonElement>(selector)!;
+    find("[data-back]").onclick = () => dialog.close();
+    find("[data-play]").onclick = () => { dialog.close(); close(); };
+    const svg = dialog.querySelector("svg")!;
+    const zoom = find("[data-zoom]");
+    zoom.onclick = () => {
+      const enlarged = dialog.classList.toggle("zoomed");
+      zoom.setAttribute("aria-pressed", String(enlarged));
+      zoom.textContent = enlarged ? localized("Zoom out","縮小") : localized("Zoom in","拡大");
+    };
+    const walk = find("[data-go]");
+    svg.onclick = event => {
+      const matrix = svg.getScreenCTM();
+      if (!matrix) return;
+      const point = new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+      const room = stops.find(r => point.y >= r.x && point.y < r.x+r.w && point.x >= r.z && point.x < r.z+r.d);
+      if (!room) return;
+      dialog.querySelector("output")!.textContent = t(room.name);
+      walk.disabled = !connected;
+      walk.onclick = () => {
+        dialog.close();
+        modalRoot.querySelector<HTMLButtonElement>(`[data-room="${room.id}"]`)?.click();
+      };
+    };
+  };
   const expandedMap=modalRoot.querySelector<HTMLButtonElement>("#open-expanded-campus");
   if(expandedMap) expandedMap.onclick=()=>expansionMap();
   const valley=modalRoot.querySelector<HTMLButtonElement>("#open-region");
@@ -1814,7 +1869,7 @@ function campaignObjective() {
   const task = campaignGoal(state);
   if (c.day === 3 && task?.room === "hall" && c.flags.includes("passenger-list"))
     return localized(
-      "Check the Data Hall rack or meet Iman in the Staff Lounge.",
+      "Check Data Hall A rack or meet Iman in the Staff Lounge.",
       "データホールのラックか、職員休憩室のイマンを訪ねる。",
     );
   if (task)
@@ -1841,7 +1896,7 @@ function updateHud() {
   const goal =
     campaignObjective() ??
     (state.stage === 1 && !state.relay
-      ? "Restore the link · find the Data Hall relay tile"
+      ? "Restore the link · find Data Hall A relay tile"
       : objectives[state.stage]);
   label("objective", goal);
   label("hp", String(Math.ceil(state.hp)));
@@ -1980,7 +2035,7 @@ function step(dt: number) {
   else if (path.length) {
     while (
       path.length &&
-      Math.hypot(path[0][0] - state.x, path[0][1] - state.z) < 0.092
+      Math.hypot(path[0][0] - state.x, path[0][1] - state.z) < 0.001
     )
       path.shift();
     if (path.length) {

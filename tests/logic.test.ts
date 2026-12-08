@@ -196,6 +196,9 @@ describe("navigation, doors and occlusion", () => {
       s = fresh();
     expect(toggleDoor(c, "hall-front", s)).toBe(true);
     expect(toggleDoor(c, "hall-side", s)).toBe(true);
+    expect(pathfind([5, 7], [34, 10], c.obstacles).length).toBeGreaterThan(0);
+    expect(toggleDoor(c, "hall-freight", s)).toBe(true);
+    expect(toggleDoor(c, "hall-dock", s)).toBe(true);
     expect(roomStatus("hall", s, c)).toBe("unavailable");
     expect(pathfind([5, 7], [34, 10], c.obstacles)).toHaveLength(0);
     expect(clearLine({ x: 28, z: 11 }, { x: 33, z: 11 }, c.obstacles)).toBe(
@@ -648,4 +651,51 @@ it("uses a first-aid kit and cell once without consuming full resources", async 
   s.battery = 30;
   expect(useItem(s, "Spare monocular cell")).toBe("used");
   expect(s.battery).toBe(75);
+});
+
+it("recovers a previous main-floor aisle occupied by a new rack without losing the briefing", () => {
+  const saved = {...fresh(), mainFloorRevision: undefined, x: 37.5, z: 17.5, stage: 1, relay: true};
+  expect(blocked(saved.x, saved.z)).toBe(true);
+  expect(decode(JSON.stringify(saved))).toMatchObject({
+    x: 5, z: 7, stage: 1, relay: true, mainFloorRevision: 3,
+  });
+  expect(decode(JSON.stringify({...saved, x: 25, z: 16}))).toMatchObject({x: 25, z: 16});
+});
+
+it("carries freight across the open shutter, through unpacking and staging, to all four hall aisles", async () => {
+  const {apron,dockFaceZ,dockBays,hallModules} = await import("../src/data/main-building");
+  for (const bay of dockBays) {
+    expect(clearLine({x:bay.x,z:dockFaceZ-1},{x:bay.x,z:dockFaceZ+1},[],.24)).toBe(bay.open);
+  }
+  const cart = fresh();
+  [cart.x,cart.z] = [5,16];
+  const walk = (to: [number,number]) => {
+    const route = pathfind([cart.x,cart.z],to);
+    expect(route.length).toBeGreaterThan(0);
+    for(const [x,z] of route) move(cart,x-cart.x,z-cart.z);
+    expect(cart.x).toBeCloseTo(to[0]);
+    expect(cart.z).toBeCloseTo(to[1]);
+  };
+  walk(apron.entry);
+  for(const id of ["receiving","unpack","staging","freight"]) walk(rooms.find(r=>r.id===id)!.entry);
+  for(const [i,hall] of hallModules.entries()) {
+    const z=[10.5,25,51,77][i];
+    walk([59,z]);
+    walk([55,z]);
+    walk(hall.entry);
+    walk([55,z]);
+    walk([59,z]);
+  }
+});
+
+it("resumes a save standing in the former dock side doorway", () => {
+  const saved = {...fresh(), mainFloorRevision:2, x:30, z:-18, relay:true, stage:1};
+  expect(decode(JSON.stringify(saved))).toMatchObject({x:43,z:-18,relay:true,stage:1});
+});
+
+
+it("preserves progress when the former inter-hall opening becomes a partition", () => {
+  const saved = {...fresh(),mainFloorRevision:2,x:36,z:13,stage:1,relay:true};
+  expect(blocked(saved.x,saved.z)).toBe(true);
+  expect(decode(JSON.stringify(saved))).toMatchObject({mainFloorRevision:3,x:5,z:7,stage:1,relay:true});
 });

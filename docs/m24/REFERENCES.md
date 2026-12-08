@@ -21,3 +21,9 @@ Reviewed on 7 December 2026. These are public architectural publications. The ob
 - Treat each publication as a source of general architectural ideas. All room positions, circulation, equipment groupings and gameplay transitions are designed specifically for the fictional world.
 
 The source drawings are linked for review and are not distributed as game assets.
+
+## Day 1 main building
+
+The revised ground floor uses the four-hall study and equipment section in
+[the main-building design notes](../main-building/plan.md). Those notes include
+the primary sources, the original block study and the measured comparison.

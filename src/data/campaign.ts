@@ -131,8 +131,8 @@ export const chapters: Record<number, { title: Line; tasks: Task[] }> = {
         room: "hall",
         speaker: "Iman",
         objective: line(
-          "Investigate the lit rack in the Data Hall.",
-          "データホールで点灯しているラックを調べる。",
+          "Investigate the lit rack in Data Hall A.",
+          "データホールAで点灯しているラックを調べる。",
         ),
         scene: line(
           "The Cart Collector has rolled an empty trolley beside a live rack. Iman gestures for you to stop. The requests column is blank. The return column keeps growing. ‘They look like weather maps until you notice they contain no weather.’ The forecast puts the last fuel at tomorrow evening, if the load holds.",
@@ -621,8 +621,8 @@ export function taskWithPower(
     return {
       ...task,
       objective: line(
-        "Check the saved rack record in the Data Hall.",
-        "データホールでラックの保存記録を調べる。",
+        "Check the saved rack record in Data Hall A.",
+        "データホールAでラックの保存記録を調べる。",
       ),
       scene: line(
         "The rack is dark. Iman taps a battery reader on the empty trolley. ‘This is a recording from before the load dropped. Blank requests, growing returns. The rack hasn't run anything since.’",
