@@ -77,3 +77,17 @@ The landscape run continued on foot to each photographed space. Neither run
 used a debug API or edited player coordinates. The PR #9 build's Day 1 save
 also resumed via Continue. Local checks passed: 73 logic tests, 32 browser
 tests, TypeScript, production build and Pages subpath startup in both orientations.
+
+## Receiving yard revision
+
+The exterior court and the raised middle shutter now meet at the north wall.
+Bay 2 is open at grade. The two other shutters carry offline signs and remain
+solid. The floor map marks the open threshold in green and closed bays in red.
+The normal movement regression starts in the lounge, crosses the yard into
+the court, passes through receiving, unpacking and staging, then enters each
+hall from its freight-side aisle. A second regression restores an old save
+standing in the former side doorway to the receiving floor.
+
+[Exterior court](apron.png) · [Dock interior](dock.png) ·
+[English portrait](map.png) · [English landscape](map-landscape.png) ·
+[Japanese portrait](map-ja-390.png) · [Japanese landscape](map-ja-844.png)

@@ -1,4 +1,4 @@
-import { technicalRooms, technicalProps, technicalWalls } from "./main-building";
+import { apron, technicalRooms, technicalProps, technicalWalls } from "./main-building";
 import { expansionAt, expansionRoomAt } from "./expansion";
 import { interiorAt } from "./interiors";
 import { districtAt } from "./region";
@@ -96,6 +96,7 @@ export const rooms: Room[] = [
   },
   ...technicalRooms,
   ...campusRooms,
+  apron,
 ];
 export type Prop = Rect & { kind: string; color?: string };
 export const props: Prop[] = [
@@ -168,8 +169,8 @@ export type Point = { x: number; z: number };
 export const doors = [
   { id: "hall-dock", name: "Freight Gallery", x: 55.95, z: 9, w: 0.32, d: 3 },
   { id: "hall-freight", name: "Data Hall B", x: 35, z: 12.85, w: 2, d: 0.3 },
-  { id: "hall-front", name: "Data Hall", x: 29.91, z: 10, w: 0.3, d: 2 },
-  { id: "hall-side", name: "Data Hall", x: 29.91, z: 4, w: 0.3, d: 2 },
+  { id: "hall-front", name: "Data Hall A", x: 29.91, z: 10, w: 0.3, d: 2 },
+  { id: "hall-side", name: "Data Hall A", x: 29.91, z: 4, w: 0.3, d: 2 },
   { id: "staff", name: "Staff Lounge", x: 9.85, z: 15, w: 0.3, d: 2 },
   { id: "staging", name: "Equipment Staging", x: 19.85, z: 15, w: 0.3, d: 2 },
   ...[5, 15, 25].flatMap((x) =>

@@ -16,19 +16,19 @@ export function conversation(id: string, stage: number, hasRelay = false): Conve
           label: "I’ll find Iman. Keep everyone together.",
           effect: "accept",
           reply:
-            "That I can do. Pick up the relay tile by the network cabinet in the Data Hall. Iman’s waiting in Auxiliary Power. Watch the visitors’ flashlights. If you need a breather, come back here or head for the lounge.",
+            "That I can do. Pick up the relay tile by the network cabinet in Data Hall A. Iman’s waiting in Auxiliary Power. Watch the visitors’ flashlights. If you need a breather, come back here or head for the lounge.",
         },
         {
           label: "What happened outside?",
           effect: "accept",
           reply:
-            "The village went dark first. Some people blame us. Some need help. Don’t assume you can tell which is which by looking. The Data Hall has the relay tile Iman needs in Auxiliary Power.",
+            "The village went dark first. Some people blame us. Some need help. Don’t assume you can tell which is which by looking. Data Hall A has the relay tile Iman needs in Auxiliary Power.",
         },
         {
           label: "I was really hoping this was a drill.",
           effect: "accept",
           reply:
-            "Me too. My drill biscuits are much better. Get the tile from the Data Hall, then find Iman in Auxiliary Power. Try the night vision before you cross the corridor.",
+            "Me too. My drill biscuits are much better. Get the tile from Data Hall A, then find Iman in Auxiliary Power. Try the night vision before you cross the corridor.",
         },
       ],
     };

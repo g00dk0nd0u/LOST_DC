@@ -4,8 +4,18 @@ const room = (id: string, name: string, tag: string, x: number, z: number,
   w: number, d: number, entry: [number,number], color: string, description: string): Room =>
   ({id, name, tag, x, z, w, d, entry, color, description});
 
+export const dockFaceZ = -23;
+export const dockBays = [
+  {x:35, width:5.6, open:false},
+  {x:43, width:5.6, open:true},
+  {x:51, width:5.6, open:false},
+];
+export const apron = room("apron","Delivery Apron","AP",24,dockFaceZ-12,34,12,
+  [43,dockFaceZ-3],"#697b80","Amber wheel guides lead through the raised middle shutter.");
+export const apronApproach: Rect = {x:24,z:dockFaceZ,w:6,d:2};
+
 export const hallModules = [
-  room("hall", "Data Hall", "A", 30,-13,26,26,[34,10],"#506b86","The green relay cabinet lights the west end of A."),
+  room("hall", "Data Hall A", "A", 30,-13,26,26,[34,10],"#506b86","The green relay cabinet lights the west end of A."),
   room("hall-b","Data Hall B","B",30,13,26,26,[36,16],"#67658c","Violet rack doors mark the second bank."),
   room("hall-c","Data Hall C","C",30,39,26,26,[36,42],"#466e70","The night crew left a spare cell at the head of C."),
   room("hall-d","Data Hall D","D",30,65,26,26,[36,68],"#80635e","A handwritten shift note waits at the last bank."),
@@ -42,8 +52,15 @@ function partition(vertical:boolean, fixed:number,start:number,end:number,gaps:n
     cursor=b;
   }
 }
-partition(false,-23,30,62);
-partition(true,30,-23,0,[[-20,-16]]);
+// Curbs follow the concave yard edge so a smoothed walking route cannot
+// cut across the unpaved gap between the yard and the delivery court.
+partition(true,0,-15,0);
+partition(false,-15,0,30);
+partition(true,24,dockFaceZ,-21);
+partition(false,-21,0,24);
+
+partition(false,dockFaceZ,30,62,dockBays.filter(b=>b.open).map(b=>[b.x-b.width/2,b.x+b.width/2]));
+partition(true,30,dockFaceZ,0);
 partition(true,62,-23,91);
 partition(false,91,10,62);
 partition(false,-13,30,62,[[57,61]]);

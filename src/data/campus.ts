@@ -1,6 +1,9 @@
+import { apron, apronApproach } from "./main-building";
 import type { Point, Prop, Rect, Room } from "./world";
 
 export const campusAreas = [
+  {...apron, id:"yard", elevation:0},
+  {...apronApproach, id:"yard", elevation:0},
   { id: "yard", x: -26, z: 1, w: 26, d: 21, elevation: 0 },
   { id: "ground", x: 0, z: 0, w: 30, d: 22, elevation: 0 },
   { id: "ground", x: 30, z: -23, w: 32, d: 114, elevation: 0 },

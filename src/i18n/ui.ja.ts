@@ -1,5 +1,6 @@
 export const ui: Record<string, string> = {
   "Find the green cabinet in Data Hall A. The staff corridor goes straight there. If it gets crowded, go south along the plant service aisle into Hall B, then north into Hall A. Bring the tile back here to Auxiliary Power.": "データホールAの緑の通信盤を探して。職員通路をまっすぐ行けるよ。混んでいたら設備通路を南へ進んでホールBに入り、そこから北へ。タイルを取ったら、この補助電源室に戻ってきて。",
+  "Delivery Apron": "搬入前庭",
   "Crew Dispatch": "職員詰所",
   "Unpacking Bay": "開梱場",
   "Freight Gallery": "機材搬送路",
@@ -55,7 +56,7 @@ export const ui: Record<string, string> = {
   "Staff Lounge": "休憩室",
   "Equipment Staging": "搬入準備室",
   "Auxiliary Power": "補助電源室",
-  "Data Hall": "データホール",
+  "Data Hall A": "データホールA",
   "Central Corridor": "中央廊下",
   "Mara Santos": "マラ・サントス",
   "Ren Mori": "森レン",
@@ -75,15 +76,15 @@ export const ui: Record<string, string> = {
   "Relay tile": "中継タイル",
   "Find Mara in Reception": "受付のマラに話しかける",
   "Restore the auxiliary communications link": "補助通信回線を復旧する",
-  "Restore the link · find the Data Hall relay tile":
-    "データホールで中継タイルを探す",
+  "Restore the link · find Data Hall A relay tile":
+    "データホールAで中継タイルを探す",
   "Return to Mara with the good news": "マラに復旧を知らせる",
   "Rest with Eli in the Staff Lounge": "休憩室でエリと休む",
   "Chapter complete · A little light": "第1章クリア　小さな灯り",
   "Find Mara. Drag the stick or tap the floor.":
     "マラを探そう。スティックか床のタップで移動。",
-  "Objective updated · Find the tile in the Data Hall.":
-    "目的更新　データホールでタイルを探そう。",
+  "Objective updated · Find the tile in Data Hall A.":
+    "目的更新　データホールAでタイルを探そう。",
   "Your choice will travel with the team.":
     "この選択はチームの今後に影響します。",
   "HP restored. The charging dock is by the vending machine.":
@@ -103,8 +104,8 @@ export const ui: Record<string, string> = {
   "Stay a little longer": "もう少しここにいる",
   "Talk to Mara first.": "先にマラに話しかけよう。",
   "The auxiliary link is already restored.": "補助回線は復旧済みです。",
-  "Pick up the relay tile in the Data Hall first.":
-    "先にデータホールで中継タイルを拾おう。",
+  "Pick up the relay tile in Data Hall A first.":
+    "先にデータホールAで中継タイルを拾おう。",
   "Give the radio a voice.": "無線に声を",
   "AUXILIARY LINK / SIGNAL MATCH": "補助回線　信号合わせ",
   "Match the three signals to the marks on Iman’s note. This is a fictional game interface.":

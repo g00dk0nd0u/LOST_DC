@@ -203,6 +203,12 @@ export function decode(raw: string): State | null {
         : parsed.version === 2
           ? { ...parsed, version: 4, campaign: newCampaign() }
           : { ...parsed, version: 4 };
+    // An earlier draft had a side doorway at the receiving dock. Restore any
+    // save caught inside the replacement wall to the adjacent receiving bay.
+    if (parsed.mainFloorRevision === 2 && Math.abs(s.x-30) < .5 &&
+        s.z >= -20 && s.z <= -16 && blocked(s.x,s.z)) {
+      [s.x,s.z] = [43,-18];
+    }
     // Both previous ground plans fit this footprint. Retain a legal position,
     // or return to Reception when a previous aisle is now solid or outdoors.
     if (!parsed.mainFloorRevision && s.x >= 0 && s.x <= 42 && s.z >= 0 && s.z <= 29 &&

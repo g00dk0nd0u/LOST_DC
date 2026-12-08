@@ -661,3 +661,34 @@ it("recovers a previous main-floor aisle occupied by a new rack without losing t
   });
   expect(decode(JSON.stringify({...saved, x: 25, z: 16}))).toMatchObject({x: 25, z: 16});
 });
+
+it("carries freight across the open shutter, through unpacking and staging, to all four hall aisles", async () => {
+  const {apron,dockFaceZ,dockBays,hallModules} = await import("../src/data/main-building");
+  for (const bay of dockBays) {
+    expect(clearLine({x:bay.x,z:dockFaceZ-1},{x:bay.x,z:dockFaceZ+1},[],.24)).toBe(bay.open);
+  }
+  const cart = fresh();
+  [cart.x,cart.z] = [5,16];
+  const walk = (to: [number,number]) => {
+    const route = pathfind([cart.x,cart.z],to);
+    expect(route.length).toBeGreaterThan(0);
+    for(const [x,z] of route) move(cart,x-cart.x,z-cart.z);
+    expect(cart.x).toBeCloseTo(to[0]);
+    expect(cart.z).toBeCloseTo(to[1]);
+  };
+  walk(apron.entry);
+  for(const id of ["receiving","unpack","staging","freight"]) walk(rooms.find(r=>r.id===id)!.entry);
+  for(const [i,hall] of hallModules.entries()) {
+    const z=[10.5,25,51,77][i];
+    walk([59,z]);
+    walk([55,z]);
+    walk(hall.entry);
+    walk([55,z]);
+    walk([59,z]);
+  }
+});
+
+it("resumes a save standing in the former dock side doorway", () => {
+  const saved = {...fresh(), x:30, z:-18, relay:true, stage:1};
+  expect(decode(JSON.stringify(saved))).toMatchObject({x:43,z:-18,relay:true,stage:1});
+});

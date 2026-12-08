@@ -432,7 +432,7 @@ function talk(c: Conversation) {
           state.elapsed,
           SIM.generatorMinutes - 1,
         );
-        notify("Objective updated · Find the tile in the Data Hall.");
+        notify("Objective updated · Find the tile in Data Hall A.");
       }
       if (["neighbors", "team", "ask"].includes(effect || "")) {
         decide(state, effect!);
@@ -493,7 +493,7 @@ function puzzle() {
   }
   if (!state.relay) {
     close();
-    notify("Pick up the relay tile in the Data Hall first.");
+    notify("Pick up the relay tile in Data Hall A first.");
     return;
   }
   let values = [0, 0, 0];
@@ -1397,7 +1397,12 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
        state.relay ? localized("Iman in Auxiliary Power", "補助電源室のイマン") : localized("Green network cabinet in Data Hall A", "データホールAの緑の通信盤"),
        localized("Mara at Reception", "受付のマーラ"), localized("Eli in the Staff Lounge", "職員休憩室のエリ"),
      ][state.stage]}</p>` : ""}
-     ${area === "ground" ? mainFloorMap(herePoint,destination,trail) : ""}
+     ${area === "ground" ? `${mainFloorMap(herePoint,destination,trail)}<div class="plan-key">${localized(
+       "A–D · Data Halls A–D | U · UPS | M · Cooling | E · Electrical | S · Service aisle",
+       "A–D データホールA〜D｜U UPS｜M 冷却｜E 電気｜S 設備通路")}
+       <br>${localized("AP · Apron → LD · Dock → UP · Unpacking → ST · Staging → FG · Freight gallery",
+       "AP 搬入前庭 → LD 荷捌き → UP 開梱 → ST 仮置き → FG 機材搬送路")}
+       <br>${localized("Bay 2 open (green) · Bays 1 & 3 offline (red)", "中央の2番口は開放（緑）・1番口と3番口は停電閉鎖（赤）")}</div>` : ""}
      <div class="map-grid">${roomGrid}</div>
      ${connected && area === "ground" && state.stage === 1 && !state.relay ? `<button id="relay-route">${localized("Walk to the relay aisle", "中継器の通路へ歩く")}</button>` : ""}
      ${!connected && access ? '<button id="stairs-route" class="primary">Walk to the stairs</button>' : ""}
@@ -1821,7 +1826,7 @@ function campaignObjective() {
   const task = campaignGoal(state);
   if (c.day === 3 && task?.room === "hall" && c.flags.includes("passenger-list"))
     return localized(
-      "Check the Data Hall rack or meet Iman in the Staff Lounge.",
+      "Check Data Hall A rack or meet Iman in the Staff Lounge.",
       "データホールのラックか、職員休憩室のイマンを訪ねる。",
     );
   if (task)
@@ -1848,7 +1853,7 @@ function updateHud() {
   const goal =
     campaignObjective() ??
     (state.stage === 1 && !state.relay
-      ? "Restore the link · find the Data Hall relay tile"
+      ? "Restore the link · find Data Hall A relay tile"
       : objectives[state.stage]);
   label("objective", goal);
   label("hp", String(Math.ceil(state.hp)));
@@ -1987,7 +1992,7 @@ function step(dt: number) {
   else if (path.length) {
     while (
       path.length &&
-      Math.hypot(path[0][0] - state.x, path[0][1] - state.z) < 0.092
+      Math.hypot(path[0][0] - state.x, path[0][1] - state.z) < 0.001
     )
       path.shift();
     if (path.length) {

@@ -1,3 +1,4 @@
+import { apron, dockBays, dockFaceZ } from "../data/main-building";
 import { expansionAt, expansionFloors } from "../data/expansion";
 import { ExpansionView } from "./expansion";
 import { travelerArt } from "../data/travelers";
@@ -774,13 +775,21 @@ export class View {
         this.box(x+.64,1.48,z,.13,2.5,.15,"#747b8b");
       }
     }
-    for (const x of [35,43,51]) {
-      this.box(x,1.85,-22.7,5.7,3.65,.3,"#454e60");
-      for (let i=0;i<9;i++) this.box(x,.45+i*.34,-22.49,5.2,.27,.14,"#82909a");
-      this.box(x,3.84,-22.25,6.1,.22,.95,"#c59c75");
-      this.decal(x,3.43,-22.36,1.45,.5,sign("BAY " + (1+(x-35)/8)));
-      for (const dx of [-2.9,2.9]) this.box(x+dx,.62,-21.95,.21,1.23,.21,"#dba856");
+    for (const [index,bay] of dockBays.entries()) {
+      const {x,width,open} = bay;
+      const z = dockFaceZ;
+      this.box(x,3.85,z,width+.45,.25,.72,"#c59c75");
+      for (const side of [-1,1]) {
+        this.box(x+side*width/2,1.8,z,.22,3.6,.4,"#bc9672");
+        this.box(x+side*width*.4,.038,z-5,.13,.03,9,"#e8c483");
+      }
+      const slats = open ? 2 : 10;
+      for(let i=0;i<slats;i++) this.box(x,3.48-i*.35,z,width,.34,.23,"#82909a");
+      const notice = sign(open ? "BAY 2 / OPEN" : "OFFLINE / NO POWER",open?"#9bd9a4":"#e7a185");
+      for (const side of [-1,1]) this.decal(x,open?3.22:2.1,z+side*.19,3.1,.52,notice,side<0?Math.PI:0);
+      this.decal(x,.065,z-6,2.2,1.2,sign("0"+(index+1)),0,true);
     }
+    this.box(apron.x+apron.w/2,.03,apron.z+1,apron.w-1,.025,.18,"#a9bcb1");
     for (let bay=0;bay<4;bay++) {
       const z=bay*26-11;
       for (const x of [36.5,45.5,54]) {
