@@ -6,12 +6,15 @@ test("touch New Game: signal Mara, solve the patch trainer and power the spare r
   const context = await browser.newContext({viewport:{width:390,height:844}, isMobile:true, hasTouch:true});
   try {
     const page = await context.newPage();
-    await page.goto("http://127.0.0.1:4178/");
+    await page.goto("/?test");
     await startFresh(page);
     const interact = page.locator("#interact");
     await interact.tap();
     await page.getByText("I’ll find Iman. Keep everyone together.",{exact:true}).tap();
     await page.getByText("Back to the facility",{exact:true}).tap();
+    // Validate the push and navigation controls without a random pursuit
+    // turning off the map. The production Survival test below runs unshielded.
+    await page.evaluate(() => { (window as any).__game.chase.shield = 100; });
 
     await page.locator("#map").tap();
     await page.locator("#mara-route").tap();
@@ -33,6 +36,8 @@ test("touch New Game: signal Mara, solve the patch trainer and power the spare r
       .toContain("Pocket radio");
     await page.locator("#map").tap();
     await page.locator("#rack-route").tap();
+    await expect(page.locator("#world")).toHaveAttribute("data-walking","true");
+    await expect(page.locator("#world")).toHaveAttribute("data-walking","false",{timeout:25_000});
     await expect(interact).toContainText("RESET BOTH RACKS",{timeout:35_000});
 
     const stick = (await page.locator("#stick").boundingBox())!;
@@ -45,6 +50,7 @@ test("touch New Game: signal Mara, solve the patch trainer and power the spare r
     await expect(interact).not.toContainText("OPEN LIT CABINET");
     await page.locator("#map").tap();
     await page.locator("#rack-route-two").tap();
+    await expect(page.locator("#world")).toHaveAttribute("data-walking","true");
     await expect(page.locator("#world")).toHaveAttribute("data-walking","false",{timeout:15_000});
     await expect(interact).toContainText("RESET BOTH RACKS");
     await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
