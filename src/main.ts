@@ -2280,7 +2280,7 @@ function step(dt: number) {
   }
   if (state.stage > 0 && !chase.spareRacks && roomAt(state.x,state.z)?.id === "hall") {
     const racks = resetSpareRacks(rackPowerRestored(state.campaign.flags));
-    if (!racks.some(rack=>near(rack,.7))) chase.spareRacks = racks;
+    if (!blocked(state.x,state.z,.24,racks.map(spareRackRect))) chase.spareRacks = racks;
   }
   const before = { x: state.x, z: state.z },
     len = Math.hypot(dx, dz);
