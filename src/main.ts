@@ -101,9 +101,12 @@ app.innerHTML = `<main class="game-shell">
     <div id="alert" role="status"></div>
     <div id="party-members" class="party-members" aria-label="Party" hidden></div>
     <div id="rpg-event" role="status" aria-live="polite"></div>
-    <div class="controls"><div id="stick" role="application" aria-label="Movement joystick. Drag to walk."><div class="stick-cross"></div><div id="thumb"></div></div>
-      <div class="right-controls"><div class="minor-controls"><button id="night" aria-label="Toggle night vision" aria-pressed="false">◉<small>VISION</small></button><button id="sprint" aria-label="Hold to sprint">»<small>RUN</small></button></div>
-      <button id="interact"><span>✦</span><small id="interact-label">LOOK</small></button></div>
+    <div class="controls">
+      <div class="action-controls">
+        <button id="interact"><span>✦</span><small id="interact-label">LOOK</small></button>
+        <div class="minor-controls"><button id="sprint" aria-label="Hold to sprint">»<small>RUN</small></button><button id="night" aria-label="Toggle night vision" aria-pressed="false">◉<small>VISION</small></button></div>
+      </div>
+      <div id="stick" role="application" aria-label="Movement joystick. Drag to walk."><div class="stick-cross"></div><div id="thumb"></div></div>
     </div><div id="toast" role="status"></div>
   </section>
   <footer><nav aria-label="Game tools"><button id="map">▧ <span>Map</span></button><button id="journal">▤ <span>Journal</span></button><button id="inventory">▣ <span>Pack</span></button><button id="encyclopedia">▥ <span>Notes</span></button></nav><span class="save-status" id="save-status" aria-label="Local save">●</span></footer>
@@ -2085,6 +2088,9 @@ function step(dt: number) {
       if (cue === "arrival") {
         audio.effect("notice", .72);
         rpgEvent(localized("Footsteps outside. Someone else is coming in.", "外で足音。また誰かが入ってくる。"), "talk");
+      } else if (cue === "rally") {
+        audio.effect("notice", .88);
+        rpgEvent(localized("They called for backup.", "声を聞いた敵が集まってくる。"), "talk");
       } else audio.effect(cue);
       if (cue === "escape")
         rpgEvent(activeMembers().length ? localized("Everybody made it.", "みんな、逃げ切った。") :

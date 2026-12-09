@@ -201,7 +201,6 @@ export class View {
   private wallMaterial = this.surfaces.attach(
     new T.MeshLambertMaterial({ vertexColors: true }),
   );
-  private wallMeshes: { rect: Rect; group: T.Group; height: number }[] = [];
   private panels = new Map<string, T.Mesh>();
   private people: Figure[] = [];
   private enemies: Figure[] = [];
@@ -583,9 +582,9 @@ export class View {
       roomAt(x + (long ? 0 : 0.22), z + (long ? 0.22 : 0))?.id ?? "corridor";
     const color =
       themes[id] || rooms.find((room) => room.id === id)?.color || "#776881";
-    // Cutaway is independent of collision and leaves the floor plan legible.
+    // Fixed cutaway keeps the floor plan legible without animating walls as the player moves.
     const h =
-      r.z <= 0 || r.x <= 0 ? 2.7 : r.z >= 21.9 || r.x >= 41.9 ? 1.02 : 1.65;
+      r.z <= 0 || r.x <= 0 ? 2.7 : r.z >= 21.9 || r.x >= 41.9 ? 1.02 : 1.25;
     group.position.set(x, elevation(x, z), z);
     this.scene.add(group);
     this.solid(group, 0, h / 2, 0, r.w, h, r.d, color);
@@ -643,7 +642,6 @@ export class View {
     parts.forEach((part) => part.dispose());
     group.clear();
     group.add(new T.Mesh(wall, this.wallMaterial));
-    this.wallMeshes.push({ rect: r, group, height: h });
   }
   private buildFixedPortals() {
     const portals = [
@@ -1253,7 +1251,7 @@ export class View {
     this.campus.visible = !district && !interior && !expansion;
     this.regional.show(district);
     this.indoors.show(interior);
-    this.expanded.show(expansion,s,dt);
+    this.expanded.show(expansion);
     if (floor !== this.activeFloor) {
       this.activeFloor = floor;
       for (const batch of this.floorBatches)
@@ -1554,27 +1552,6 @@ export class View {
       circuitLevel(power, "it"),
     );
     this.rackIndicators.visible = !district && !interior && !expansion && floor === 0 && power.it;
-    for (const wall of district || interior || expansion ? [] : this.wallMeshes) {
-      const r = wall.rect;
-      // A small isometric view ray against every wall segment in the player's foreground.
-      let hides = false;
-      for (let d = 0.2; d < 4; d += 0.2) {
-        const x = s.x + d,
-          z = s.z + d;
-        if (
-          x > r.x - 0.14 &&
-          x < r.x + r.w + 0.14 &&
-          z > r.z - 0.14 &&
-          z < r.z + r.d + 0.14
-        ) {
-          hides = true;
-          break;
-        }
-      }
-      const scale = hides ? 0.33 / wall.height : 1;
-      wall.group.scale.y +=
-        (scale - wall.group.scale.y) * (1 - Math.exp(-dt * 15));
-    }
     for (const [id, panel] of this.panels) panel.visible = !!c.doors[id];
     this.renderer.render(this.scene, this.camera);
   }

@@ -316,7 +316,7 @@ meter::-webkit-meter-bar {
     linear-gradient(#b89dac, #b89dac) center/100% 1px no-repeat;
   pointer-events: none;
 }
-.right-controls {
+.action-controls {
   display: flex;
   align-items: end;
   gap: 9px;
@@ -772,7 +772,7 @@ summary {
     width: 100px;
     height: 100px;
   }
-  .right-controls {
+  .action-controls {
     gap: 7px;
   }
   .minor-controls {
@@ -1210,6 +1210,15 @@ html[lang="ja"] .overline {
 #rpg-event[data-kind="party"], #rpg-event[data-kind="relief"] { border-color: #b8c899; }
 @media (max-width: 570px) {
   .party-members { top: initial; bottom: 111px; right: 11px; }
+}
+/* On narrow screens, keep the alerts clear of both thumbs. */
+@media (max-width: 720px) {
+  #rpg-event { bottom: 126px; max-width: min(86%, 320px); }
+  #rpg-event.show ~ #toast { bottom: 170px; }
+}
+@media (max-height: 500px) and (min-width: 601px) and (max-width: 720px) {
+  #rpg-event { bottom: 102px; }
+  #rpg-event.show ~ #toast { bottom: 145px; }
 }
 @media (prefers-reduced-motion: reduce) { #rpg-event { transition: none; } }
 

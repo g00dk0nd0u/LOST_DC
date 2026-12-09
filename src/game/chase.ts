@@ -92,19 +92,40 @@ export const cast = [
     notice: 1.35,
   },
 ] as const;
-// Each reserve approaches along an authored path from outdoors; their final
-// waypoints loop inside the fictional level instead of spawning by the player.
-export const arrivalWaves = [
-  { at: 2.5, actor: 1, route: [[-12, 11], [-3, 11], [1.5, 11], [7, 11], [16, 11]], loop: 2 },
-  { at: 11, actor: 3, route: [[43, -32], [43, -24], [43, -20], [42, -16], [39, -19]], loop: 2 },
-  { at: 21, actor: 2, route: [[-14, 11.5], [-3, 11.5], [2, 11], [11, 10.5], [18, 11.5]], loop: 2 },
-  { at: 32, actor: 1, route: [[43, -31], [43, -24], [43.5, -20], [44, -16], [39, -18]], loop: 2 },
+type PatrolStyle = "long-light" | "feint";
+type ArrivalWave = {
+  at: number;
+  actor: 0 | 1 | 2 | 3;
+  route: readonly (readonly [number, number])[];
+  loop: number;
+  style?: PatrolStyle;
+};
+// Survival reinforcements alternate between the two outdoor areas of the
+// fictional level. Stagger solo arrivals so they are visible on their way in;
+// once inside, each patrol loops locally instead of heading back to its spawn.
+// The 12 reserves are a hard cap (not an endless spawn).
+export const arrivalWaves: readonly ArrivalWave[] = [
+  { at: 2.5, actor: 1, route: [[-12, 11], [-3, 11], [1.5, 11], [7, 11], [16, 11]], loop: 3 },
+  { at: 6, actor: 3, route: [[43, -32], [43, -24], [43, -20], [42, -16], [39, -19]], loop: 2, style: "long-light" },
+  { at: 10, actor: 2, route: [[-13, 11.5], [-3, 11.5], [2, 11.45], [10, 11.6], [20, 11.45], [13, 10.5], [18, 10.5]], loop: 3, style: "feint" },
+  { at: 15, actor: 1, route: [[42.3, -32], [42.3, -24], [42.2, -20], [40.4, -17], [43, -18.5]], loop: 2 },
+  { at: 22, actor: 0, route: [[-14, 10.5], [-3, 10.5], [2, 10.55], [8, 10.4], [14.5, 10.55]], loop: 3 },
+  { at: 28, actor: 2, route: [[44.1, -32], [44.3, -24], [44.4, -20], [47.5, -18.2], [51, -19.5]], loop: 2 },
+  { at: 35, actor: 1, route: [[-15, 11.6], [-3, 11.55], [1.5, 11.5], [17, 11.45], [24, 11.55]], loop: 3, style: "long-light" },
+  { at: 42, actor: 3, route: [[43.8, -31], [43.6, -24], [43.5, -20], [44, -16], [39, -18], [43, -19.5], [40.5, -15.5]], loop: 2, style: "feint" },
+  { at: 50, actor: 2, route: [[-10, 10.55], [-3, 10.55], [2, 10.5], [11.8, 10.4], [6.2, 10.55]], loop: 3 },
+  { at: 58, actor: 0, route: [[44.5, -32], [44.5, -24], [44.4, -20], [49, -20.8], [51.7, -17.4]], loop: 2 },
+  { at: 66, actor: 3, route: [[-12, 11.45], [-3, 11.45], [1.8, 11.5], [14, 11.55], [22, 11.5]], loop: 3 },
+  { at: 74, actor: 1, route: [[42.7, -30], [42.6, -24], [42.5, -20], [39, -17], [42.2, -16]], loop: 2 },
 ] as const;
 export type EnemyId = (typeof cast)[number]["id"];
 type Phase =
-  "wander" | "pause" | "suspicious" | "investigate" | "alert" | "pursuit" | "search" | "exhausted" | "return" | "neutral" | "friendly";
+  "wander" | "pause" | "suspicious" | "investigate" | "alert" | "rally" | "pursuit" | "search" | "exhausted" | "return" | "neutral" | "friendly";
 export type Enemy = Point & {
-  spec: Omit<(typeof cast)[number], "route"> & { route: readonly (readonly [number, number])[] };
+  spec: Omit<(typeof cast)[number], "route" | "range"> & {
+    route: readonly (readonly [number, number])[];
+    range: number;
+  };
   // Lamp heading is authoritative for both perception and the surface shader.
   heading: number;
   facing: number;
@@ -129,9 +150,35 @@ export type Enemy = Point & {
   speed: number;
   active: boolean;
   wave?: number;
+  patrolStyle?: PatrolStyle;
   surprised: number;
   distracted: number;
 };
+type RallyCall = {
+  origin: Point;
+  radius: number;
+  readyAt: number;
+  relaysLeft: number;
+};
+type RallyAlarm = {
+  target: Point;
+  floor: number;
+  age: number;
+  heard: Set<string>;
+  calls: RallyCall[];
+};
+const RALLY = {
+  lifetime: 5,
+  cooldown: 11,
+  maxRecruits: 6,
+  relays: 2,
+  firstDelay: 0.25,
+  relayDelay: 0.7,
+  relayRadius: 7,
+  muffledRadius: 4,
+  gatherSeconds: 10.5,
+  walk: 2.5,
+} as const;
 export type Chase = {
   enemies: Enemy[];
   doors: Record<string, number>;
@@ -145,6 +192,8 @@ export type Chase = {
   cooldown: number;
   alarm: { origin: Point; floor: number; ttl: number; caller: EnemyId; heard: string[] } | null;
   arrivalAge: number;
+  rally: RallyAlarm | null;
+  rallyCooldown: number;
 };
 export type Cue =
   | "wet-step"
@@ -161,7 +210,8 @@ export type Cue =
   | "item"
   | "dialogue"
   | "recover"
-  | "arrival";
+  | "arrival"
+  | "rally";
 export function createChase(shield = 0): Chase {
   return {
     enemies: cast.map((spec) => ({
@@ -204,6 +254,8 @@ export function createChase(shield = 0): Chase {
     cooldown: 0,
     alarm: null,
     arrivalAge: 0,
+    rally: null,
+    rallyCooldown: 0,
   };
 }
 
@@ -226,7 +278,7 @@ export function refuge(p: Point) {
   return room !== undefined && safeRooms.has(room);
 }
 const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
-export const threat = (e: Enemy) => e.mode === "pursuit" || e.mode === "search" || e.mode === "exhausted" || e.mode === "investigate";
+export const threat = (e: Enemy) => e.mode === "pursuit" || e.mode === "search" || e.mode === "exhausted" || e.mode === "investigate" || e.mode === "rally";
 export const region = (p: Point) => (p.x < 20 ? 0 : 1);
 export function roomStatus(id: string, s: State, c: Chase) {
   if (id === "electrical" && s.stage >= 2) return "restored";
@@ -444,8 +496,9 @@ function patrol(e: Enemy, dt: number, obstacles: readonly Rect[], day: number) {
     e.patrolStops++;
     e.repath = 0;
     const pauseEvery = e.spec.id === "punk" ? 3 : e.spec.id === "thief" ? 2 : 2;
-    if (e.patrolStops % pauseEvery === 0) {
-      const base = e.spec.id === "thief" ? 1.15 : e.spec.id === "grandpa" ? .62 : .35;
+    const fakesAStop = e.patrolStyle === "feint" && e.patrolStops >= 3 && e.patrolStops % 3 !== 1;
+    if (fakesAStop || e.patrolStops % pauseEvery === 0) {
+      const base = fakesAStop ? 1.1 : e.spec.id === "thief" ? 1.15 : e.spec.id === "grandpa" ? .62 : .35;
       const variation = ((e.patrolStops * 7 + day * 3 + e.spec.name.length) % 5) * .12;
       e.pauseRemaining = base + variation;
       e.mode = "pause";
@@ -536,9 +589,62 @@ function updateArrivals(c: Chase, s: State, dt: number, cue: (kind: Cue) => void
   const [start, target] = next.route;
   const heading = Math.atan2(target[0] - start[0], target[1] - start[1]);
   const seed = createChase().enemies[next.actor];
-  c.enemies.push({ ...seed, spec: { ...seed.spec, route: next.route },
-    x: start[0], z: start[1], heading, facing: heading, active: true, wave });
+  const spec = { ...seed.spec, route: next.route };
+  if (next.style === "long-light") {
+    // Both visibility rendering and detection use flashlight(e), so the tip of
+    // this narrower beam always means the same thing to the player and AI.
+    spec.range *= 1.6;
+    spec.half *= .7;
+  }
+  c.enemies.push({ ...seed, spec,
+    x: start[0], z: start[1], heading, facing: heading, active: true, wave,
+    patrolStyle: next.style });
   cue("arrival");
+}
+
+function callForBackup(c: Chase, e: Enemy, key: string) {
+  // Do not direct another patrol to an authored refuge, even if this caller
+  // happened to see out of it. Existing safe-room and tag grace rules remain.
+  if (c.rallyCooldown > 0 || refuge(e)) return;
+  const origin = { x: e.x, z: e.z };
+  c.rally = {
+    target: origin,
+    floor: elevation(e.x, e.z),
+    age: 0,
+    heard: new Set([key]),
+    calls: [{ origin, radius: e.spec.id === "shopper" ? 11 : 9.5,
+      readyAt: RALLY.firstDelay, relaysLeft: RALLY.relays }],
+  };
+  c.rallyCooldown = RALLY.cooldown;
+}
+
+function hearBackup(c: Chase, e: Enemy, key: string, canWake: boolean, cue: (kind: Cue) => void) {
+  const rally = c.rally;
+  if (!rally || rally.heard.has(key) || rally.heard.size > RALLY.maxRecruits ||
+      e.distracted > 0 || (!e.active && !canWake) ||
+      elevation(e.x, e.z) !== rally.floor ||
+      (e.mode !== "wander" && e.mode !== "pause" && e.mode !== "return")) return;
+  const call = rally.calls.find(signal => {
+    if (rally.age < signal.readyAt) return false;
+    const distance = gap(e, signal.origin);
+    return distance < signal.radius &&
+      (distance < RALLY.muffledRadius || clearLine(e, signal.origin, c.obstacles));
+  });
+  if (!call) return;
+  rally.heard.add(key);
+  if (rally.heard.size === 2) cue("rally");
+  e.active = true;
+  e.mode = "rally";
+  e.memory = { ...rally.target };
+  e.timer = e.pauseRemaining = e.repath = 0;
+  e.attention = .25;
+  e.path = [];
+  // Echo from the listener's location, with a delay and finite relay budget.
+  // Everyone still checks the original caller, not the player's coordinates.
+  if (call.relaysLeft > 0) rally.calls.push({
+    origin: { x: e.x, z: e.z }, radius: RALLY.relayRadius,
+    readyAt: rally.age + RALLY.relayDelay, relaysLeft: call.relaysLeft - 1,
+  });
 }
 
 export function tickChase(
@@ -553,6 +659,8 @@ export function tickChase(
   c.cooldown = Math.max(0, c.cooldown - dt);
   c.escaped = Math.max(0, c.escaped - dt);
   if (c.alarm && (c.alarm.ttl -= dt) <= 0) c.alarm = null;
+  c.rallyCooldown = Math.max(0, c.rallyCooldown - dt);
+  if (c.rally && (c.rally.age += dt) >= RALLY.lifetime) c.rally = null;
   for (const door of doors)
     if (c.doors[door.id]) {
       c.doors[door.id] -= dt;
@@ -568,6 +676,7 @@ export function tickChase(
   updateArrivals(c, s, dt, cue);
   c.exposed = false;
   const district = districtAt(s.x, s.z);
+  const mainGround = floor === 0 && !district && !expansionAt(s.x, s.z) && !interiorAt(s.x, s.z);
   for (const e of c.enemies) {
     e.speed = 0;
     const key = e.wave === undefined ? e.spec.id : `arrival-${e.wave}`;
@@ -581,7 +690,9 @@ export function tickChase(
     if (e.mode === "friendly" || e.mode === "neutral") e.mode = "wander";
     // Calls travel only to characters close to the caller. They convey danger,
     // never the player's position or a path to the player's current location.
-    if (c.alarm && !c.alarm.heard.includes(key) &&
+    if (s.difficulty === "survival") {
+      hearBackup(c, e, key, mainGround && (key === "punk" || key === "shopper"), cue);
+    } else if (c.alarm && !c.alarm.heard.includes(key) &&
         elevation(e.x,e.z) === c.alarm.floor &&
         gap(e,c.alarm.origin) < (c.alarm.caller === "shopper" ? 11.5 : 10) &&
         c.heat[region(e)] >= cfg.heat) {
@@ -655,7 +766,8 @@ export function tickChase(
         e.pace = 0;
         c.heat[region(e)] = Math.min(1, c.heat[region(e)] + 0.58);
         cue(dog ? "bark" : "discover");
-        c.alarm = { origin:{x:e.x,z:e.z}, floor:elevation(e.x,e.z), ttl:1.2,
+        if (s.difficulty === "survival") callForBackup(c, e, key);
+        else c.alarm = { origin:{x:e.x,z:e.z}, floor:elevation(e.x,e.z), ttl:1.2,
           caller:e.spec.id, heard:[key] };
       }
       aim(e, Math.atan2(e.memory.x - e.x, e.memory.z - e.z), dt);
@@ -707,6 +819,23 @@ export function tickChase(
         travel(e, e.memory, pursuitSpeed(e, s.difficulty), dt, c.obstacles);
         break;
       }
+      case "rally":
+        if (e.timer >= RALLY.gatherSeconds) {
+          e.mode = "return";
+          e.path = [];
+          e.repath = 0;
+        } else if (gap(e, e.memory) < .65) {
+          e.mode = "search";
+          e.timer = e.scanTime = e.searchMoves = 0;
+          e.scanBase = e.heading;
+          e.searchPoint = null;
+          e.path = [];
+          e.repath = 0;
+        } else {
+          travel(e, e.memory, RALLY.walk, dt, c.obstacles);
+          aim(e, e.facing, dt);
+        }
+        break;
       case "investigate":
         if (gap(e,e.memory) < .4 || e.timer > 2.4) {
           e.mode = "return";
@@ -724,7 +853,14 @@ export function tickChase(
         brake(e, dt);
         e.pauseRemaining -= dt;
         e.sweep += dt * CHASE.patrolTempo;
-        aim(e, e.facing + Math.sin(e.sweep) * CHASE.patrolSweep, dt);
+        if (e.patrolStyle === "feint" && e.patrolStops >= 3) {
+          const [x, z] = e.spec.route[e.routeIndex % e.spec.route.length];
+          const nextHeading = Math.atan2(x - e.x, z - e.z);
+          const side = e.patrolStops % 2 ? 1 : -1;
+          // Look off the current lane, then point at the backtrack before moving.
+          // Authored stops and normal steering keep this readable and repeatable.
+          aim(e, e.pauseRemaining > .48 ? e.facing + side * 1.4 : nextHeading, dt);
+        } else aim(e, e.facing + Math.sin(e.sweep) * CHASE.patrolSweep, dt);
         if (e.pauseRemaining <= 0) e.mode = "wander";
         break;
       case "return":

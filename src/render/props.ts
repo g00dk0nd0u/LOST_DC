@@ -53,6 +53,22 @@ export function furniture(box: Box, decal: Decal, props: Prop[]) {
       c: string,
     ) => box(x + dx, y, z + dz, a, h, l, c);
     b(0, 0.026, 0.12, w + 0.15, 0.02, d + 0.19, "#2b2c48");
+    if (kind === "transit-cover") {
+      // Tall opaque cases rather than low boxes: the silhouette matches the
+      // solid footprint used by movement and the enemy light.
+      const tone = p.color ?? "#647a73";
+      b(0, .065, 0, w, .13, d, "#333349");
+      b(0, .92, 0, w, 1.58, d, tone);
+      for (const y of [.22, .95, 1.72])
+        b(0, y, 0, w + .035, .075, d + .035, "#3c3a4d");
+      for (const edge of [-1, 1]) {
+        b(edge * (w / 2 - .09), .92, d / 2 + .024, .105, 1.43, .035, "#cfa473");
+        for (const y of [.81, 1.52])
+          b(edge * w * .24, y, d / 2 + .026, .14, .11, .04, "#b9bbc0");
+      }
+      b(0, 1.26, d / 2 + .026, Math.min(w * .32, .43), .16, .035, "#dec394");
+      continue;
+    }
     if (kind === "rack-row") {
       const count = 9, pitch = w/count;
       const face = faces.get("server") ?? equipmentFace("server");

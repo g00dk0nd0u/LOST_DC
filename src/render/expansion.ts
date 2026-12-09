@@ -2,7 +2,6 @@ import * as T from 'three';
 import { canvas, floorTexture, texture } from './assets';
 import { furniture, sign, type Box, type Decal } from './props';
 import type { CampusFloor } from '../data/expansion';
-import type { Point, Rect } from '../data/world';
 import type { SurfaceLighting } from './flashlights';
 
 type BoxItem = { matrix:T.Matrix4; color:string };
@@ -12,24 +11,12 @@ type DecalItem = { matrix:T.Matrix4; art:T.Texture };
 export class ExpansionView {
   private floor?: CampusFloor;
   private group?: T.Group;
-  private walls: { mesh:T.Mesh; rect:Rect; height:number }[] = [];
   constructor(private scene:T.Scene, private cube:T.BoxGeometry, private lighting:SurfaceLighting) {}
-  show(floor: CampusFloor | undefined, player: Point, dt: number) {
+  show(floor: CampusFloor | undefined) {
     if (this.floor !== floor) {
       this.clear();
       this.floor = floor;
       if (floor) { this.group=this.build(floor); this.scene.add(this.group); }
-    }
-    if (!floor) return;
-    for (const wall of this.walls) {
-      let hides = false;
-      for (let distance=.2;distance<4;distance+=.2) {
-        const x=player.x+distance,z=player.z+distance,r=wall.rect;
-        if (x>r.x-.14 && x<r.x+r.w+.14 && z>r.z-.14 && z<r.z+r.d+.14) { hides=true; break; }
-      }
-      const target=hides ? .34 : wall.height;
-      wall.mesh.scale.y += (target-wall.mesh.scale.y)*(1-Math.exp(-dt*15));
-      wall.mesh.position.y=wall.mesh.scale.y/2;
     }
   }
   private clear() {
@@ -48,7 +35,6 @@ export class ExpansionView {
     for (const art of textures) art.dispose();
     for (const material of materials) material.dispose();
     this.group=undefined;
-    this.walls=[];
   }
   private build(floor: CampusFloor) {
     const group=new T.Group();
@@ -85,14 +71,12 @@ export class ExpansionView {
     batch.computeBoundingSphere();group.add(batch);
     const wallMaterial=this.lighting.attach(new T.MeshLambertMaterial({color:'#827986'}));
     for (const rect of floor.walls) {
-      const height=2.55;
+      // Fixed cutaway: collisions still come from the full floor plan.
+      const height=1.25;
       const mesh=new T.Mesh(this.cube,wallMaterial);
       mesh.position.set(rect.x-floor.x+rect.w/2,height/2,rect.z+rect.d/2);
       mesh.scale.set(rect.w,height,rect.d);
-      // Cutaway scales from the floor instead of collapsing around its center.
-      mesh.geometry=this.cube;
       group.add(mesh);
-      this.walls.push({mesh,rect,height});
     }
     const groups=new Map<T.Texture,DecalItem[]>();
     for (const item of decals) {
