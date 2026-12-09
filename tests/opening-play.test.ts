@@ -87,13 +87,17 @@ it("Koga naturally enters Network Operations while Reception remains a refuge", 
   const chase = createChase(0);
   const state = {...fresh("survival"),stage:1};
   const guard = chase.enemies[0];
+  const collector = chase.enemies.find(e=>e.spec.id==="thief")!;
+  let eastInspection = false;
   const roomsVisited = new Set<string>();
   const hp = state.hp;
-  for (let time=0;time<28*60;time++) {
+  for (let time=0;time<44*60;time++) {
     tickChase(chase,state,1/60,false);
     roomsVisited.add(roomAt(guard.x,guard.z)?.id ?? "corridor");
+    eastInspection ||= collector.x>43 && roomAt(collector.x,collector.z)?.id==="hall";
   }
   expect(roomsVisited).toContain("noc");
+  expect(eastInspection).toBe(true);
   expect(state.hp).toBe(hp);
   expect(chase.pursuing).toBe(false);
 });
