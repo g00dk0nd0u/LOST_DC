@@ -25,6 +25,8 @@ test("the opening and the main rooms play distinct mastered cues", async ({ brow
     await page.locator("#interact").click();
     await page.getByText("I’ll find Iman. Keep everyone together.", { exact: true }).click();
     await page.getByText("Back to the facility", { exact: true }).click();
+    // Isolate room arrangements from the intentionally higher-priority pursuit score.
+    await page.evaluate(() => { (window as any).__game.chase.shield = 60; });
     for (const [room, cue] of [
       ["noc", "room-noc"],
       ["mmr", "room-mmr"],
@@ -33,6 +35,16 @@ test("the opening and the main rooms play distinct mastered cues", async ({ brow
     ]) {
       await page.locator("#map").click();
       await page.locator(`[data-room="${room}"]`).click();
+      await playing(cue);
+    }
+    for (const [x,z,cue] of [
+      [36,16,"room-hall-b"], [36,42,"room-hall-c"], [59,26,"room-freight"],
+    ] as const) {
+      await page.evaluate(([x,z]) => {
+        const game = (window as any).__game;
+        Object.assign(game.state,{x,z});
+        game.chase.shield = 60;
+      }, [x,z]);
       await playing(cue);
     }
     expect(errors).toEqual([]);
