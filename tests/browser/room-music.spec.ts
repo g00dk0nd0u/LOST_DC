@@ -37,6 +37,7 @@ test("the opening and the main rooms play distinct mastered cues", async ({ brow
       await page.locator(`[data-room="${room}"]`).click();
       await playing(cue);
     }
+    await expect(page.locator("#world")).toHaveAttribute("data-walking","false");
     for (const [x,z,cue] of [
       [36,16,"room-hall-b"], [36,42,"room-hall-c"], [59,26,"room-freight"],
     ] as const) {
