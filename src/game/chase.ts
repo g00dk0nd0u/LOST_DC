@@ -684,8 +684,8 @@ function collectorTag(e: Enemy, c: Chase, s: State, dt: number, safe: boolean,
     return true;
   }
   const distance = gap(e,s);
-  if (e.mode !== "pursuit" || safe || e.reaction > 0 ||
-      (c.lightTagCooldown ?? 0) > 0 || distance < 2.6 || distance > 5.5 ||
+  if (e.mode !== "pursuit" || safe ||
+      (c.lightTagCooldown ?? 0) > 0 || distance < 2.6 || distance > e.spec.range ||
       roomAt(e.x,e.z)?.id !== "hall" || roomAt(s.x,s.z)?.id !== "hall" ||
       !clearLine(e,s,c.obstacles)) return false;
   e.lightTag = {aim:{x:s.x,z:s.z},remaining:1.2};

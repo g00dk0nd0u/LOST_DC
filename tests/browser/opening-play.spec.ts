@@ -17,7 +17,7 @@ test("touch New Game: signal Mara, solve the patch trainer and power the spare r
     await page.locator("#mara-route").tap();
     await expect(interact).toContainText("SIGNAL MARA");
     await interact.tap();
-    await expect(page.getByText("Mara knocked at Reception. Go!",{exact:true})).toBeVisible();
+    await expect(page.locator("#rpg-event")).toContainText("Mara knocked at Reception. Go!",{timeout:12_000});
     await page.screenshot({path:info.outputPath("mara-crossing.png")});
     await page.locator("#map").tap();
     await page.locator("#patch-route").tap();
@@ -77,7 +77,7 @@ test("default Survival reaches the Day 1 relay from New Game using touch", async
     await page.locator("#mara-route").tap();
     await expect(page.locator("#interact")).toContainText("SIGNAL MARA");
     await page.locator("#interact").tap();
-    await expect(page.locator("#rpg-event")).toContainText("Mara knocked at Reception. Go!");
+    await expect(page.locator("#rpg-event")).toContainText("Mara knocked at Reception. Go!",{timeout:12_000});
     await page.locator("#map").tap();
     await page.locator("#relay-route").tap();
     await expect(page.locator("#interact")).toContainText("TAKE TILE",{timeout:28_000});

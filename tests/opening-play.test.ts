@@ -1,3 +1,4 @@
+import { roomAt } from "../src/data/world";
 import { expect, it } from "vitest";
 import { createChase, tickChase, type Cue } from "../src/game/chase";
 import { beginMaraSignal, tickMaraSignal } from "../src/game/mara-signal";
@@ -80,6 +81,31 @@ it.each([false,true])("light tag commits to a point and allows movement to dodge
   expect(cues).toContain("light-tag-release");
   expect(state.hp).toBe(hp-(dodge?0:8));
   expect(chase.lightTagCooldown).toBe(12);
+});
+
+it("Koga naturally enters Network Operations while Reception remains a refuge", () => {
+  const chase = createChase(0);
+  const state = {...fresh("survival"),stage:1};
+  const guard = chase.enemies[0];
+  const roomsVisited = new Set<string>();
+  const hp = state.hp;
+  for (let time=0;time<28*60;time++) {
+    tickChase(chase,state,1/60,false);
+    roomsVisited.add(roomAt(guard.x,guard.z)?.id ?? "corridor");
+  }
+  expect(roomsVisited).toContain("noc");
+  expect(state.hp).toBe(hp);
+  expect(chase.pursuing).toBe(false);
+});
+
+it("the Collector announces a tag from the full lamp range after acquiring the player", () => {
+  const chase = createChase(0);
+  const state = {...fresh("survival"),stage:1,x:48,z:11};
+  const collector = chase.enemies.find(e=>e.spec.id==="thief")!;
+  for (const enemy of chase.enemies) enemy.active = enemy === collector;
+  Object.assign(collector,{x:42,z:11,mode:"pursuit",reaction:.3});
+  tickChase(chase,state,.02,false);
+  expect(collector.lightTag?.aim).toEqual({x:48,z:11});
 });
 
 it("cover blocks a committed light tag", () => {
