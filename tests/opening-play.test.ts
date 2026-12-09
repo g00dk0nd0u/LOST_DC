@@ -50,3 +50,18 @@ it.each([false,true])("light tag commits to a point and allows movement to dodge
   expect(state.hp).toBe(hp-(dodge?0:8));
   expect(chase.lightTagCooldown).toBe(12);
 });
+
+it("cover blocks a committed light tag", () => {
+  const chase = createChase(0);
+  const state = {...fresh("survival"),stage:1,x:46,z:11};
+  const collector = chase.enemies.find(e=>e.spec.id==="thief")!;
+  for (const enemy of chase.enemies) enemy.active = enemy === collector;
+  Object.assign(collector,{x:42,z:11,mode:"pursuit",reaction:0});
+  tickChase(chase,state,.02,false);
+  expect(collector.lightTag).toBeDefined();
+  // This represents an intervening solid at the point of release.
+  chase.obstacles = [{x:44,z:10,w:.25,d:2}];
+  const hp = state.hp;
+  tickChase(chase,state,1.21,false);
+  expect(state.hp).toBe(hp);
+});

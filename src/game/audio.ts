@@ -158,6 +158,27 @@ export class Audio {
     voice.source.playbackRate.value = pitch;
     voice.source.start(0, offset, duration);
   }
+  openingCue(kind: "wind-up" | "tag-pulse" | "rack-powered") {
+    if (!this.context || !this.effects || this.muted || !this.running) return;
+    const notes = kind === "wind-up" ? [155,118] :
+      kind === "tag-pulse" ? [540,270] : [294,392,587];
+    for (const [index, pitch] of notes.entries()) {
+      const start = this.context.currentTime + index * .095;
+      const oscillator = this.context.createOscillator();
+      const envelope = this.context.createGain();
+      oscillator.type = kind === "wind-up" ? "triangle" : "sine";
+      oscillator.frequency.setValueAtTime(pitch,start);
+      oscillator.frequency.exponentialRampToValueAtTime(pitch*(kind === "rack-powered" ? 1.01 : .82),start+.13);
+      envelope.gain.setValueAtTime(.001,start);
+      envelope.gain.exponentialRampToValueAtTime(.046,start+.018);
+      envelope.gain.exponentialRampToValueAtTime(.001,start+.15);
+      oscillator.connect(envelope).connect(this.effects);
+      oscillator.start(start);
+      oscillator.stop(start+.16);
+      oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
+    }
+  }
+
   signal(step: number, array: boolean) {
     this.effect(array ? "pulse" : "handheld", 1 + (step - 1) * .085);
   }

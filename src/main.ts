@@ -2244,7 +2244,7 @@ function step(dt: number) {
     if (rack && obstacle && blocked(next.x,next.z,.24,[obstacle]) &&
         !blocked(next.x,next.z,.24) && !path.length &&
         pushSpareRack(rack,state,delta,chase.obstacles) && rackDocked(rack)) {
-      audio.effect("link",1,.75);
+      audio.openingCue("rack-powered");
       notify(localized("The rack clicked into place. Check the lit cabinet.", "ラックが接続されました。点灯した棚を調べてください。"));
     }
     move(state,delta.x,delta.z, rack ? [...chase.obstacles,spareRackRect(rack)] : chase.obstacles);
@@ -2279,10 +2279,10 @@ function step(dt: number) {
   if (!state.campaign.finished)
     tickChase(chase, state, dt, motion.running, (cue) => {
       if (cue === "light-tag-ready") {
-        audio.effect("handheld", .76, .32);
+        audio.openingCue("wind-up");
         rpgEvent(localized("The Collector is lining up a tag. Move or take cover!", "回収屋が狙っている。動くか、物陰へ！"), "talk");
       } else if (cue === "light-tag-release") {
-        audio.effect("pulse", 1.22, .29);
+        audio.openingCue("tag-pulse");
       } else if (cue === "arrival") {
         audio.effect("notice", .72);
         rpgEvent(localized("Footsteps outside. Someone else is coming in.", "外で足音。また誰かが入ってくる。"), "talk");
