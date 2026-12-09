@@ -113,8 +113,9 @@ app.innerHTML = `<main class="game-shell">
     <button id="place-gadget" hidden><span></span><small>PLACE</small></button>
     <div class="controls">
       <div class="action-controls">
+        <button id="sprint" aria-label="Hold to sprint">»<small>RUN</small></button>
         <button id="interact"><span>✦</span><small id="interact-label">LOOK</small></button>
-        <div class="minor-controls"><button id="sprint" aria-label="Hold to sprint">»<small>RUN</small></button><button id="night" aria-label="Toggle night vision" aria-pressed="false">◉<small>VISION</small></button></div>
+        <div class="minor-controls"><button id="night" aria-label="Toggle night vision" aria-pressed="false">◉<small>VISION</small></button></div>
       </div>
       <div id="stick" role="application" aria-label="Movement joystick. Drag to walk."><div class="stick-cross"></div><div id="thumb"></div></div>
     </div><div id="toast" role="status"></div>
