@@ -148,13 +148,13 @@ export class Audio {
     voice.source.stop(this.context!.currentTime + time * 5);
   }
 
-  effect(name: keyof typeof effects, pitch = 1) {
+  effect(name: keyof typeof effects, pitch = 1, level = 1) {
     if (this.muted || !this.running || !this.effects || !this.effectsBuffer) return;
     const [offset, duration] = effects[name];
     // Keep frequent player footsteps behind alerts and the soundscape.
     const gain = name === "walk" ? .22 : name === "run" ? .30 :
       name === "wet-step" ? .20 : .65;
-    const voice = this.voice(this.effectsBuffer, this.effects, gain, false);
+    const voice = this.voice(this.effectsBuffer, this.effects, gain * level, false);
     voice.source.playbackRate.value = pitch;
     voice.source.start(0, offset, duration);
   }

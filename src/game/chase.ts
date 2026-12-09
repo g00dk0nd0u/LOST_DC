@@ -1,3 +1,4 @@
+import type { MaraSignal } from "./mara-signal";
 import { expansionAt, expansionRoomAt, type CampusFloor } from "../data/expansion";
 import { interiorAt } from "../data/interiors";
 import { districtAt, local, restPoint, type District } from "../data/region";
@@ -26,6 +27,7 @@ export const cast = [
     route: [
       [13, 11],
       [20, 11],
+      [15, 7.2],
       [11, 11],
     ],
     range: 5.4,
@@ -153,6 +155,7 @@ export type Enemy = Point & {
   patrolStyle?: PatrolStyle;
   surprised: number;
   distracted: number;
+  lightTag?: { aim: Point; remaining: number };
 };
 type RallyCall = {
   origin: Point;
@@ -194,8 +197,13 @@ export type Chase = {
   arrivalAge: number;
   rally: RallyAlarm | null;
   rallyCooldown: number;
+  lightTagCooldown?: number;
+  spareRack?: Point;
+  maraSignal?: MaraSignal;
+  maraSignalUsed?: boolean;
 };
 export type Cue =
+  | "light-tag-ready" | "light-tag-release"
   | "wet-step"
   | "notice"
   | "discover"
@@ -647,6 +655,38 @@ function hearBackup(c: Chase, e: Enemy, key: string, canWake: boolean, cue: (kin
   });
 }
 
+// The collector commits to a spot before releasing a fictional light-tag
+// pulse. It never tracks a dodging player during the wind-up.
+function collectorTag(e: Enemy, c: Chase, s: State, dt: number, safe: boolean,
+  cue: (kind: Cue) => void) {
+  if (e.lightTag) {
+    const shot = e.lightTag;
+    brake(e, dt);
+    aim(e, Math.atan2(shot.aim.x-e.x,shot.aim.z-e.z),dt);
+    shot.remaining -= dt;
+    if (shot.remaining > 0) return true;
+    delete e.lightTag;
+    c.lightTagCooldown = 12;
+    e.reaction = 1.35;
+    cue("light-tag-release");
+    if (!safe && c.cooldown <= 0 && gap(s,shot.aim) < .72 &&
+        clearLine(e,s,c.obstacles)) {
+      s.hp = Math.max(0,s.hp-8);
+      c.cooldown = difficulty[s.difficulty].tagGrace;
+    }
+    return true;
+  }
+  const distance = gap(e,s);
+  if (e.mode !== "pursuit" || safe || e.reaction > 0 ||
+      (c.lightTagCooldown ?? 0) > 0 || distance < 2.6 || distance > 5.5 ||
+      roomAt(e.x,e.z)?.id !== "hall" || roomAt(s.x,s.z)?.id !== "hall" ||
+      !clearLine(e,s,c.obstacles)) return false;
+  e.lightTag = {aim:{x:s.x,z:s.z},remaining:1.2};
+  e.pace = 0;
+  cue("light-tag-ready");
+  return true;
+}
+
 export function tickChase(
   c: Chase,
   s: State,
@@ -655,6 +695,7 @@ export function tickChase(
   cue: (kind: Cue) => void = () => {},
 ) {
   const cfg = difficulty[s.difficulty];
+  c.lightTagCooldown = Math.max(0,(c.lightTagCooldown ?? 0)-dt);
   c.shield = Math.max(0, c.shield - dt);
   c.cooldown = Math.max(0, c.cooldown - dt);
   c.escaped = Math.max(0, c.escaped - dt);
@@ -715,6 +756,8 @@ export function tickChase(
       continue;
     }
 
+    if (mainGround && s.difficulty === "survival" && e.wave === undefined &&
+        e.spec.id === "thief" && collectorTag(e,c,s,dt,safe,cue)) continue;
     const dog = e.spec.id === "dog";
     const sees =
       !safe &&

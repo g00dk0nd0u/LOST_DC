@@ -26,6 +26,9 @@ export const soundtrack = {
   "room-mmr": "Without an Answer",
   "room-power": "Current Beneath the Floor",
   "room-hall": "The Quiet Rack",
+  "room-hall-b": "The Quiet Rack (Service Rounds)",
+  "room-hall-c": "The Quiet Rack (Cooling Air)",
+  "room-freight": "Yesterday’s Coffee (Delivery Shift)",
 } as const;
 
 export type Track = keyof typeof soundtrack;
@@ -46,7 +49,7 @@ const roomTracks: Readonly<Record<string, Track>> = {
   receiving: "workroom",
   unpack: "room-crew",
   staging: "workroom",
-  freight: "room-crew",
+  freight: "room-freight",
   workshop: "workroom",
   client: "room-reception",
   training: "room-lounge",
@@ -54,6 +57,7 @@ const roomTracks: Readonly<Record<string, Track>> = {
 
 export function roomMusic(roomId: string | undefined): Track | undefined {
   if (!roomId) return undefined;
+  if (roomId === "hall-b" || roomId === "hall-c") return `room-${roomId}`;
   if (/^hall(?:-[b-d])?$/.test(roomId)) return "room-hall";
   if (/^[EUM]-[A-D]$/.test(roomId)) return "room-power";
   return roomTracks[roomId];
