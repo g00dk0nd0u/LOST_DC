@@ -246,7 +246,7 @@ let campaignMusic = false;
 let onTitle = false;
 let finishedIntro = resumed;
 let hasSave = resumed;
-let newGameDifficulty = setting("lost-dc.new-game-difficulty", state.difficulty) === "survival"
+let newGameDifficulty = setting("lost-dc.new-game-difficulty", "survival") === "survival"
   ? "survival" as const : "story" as const;
 let titleTrack: Track = "title";
 let filmPlayer: Opening | undefined;
@@ -2082,7 +2082,10 @@ function step(dt: number) {
   advance(state, dt, moved > 0.001, sprint);
   if (!state.campaign.finished)
     tickChase(chase, state, dt, motion.running, (cue) => {
-      audio.effect(cue);
+      if (cue === "arrival") {
+        audio.effect("notice", .72);
+        rpgEvent(localized("Footsteps outside. Someone else is coming in.", "外で足音。また誰かが入ってくる。"), "talk");
+      } else audio.effect(cue);
       if (cue === "escape")
         rpgEvent(activeMembers().length ? localized("Everybody made it.", "みんな、逃げ切った。") :
           localized("That was close.", "危なかった。"), "relief");
