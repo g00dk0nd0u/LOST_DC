@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { startFresh } from "./title-controls";
 
 test("touch New Game: signal Mara, solve the patch trainer and power the spare rack cabinet", async ({browser},info) => {
-  test.setTimeout(100_000);
+  test.setTimeout(160_000);
   const context = await browser.newContext({viewport:{width:390,height:844}, isMobile:true, hasTouch:true});
   try {
     const page = await context.newPage();

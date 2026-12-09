@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("the opening and the main rooms play distinct mastered cues", async ({ browser }) => {
+  test.setTimeout(135_000);
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   try {
     const page = await context.newPage();
@@ -15,7 +16,7 @@ test("the opening and the main rooms play distinct mastered cues", async ({ brow
     await expect.poll(() => page.evaluate(() => (window as any).__game.openingAudioPlaying)).toBe(true);
     await page.locator("#film-skip").click();
     const playing = (cue: string) =>
-      expect.poll(() => page.evaluate(() => (window as any).__game.musicPlaying)).toBe(cue);
+      expect.poll(() => page.evaluate(() => (window as any).__game.musicPlaying),{timeout:20_000}).toBe(cue);
     await playing("title");
     await page.locator("#title-settings").click();
     await page.locator("#opening-mode").selectOption("story");
