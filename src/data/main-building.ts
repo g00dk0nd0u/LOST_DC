@@ -49,7 +49,20 @@ export const technicalRooms = [
   ...plantGroups.flatMap(g=>[g.vestibule,...g.systems.map(s=>s.room)]),
 ];
 const prop = (kind:string,x:number,z:number,w:number,d:number):Prop=>({kind,x,z,w,d});
+
+// Locked transit stacks in recessed strips along the fictional opening routes.
+// Their footprints are also the actual movement and sight blockers. Keep the
+// centre lanes and the approaches to staff doors and the dock shutter clear.
+export const openingCover: Prop[] = [
+  { ...prop("transit-cover", -7.4, 8.35, 2.05, 1.35), color: "#83655b" }, // west yard
+  { ...prop("transit-cover", 7.25, 9.24, 1.55, .82), color: "#647a73" }, // after Reception
+  { ...prop("transit-cover", 11, 12.02, 1.65, .84), color: "#83655b" }, // before Crew Dispatch
+  { ...prop("transit-cover", 21.4, 9.24, 1.55, .82), color: "#627381" }, // toward Hall A
+  { ...prop("transit-cover", 45.9, -27, 2.5, 1.5), color: "#83655b" }, // delivery apron
+];
+
 export const technicalProps: Prop[] = [
+  ...openingCover,
   ...hallModules.flatMap(h=>[4,9,15,21].flatMap(offset=>
     [37,46].map(x=>prop("rack-row",x,h.z+offset,7.2,1.6)))),
   ...plantGroups.flatMap(group=>group.systems.flatMap(({room:r,kind})=>

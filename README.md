@@ -15,21 +15,21 @@
 ## はじめかた
 
 1. **EN / JP** で表示と言語を切り替えられます。音声の有無を選んでオープニングを見るか、スキップしてタイトルの **はじめから（New Game）** を選びます。
-2. 受付（Reception）にいる **Mara** に近づき、右下の星ボタン **TALK** で話しかけます。
+2. 受付（Reception）にいる **Mara** に近づき、左下の星ボタン **TALK** で話しかけます。
 3. 画面左上か **日誌（Journal）** で目的を確認します。データホールで中継タイルを拾い、補助電源室のイマンに届けましょう。
 
 ## 操作
 
 | 操作 | スマートフォン | PC |
 | --- | --- | --- |
-| 移動 | 左スティックをドラッグ、または床をタップ | WASD・矢印キー、または床をクリック |
-| 会話・調べる | 右下の星ボタン | E |
-| 走る | **HOLD TO RUN** を押しながら移動 | Shiftを押しながら移動 |
-| 暗視 | **NIGHT VISION** | N |
+| 移動 | 右スティックをドラッグ、または床をタップ | WASD・矢印キー、または床をクリック |
+| 会話・調べる | 左下の星ボタン | E |
+| 走る | 左側の **RUN** を押しながら移動 | Shiftを押しながら移動 |
+| 暗視 | 左側の **VISION** | N |
 | 一時停止 | 右上の一時停止ボタン | Esc |
 | ズーム | ピンチ | マウスホイール |
 
-**Map** で行き先の部屋を選ぶと、通れる経路を自動で歩きます。廊下では懐中電灯の向きに注意。見つかったら角やラックの陰で視界を切りましょう。人間の追跡者より、あなたの徒歩の方が速く設定されています。受付と休憩室ではひと息つけます。暗視の電池が切れたら休憩室の充電台へ。ムギにせんべいをあげると、しばらくおやつに夢中になります。
+**Map** で行き先の部屋を選ぶと、通れる経路を自動で歩きます。廊下では懐中電灯の向きに注意。見つかったら、角やラック、搬送ケースの陰で視界を切りましょう。ケースは受付からホールAへの通路、西側の屋外、搬入口にあります。遮蔽物の裏でも、敵は最後に見た場所を探しに来ます。人間の追跡者より、あなたの徒歩の方が速く設定されています。受付と休憩室ではひと息つけます。暗視の電池が切れたら休憩室の充電台へ。ムギにせんべいをあげると、しばらくおやつに夢中になります。
 
 **地図（Map）** では屋外と1〜3階を見られます。西側の出入口から守衛室や発電機棟へ。階段の踊り場では星ボタンで階を移れます。
 
@@ -41,12 +41,20 @@
 
 ## Quick start in English
 
-Play a seven-chapter narrative RPG set in a fictional data center in Kyushu during a blackout. Use **EN / JP** to change the interface and dialogue language. Watch or skip the opening, choose **New Game**, then talk to **Mara** in Reception. Drag the left stick or tap the floor to move, tap the star to talk, and check **Journal** for your next objective. On a keyboard, use WASD or the arrow keys to move and E to interact. Progress saves in your browser.
+Play a seven-chapter narrative RPG set in a fictional data center in Kyushu during a blackout. Use **EN / JP** to change the interface and dialogue language. Watch or skip the opening, choose **New Game**, then talk to **Mara** in Reception. Drag the right stick or tap the floor to move, tap the star on the left to talk, and check **Journal** for your next objective. On a keyboard, use WASD or the arrow keys to move and E to interact. Progress saves in your browser.
 
 ### Opening Survival mode
 
 New players start in Survival by default; **Settings → Difficulty for new games**
 still offers Story. Continuing a save keeps its saved difficulty. Day 1 Survival
-adds four staggered arrivals from the yard and delivery apron while on the main
-ground floor. They enter on foot and then patrol inside. Reception and the existing
-hiding and recovery spots remain safe; Story's opening has no extra arrivals.
+adds 12 staggered arrivals, alternating between the yard and delivery apron
+while on the main ground floor. The first starts after about 2.5 seconds of play,
+and the last starts after about 74 seconds. They enter on foot and patrol inside.
+Two carry narrower beams with 1.6× their usual range. Two others pause, swing
+their lights, and sometimes double back instead of walking straight on.
+Walls have a fixed cutaway height, without changing collision or sight.
+Five tall transit cases break line of sight along the early passage and both
+outdoor approaches; they are cover, not safe rooms. Reception and the existing
+recovery spots remain safe. In Survival, when an enemy spots you, nearby
+enemies converge on the call and can relay it. They don't learn where you move
+after breaking sight. Story's opening has no extra arrivals.

@@ -2,10 +2,11 @@ import { expansionAt } from "../data/expansion";
 import { interiorAt } from "../data/interiors";
 import { byDistrict } from "../data/region";
 import { districtAt } from "../data/region";
-import { areaAt } from "../data/campus";
+import { areaAt, withinCampus } from "../data/campus";
+import { openingCover } from "../data/main-building";
 import { facility } from "./facility";
 import { newCampaign, validCampaign, type Campaign } from "./campaign";
-import { blocked, radius, type Point, type Rect } from "../data/world";
+import { blocked, contains, radius, roomAt, solids, type Point, type Rect } from "../data/world";
 import { difficulty, SIM, type Difficulty } from "./tuning";
 import { validCompanion, type CompanionId } from "../data/companions";
 import { storyParty } from "./party";
@@ -180,6 +181,31 @@ const SAVE = "last-shift.save.v4";
 const CAMPAIGN_SAVE = "last-shift.save.v3";
 const PREVIOUS_SAVE = "last-shift.save.v2";
 const LEGACY_SAVE = "last-shift.save.v1";
+const openingCoverSet = new Set<Rect>(openingCover);
+
+function openingCoverEscape({ x, z }: Point): Point | undefined {
+  const cover = openingCover.find(p => contains(p, x, z, radius));
+  if (!cover || !withinCampus(x - radius, z - radius) ||
+      !withinCampus(x - radius, z + radius) ||
+      !withinCampus(x + radius, z - radius) ||
+      !withinCampus(x + radius, z + radius) ||
+      solids.some(p => !openingCoverSet.has(p) && contains(p, x, z, radius))) return;
+  // Project the old position onto each padded face. The near-wall face of a
+  // case may be inside the wall; in that case choose the next closest exit.
+  const clearance = radius + .01;
+  const area = areaAt(x, z);
+  const room = roomAt(x, z)?.id;
+  return [
+    { x: cover.x - clearance, z },
+    { x: cover.x + cover.w + clearance, z },
+    { x, z: cover.z - clearance },
+    { x, z: cover.z + cover.d + clearance },
+  ]
+    .filter(p => !blocked(p.x, p.z) && areaAt(p.x, p.z) === area &&
+      roomAt(p.x, p.z)?.id === room)
+    .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+}
+
 export function save(s: State) {
   try {
     localStorage.setItem(SAVE, JSON.stringify(s));
@@ -203,6 +229,10 @@ export function decode(raw: string): State | null {
         : parsed.version === 2
           ? { ...parsed, version: 4, campaign: newCampaign() }
           : { ...parsed, version: 4 };
+    // Existing saves can have a valid position where a transit case was added.
+    // Nudge only that position to clear floor and retain the rest of the save.
+    const clear = openingCoverEscape(s);
+    if (clear) [s.x, s.z] = [clear.x, clear.z];
     // An earlier draft had a side doorway at the receiving dock. Restore any
     // save caught inside the replacement wall to the adjacent receiving bay.
     if (parsed.mainFloorRevision === 2 && Math.abs(s.x-30) < .5 &&
