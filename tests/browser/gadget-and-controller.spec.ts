@@ -68,7 +68,13 @@ test("standard gamepad can move, run, interact, open the pack and disconnect saf
     await page.getByText("Back to the facility", { exact: true }).click();
     await page.evaluate(() => { (window as any).__testPad.axes[0] = .85; });
     await expect.poll(() => page.evaluate(() => (window as any).__game.inputs.motion.speed)).toBeGreaterThan(0);
-    await set(5, true);
+    // Reverse along the aisle just traversed so this assertion does not
+    // depend on how many frames elapsed before the walk poll resolved.
+    await page.evaluate(() => {
+      const pad = (window as any).__testPad;
+      pad.axes[0] = -.85;
+      pad.buttons[5] = { pressed:true, value:1, touched:true };
+    });
     await expect.poll(() => page.evaluate(() => (window as any).__game.inputs.motion.running)).toBe(true);
     await page.evaluate(() => { const pad = (window as any).__testPad; pad.axes[0] = 0; pad.connected = false; });
     await expect.poll(() => page.evaluate(() => (window as any).__game.inputs.motion.speed)).toBe(0);

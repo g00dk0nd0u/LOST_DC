@@ -78,6 +78,10 @@ export function machineryLevel(power: Facility, room?: string) {
   if (room === "generator") return power.source === "generator" ? 0.055 : 0;
   if (room === "mechanical")
     return power.source === "external" ? 0.077 : power.cooling ? 0.03 : 0;
+  if (room === "hall-b" || room === "hall-c" || room === "hall-d")
+    return power.it ? (room === "hall-c" ? .037 : .028) : 0;
+  if (room && /^M-[A-D]$/.test(room)) return power.cooling ? .034 : 0;
+  if (room && /^[EU]-[A-D]$/.test(room)) return power.source === "reserve" ? .012 : .022;
   if (room === "hall")
     return power.it ? (power.source === "external" ? 0.077 : 0.046) : 0;
   if (room === "electrical" || room === "battery")

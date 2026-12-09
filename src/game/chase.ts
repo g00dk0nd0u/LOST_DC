@@ -728,6 +728,7 @@ export function tickChase(
     const allied = e.wave === undefined && (isFriendly(s, e.spec.id) ||
       Boolean(district && e.spec.id === "punk" && s.campaign.flags.includes("passenger-list")));
     if (allied || (district && e.spec.id !== district.patrol)) {
+      delete e.lightTag;
       e.active = false;
       e.mode = allied ? "friendly" : "neutral";
       continue;
@@ -756,6 +757,10 @@ export function tickChase(
     e.surprised = Math.max(0, e.surprised - dt);
     e.reaction = Math.max(0, e.reaction - dt);
     if (e.distracted > 0) {
+      if (e.lightTag) {
+        delete e.lightTag;
+        c.lightTagCooldown = 12;
+      }
       e.distracted -= dt;
       continue;
     }
