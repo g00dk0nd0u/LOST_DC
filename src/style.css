@@ -326,6 +326,7 @@ meter::-webkit-meter-bar {
   gap: 8px;
 }
 .minor-controls button,
+#sprint,
 #interact {
   display: flex;
   flex-direction: column;
@@ -343,6 +344,7 @@ meter::-webkit-meter-bar {
   font-size: 24px;
 }
 .minor-controls small,
+#sprint small,
 #interact small {
   font: bold 8px/1.13 monospace;
   letter-spacing: 0.025em;
@@ -351,7 +353,14 @@ meter::-webkit-meter-bar {
   background: #3e6c58;
   border-color: #a0c7a2;
 }
-.minor-controls .held {
+#sprint {
+  min-width: 70px;
+  height: 70px;
+  background: #58485f;
+  border-color: #e5b68d;
+}
+#sprint small { font-size: 12px; }
+#sprint.held {
   background: #8a615f;
   border-color: #f6c18a;
 }
@@ -773,10 +782,11 @@ summary {
     height: 100px;
   }
   .action-controls {
-    gap: 7px;
-  }
-  .minor-controls {
     gap: 6px;
+  }
+  #sprint {
+    min-width: 66px;
+    height: 68px;
   }
   #interact {
     min-width: 67px;
@@ -806,6 +816,14 @@ summary {
     padding: 13px 14px;
   }
 }
+@media (max-width: 360px) {
+  .game-shell { grid-template-columns: minmax(0, 1fr); }
+  #world { min-width: 0; }
+  .action-controls { gap: 5px; }
+  #sprint { min-width: 61px; }
+  #interact { width: 67px; }
+  #stick { width: 94px; height: 94px; }
+}
 @media (max-height: 500px) and (min-width: 601px) {
   .game-shell {
     grid-template-rows: 44px minmax(0, 1fr) 43px;
@@ -833,6 +851,10 @@ summary {
   }
   .minor-controls button {
     height: 47px;
+  }
+  #sprint {
+    min-width: 70px;
+    height: 62px;
   }
   #interact {
     height: 54px;

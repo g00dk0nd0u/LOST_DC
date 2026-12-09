@@ -100,7 +100,8 @@
     min-height: 74px;
     height: auto;
   }
-  .minor-controls small, #interact small, html[lang="ja"] #interact small {
+  #sprint { min-width: clamp(88px, 7vw, 110px); height: 83px; }
+  .minor-controls small, #sprint small, #interact small, html[lang="ja"] #interact small {
     font-size: var(--desktop-label);
     overflow-wrap: anywhere;
   }
@@ -167,6 +168,7 @@
   .menu-button { height: 43px; }
   #stick { width: 90px; height: 90px; }
   .minor-controls button { height: 54px; }
+  #sprint { height: 69px; }
   #interact { min-height: 60px; }
   #rpg-event, #toast { bottom: 111px; }
   #rpg-event.show ~ #toast { bottom: 176px; }
