@@ -500,6 +500,10 @@ function patrol(e: Enemy, dt: number, obstacles: readonly Rect[], day: number) {
   const [x, z] = route[e.routeIndex % route.length];
   if (gap(e, { x, z }) < 0.24) {
     e.routeIndex++;
+    // Koga checks the operations room every other round. On the other
+    // round he stays in the corridor and remains visible at the junction.
+    if (route === cast[0].route && e.routeIndex % route.length === 2 &&
+        Math.floor(e.routeIndex / route.length) % 2 === 1) e.routeIndex++;
     if (e.wave !== undefined && e.routeIndex >= route.length) e.routeIndex = arrivalWaves[e.wave].loop;
     e.patrolStops++;
     e.repath = 0;

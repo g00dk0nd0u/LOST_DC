@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { startFresh } from "./title-controls";
 
-test("touch New Game: signal Mara and power the spare rack cabinet", async ({browser},info) => {
+test("touch New Game: signal Mara, solve the patch trainer and power the spare rack cabinet", async ({browser},info) => {
   test.setTimeout(100_000);
   const context = await browser.newContext({viewport:{width:390,height:844}, isMobile:true, hasTouch:true});
   try {
@@ -19,6 +19,18 @@ test("touch New Game: signal Mara and power the spare rack cabinet", async ({bro
     await interact.tap();
     await expect(page.getByText("Mara knocked at Reception. Go!",{exact:true})).toBeVisible();
     await page.screenshot({path:info.outputPath("mara-crossing.png")});
+    await page.locator("#map").tap();
+    await page.locator("#patch-route").tap();
+    await expect(interact).toContainText("PATCH TRAINER",{timeout:25_000});
+    await interact.tap();
+    const patch = (name: string) => page.getByRole("button",{name,exact:true});
+    await patch("Triangle").tap();
+    await expect(page.locator("#patch-progress")).toContainText("Try again");
+    await patch("Square").tap();
+    await patch("Circle").tap();
+    await patch("Triangle").tap();
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem("last-shift.save.v4")!).inventory))
+      .toContain("Pocket radio");
     await page.locator("#map").tap();
     await page.locator("#rack-route").tap();
     await expect(interact).toContainText("RESET SPARE RACK",{timeout:35_000});

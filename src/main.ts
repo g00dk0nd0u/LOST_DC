@@ -1136,6 +1136,39 @@ function paintGadgetMarkers() {
     node.style.top = y - top + "px";
   }
 }
+const signalTrainer = {x:26.45,z:6.6};
+function showSignalTrainer() {
+  const symbols = [
+    localized("Circle","丸"), localized("Triangle","三角"), localized("Square","四角"),
+  ];
+  const expected = [2,0,1];
+  let matched = 0;
+  panel(localized("Patch-panel trainer","パッチ盤の訓練台"),localized("Meet-Me Room","通信接続室"),
+    `<p>${localized("The shift card reads: square → circle → triangle. Tap the matching sockets.",
+      "引き継ぎカードには「四角 → 丸 → 三角」。同じ順にソケットを押してください。")}</p>
+    <p id="patch-progress" role="status">○ ○ ○</p>
+    <div class="menu-stack">${symbols.map((symbol,index)=>`<button data-patch="${index}">${symbol}</button>`).join("")}</div>`);
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-patch]").forEach(button=>{
+    button.onclick = () => {
+      if (Number(button.dataset.patch) !== expected[matched]) {
+        matched = 0;
+        $("#patch-progress").textContent = localized("Try again · ○ ○ ○","やり直し · ○ ○ ○");
+        return;
+      }
+      matched++;
+      $("#patch-progress").textContent = "● ".repeat(matched) + "○ ".repeat(3-matched);
+      audio.signal(matched,false);
+      if (matched !== expected.length) return;
+      state.campaign.flags.push("patch-trainer");
+      state.inventory.push(gadgetItems.radio.name);
+      persist();
+      close();
+      audio.openingCue("rack-powered");
+      notify(localized("The trainer drawer opened. Pocket radio acquired.", "訓練台の引き出しが開き、携帯ラジオを入手。"));
+    };
+  });
+}
+
 function action() {
   const expansion=expansionAt(state.x,state.z);
   if (expansion) return expansionAction(expansion);
@@ -1192,6 +1225,9 @@ function action() {
       label: chase.doors[door.id] ? "OPEN DOOR" : "SHUT DOOR",
       run: () => useDoor(door.id),
     };
+  if (state.stage >= 1 && !chase.contact && !state.campaign.flags.includes("patch-trainer") &&
+      roomAt(state.x,state.z)?.id === "mmr" && near(signalTrainer,1.42))
+    return {label:localized("PATCH TRAINER","パッチ盤の訓練"),run:showSignalTrainer};
   if (state.stage === 1 && !chase.contact && !chase.maraSignalUsed && !chase.doors["door-5-9"] &&
       near(signalSwitch,.9)) return {label:localized("SIGNAL MARA","マーラに合図"),run:()=>{
     chase.maraSignalUsed = true;
@@ -1544,6 +1580,8 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
      ${connected && area === "ground" && state.stage === 1 && !state.relay ? `<button id="relay-route">${localized("Walk to the relay aisle", "中継器の通路へ歩く")}</button>` : ""}
      ${connected && area === "ground" && state.stage === 1 && !chase.maraSignalUsed ?
        `<button id="mara-route">${localized("Walk to Mara’s signal point","マーラの合図地点へ歩く")}</button>` : ""}
+     ${connected && area === "ground" && state.stage >= 1 && !state.campaign.flags.includes("patch-trainer") ?
+       `<button id="patch-route">${localized("Walk to the patch trainer","パッチ盤の訓練台へ歩く")}</button>` : ""}
      ${connected && area === "ground" && state.stage >= 1 && !state.campaign.flags.includes("spare-rack-cabinet") ?
        `<button id="rack-route">${localized("Walk to Hall A’s spare rack","ホールAの予備ラックへ歩く")}</button>` : ""}
      ${!connected && access ? '<button id="stairs-route" class="primary">Walk to the stairs</button>' : ""}
@@ -1599,7 +1637,7 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   if(expandedMap) expandedMap.onclick=()=>expansionMap();
   const valley=modalRoot.querySelector<HTMLButtonElement>("#open-region");
   if(valley) valley.onclick=()=>showRegionalMap();
-  for (const [selector,target] of [["#mara-route",signalSwitch],["#rack-route",{x:42,z:11}]] as const) {
+  for (const [selector,target] of [["#mara-route",signalSwitch],["#patch-route",signalTrainer],["#rack-route",{x:42,z:11}]] as const) {
     const button = modalRoot.querySelector<HTMLButtonElement>(selector);
     if (button) button.onclick = () => {
       path = pathfind([state.x,state.z],[target.x,target.z],chase.obstacles);
