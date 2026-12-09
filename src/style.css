@@ -817,6 +817,8 @@ summary {
   }
 }
 @media (max-width: 360px) {
+  .game-shell { grid-template-columns: minmax(0, 1fr); }
+  #world { min-width: 0; }
   .action-controls { gap: 5px; }
   #sprint { min-width: 61px; }
   #interact { width: 67px; }
