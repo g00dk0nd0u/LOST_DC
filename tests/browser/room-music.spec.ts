@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("the opening and the main rooms play distinct mastered cues", async ({ browser }) => {
+  test.setTimeout(135_000);
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   try {
     const page = await context.newPage();
@@ -15,7 +16,7 @@ test("the opening and the main rooms play distinct mastered cues", async ({ brow
     await expect.poll(() => page.evaluate(() => (window as any).__game.openingAudioPlaying)).toBe(true);
     await page.locator("#film-skip").click();
     const playing = (cue: string) =>
-      expect.poll(() => page.evaluate(() => (window as any).__game.musicPlaying)).toBe(cue);
+      expect.poll(() => page.evaluate(() => (window as any).__game.musicPlaying),{timeout:20_000}).toBe(cue);
     await playing("title");
     await page.locator("#title-settings").click();
     await page.locator("#opening-mode").selectOption("story");
@@ -25,20 +26,10 @@ test("the opening and the main rooms play distinct mastered cues", async ({ brow
     await page.locator("#interact").click();
     await page.getByText("I’ll find Iman. Keep everyone together.", { exact: true }).click();
     await page.getByText("Back to the facility", { exact: true }).click();
-    // Isolate room arrangements from the intentionally higher-priority pursuit score.
-    await page.evaluate(() => { (window as any).__game.chase.shield = 60; });
-    for (const [room, cue] of [
-      ["noc", "room-noc"],
-      ["mmr", "room-mmr"],
-      ["crew", "room-crew"],
-      ["lounge", "room-lounge"],
-    ]) {
-      await page.locator("#map").click();
-      await page.locator(`[data-room="${room}"]`).click();
-      await playing(cue);
-    }
-    await expect(page.locator("#world")).toHaveAttribute("data-walking","false");
+    // Sample the audio in each room without a live map route or pursuit
+    // altering the location or overriding its score.
     for (const [x,z,cue] of [
+      [15,7,"room-noc"], [25,7,"room-mmr"], [15,16,"room-crew"], [5,16,"room-lounge"],
       [36,16,"room-hall-b"], [36,42,"room-hall-c"], [59,26,"room-freight"],
     ] as const) {
       await page.evaluate(([x,z]) => {

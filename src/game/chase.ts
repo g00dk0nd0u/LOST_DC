@@ -72,6 +72,7 @@ export const cast = [
       [35, 10],
       [32, 5],
       [39, 6],
+      [44, 10],
     ],
     range: 6.5,
     half: 0.55,
@@ -198,7 +199,7 @@ export type Chase = {
   rally: RallyAlarm | null;
   rallyCooldown: number;
   lightTagCooldown?: number;
-  spareRack?: Point;
+  spareRacks?: Point[];
   maraSignal?: MaraSignal;
   maraSignalUsed?: boolean;
 };
@@ -507,6 +508,10 @@ function patrol(e: Enemy, dt: number, obstacles: readonly Rect[], day: number) {
     // round he stays in the corridor and remains visible at the junction.
     if (route === cast[0].route && e.routeIndex % route.length === 2 &&
         Math.floor(e.routeIndex / route.length) % 2 === 1) e.routeIndex++;
+    // The Collector only checks the service side of the rack lane on
+    // alternate rounds, leaving a predictable window to swap sides.
+    if (route === cast[3].route && e.routeIndex % route.length === 4 &&
+        Math.floor(e.routeIndex / route.length) % 2 === 1) e.routeIndex++;
     if (e.wave !== undefined && e.routeIndex >= route.length) e.routeIndex = arrivalWaves[e.wave].loop;
     e.patrolStops++;
     e.repath = 0;
@@ -684,8 +689,8 @@ function collectorTag(e: Enemy, c: Chase, s: State, dt: number, safe: boolean,
     return true;
   }
   const distance = gap(e,s);
-  if (e.mode !== "pursuit" || safe || e.reaction > 0 ||
-      (c.lightTagCooldown ?? 0) > 0 || distance < 2.6 || distance > 5.5 ||
+  if (e.mode !== "pursuit" || safe ||
+      (c.lightTagCooldown ?? 0) > 0 || distance < 2.6 || distance > e.spec.range ||
       roomAt(e.x,e.z)?.id !== "hall" || roomAt(s.x,s.z)?.id !== "hall" ||
       !clearLine(e,s,c.obstacles)) return false;
   e.lightTag = {aim:{x:s.x,z:s.z},remaining:1.2};

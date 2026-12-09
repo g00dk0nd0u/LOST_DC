@@ -1,23 +1,55 @@
+import { roomAt } from "../src/data/world";
 import { expect, it } from "vitest";
 import { createChase, tickChase, type Cue } from "../src/game/chase";
 import { beginMaraSignal, tickMaraSignal } from "../src/game/mara-signal";
-import { rackHome, rackSocket, rackDocked, pushSpareRack } from "../src/game/spare-rack";
-import { fresh } from "../src/game/state";
+import { rackBays, rackDocked, pushSpareRack, rackPowerRestored, resetSpareRacks, spareRackRect } from "../src/game/spare-rack";
+import { pathfind } from "../src/game/navigation";
+import { decode, fresh } from "../src/game/state";
 
 it("pushes the spare rack only from behind, then locks it on its socket", () => {
-  const rack = {...rackHome};
-  expect(pushSpareRack(rack,{x:44,z:11},{x:.1,z:0},[])).toBe(false);
-  for (let i=0; i<30 && !rackDocked(rack); i++)
-    expect(pushSpareRack(rack,{x:rack.x-.6,z:11},{x:.1,z:0},[])).toBe(true);
-  expect(rack).toEqual(rackSocket);
-  expect(pushSpareRack(rack,{x:45,z:11},{x:.1,z:0},[])).toBe(false);
+  const bay = rackBays[0], rack = {...bay.home};
+  expect(pushSpareRack(rack,bay,{x:44,z:11},{x:.1,z:0},[])).toBe(false);
+  for (let i=0; i<30 && !rackDocked(rack,bay); i++)
+    expect(pushSpareRack(rack,bay,{x:rack.x-.6,z:11},{x:.1,z:0},[])).toBe(true);
+  expect(rack).toEqual(bay.socket);
+  expect(pushSpareRack(rack,bay,{x:45,z:11},{x:.1,z:0},[])).toBe(false);
 });
 
 it("blocks a rack push through another solid", () => {
-  const rack = {...rackHome};
-  expect(pushSpareRack(rack,{x:42.4,z:11},{x:.1,z:0},
+  const bay = rackBays[0], rack = {...bay.home};
+  expect(pushSpareRack(rack,bay,{x:42.4,z:11},{x:.1,z:0},
     [{x:43.5,z:10.5,w:.2,d:1}])).toBe(false);
-  expect(rack).toEqual(rackHome);
+  expect(rack).toEqual(bay.home);
+});
+
+it("requires both matching sockets and treats the old claimed cabinet as already powered", () => {
+  const racks = resetSpareRacks();
+  const bay = rackBays[1];
+  expect(rackDocked({...rackBays[0].socket},bay)).toBe(false);
+  for (let i=0; i<28 && !rackDocked(racks[1],bay); i++)
+    expect(pushSpareRack(racks[1],bay,{x:racks[1].x+.6,z:11},{x:-.1,z:0},[])).toBe(true);
+  expect(racks[1]).toEqual(bay.socket);
+  for (const flag of ["spare-rack-cabinet","spare-rack-powered"]) {
+    const legacy = fresh("survival");
+    legacy.stage = 1;
+    legacy.campaign.flags.push(flag);
+    const resumed = decode(JSON.stringify(legacy));
+    expect(resumed).not.toBeNull();
+    expect(rackPowerRestored(resumed!.campaign.flags)).toBe(true);
+    expect(resumed!.difficulty).toBe("survival");
+  }
+  expect(resetSpareRacks(true)).toEqual(rackBays.map(bay=>bay.socket));
+  expect(resetSpareRacks()).toEqual(rackBays.map(bay=>bay.home));
+});
+
+it("keeps a walking route around both racks to the east approach and the staff exit", () => {
+  for (const racks of [resetSpareRacks(),resetSpareRacks(true),[
+    {...rackBays[0].socket},{...rackBays[1].home},
+  ]]) {
+    const obstacles = racks.map(spareRackRect);
+    expect(pathfind([45.25,11],[53.7,11],obstacles).length).toBeGreaterThan(0);
+    expect(pathfind([53.7,11],[29,11],obstacles).length).toBeGreaterThan(0);
+  }
 });
 
 it("Mara walks to the reception threshold, redirects a nearby patrol and returns", () => {
@@ -49,6 +81,35 @@ it.each([false,true])("light tag commits to a point and allows movement to dodge
   expect(cues).toContain("light-tag-release");
   expect(state.hp).toBe(hp-(dodge?0:8));
   expect(chase.lightTagCooldown).toBe(12);
+});
+
+it("Koga naturally enters Network Operations while Reception remains a refuge", () => {
+  const chase = createChase(0);
+  const state = {...fresh("survival"),stage:1};
+  const guard = chase.enemies[0];
+  const collector = chase.enemies.find(e=>e.spec.id==="thief")!;
+  let eastInspection = false;
+  const roomsVisited = new Set<string>();
+  const hp = state.hp;
+  for (let time=0;time<44*60;time++) {
+    tickChase(chase,state,1/60,false);
+    roomsVisited.add(roomAt(guard.x,guard.z)?.id ?? "corridor");
+    eastInspection ||= collector.x>43 && roomAt(collector.x,collector.z)?.id==="hall";
+  }
+  expect(roomsVisited).toContain("noc");
+  expect(eastInspection).toBe(true);
+  expect(state.hp).toBe(hp);
+  expect(chase.pursuing).toBe(false);
+});
+
+it("the Collector announces a tag from the full lamp range after acquiring the player", () => {
+  const chase = createChase(0);
+  const state = {...fresh("survival"),stage:1,x:48,z:11};
+  const collector = chase.enemies.find(e=>e.spec.id==="thief")!;
+  for (const enemy of chase.enemies) enemy.active = enemy === collector;
+  Object.assign(collector,{x:42,z:11,mode:"pursuit",reaction:.3});
+  tickChase(chase,state,.02,false);
+  expect(collector.lightTag?.aim).toEqual({x:48,z:11});
 });
 
 it("cover blocks a committed light tag", () => {
