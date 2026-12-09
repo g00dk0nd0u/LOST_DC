@@ -1,4 +1,4 @@
-import type { MaraSignal } from "./mara-signal";
+import { patchTrainerPoint, type MaraSignal } from "./mara-signal";
 import { expansionAt, expansionRoomAt, type CampusFloor } from "../data/expansion";
 import { interiorAt } from "../data/interiors";
 import { districtAt, local, restPoint, type District } from "../data/region";
@@ -283,6 +283,9 @@ export function refuge(p: Point) {
   // These are authored recovery spaces. Other floors are not automatically safe.
   if (areaAt(p.x, p.z) === "memory") return true;
   const room = roomAt(p.x, p.z)?.id;
+  // The workstation is set back behind the patch racks. The traffic lane
+  // through the room remains exposed, but reaching the desk breaks pursuit.
+  if (room === "mmr" && gap(p,patchTrainerPoint)<1.18) return true;
   return room !== undefined && safeRooms.has(room);
 }
 const gap = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);

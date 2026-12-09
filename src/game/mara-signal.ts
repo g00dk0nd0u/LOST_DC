@@ -2,6 +2,7 @@ import { actors, clearLine, type Point } from "../data/world";
 import type { Chase } from "./chase";
 import { move } from "./state";
 
+export const patchTrainerPoint: Point = {x:26.45,z:6.6};
 export const signalSwitch: Point = {x:5,z:8.2};
 const station: Point = {x:5,z:10.7};
 

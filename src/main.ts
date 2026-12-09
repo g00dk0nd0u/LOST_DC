@@ -1,4 +1,4 @@
-import { beginMaraSignal, signalSwitch, tickMaraSignal } from "./game/mara-signal";
+import { beginMaraSignal, patchTrainerPoint, signalSwitch, tickMaraSignal } from "./game/mara-signal";
 import { rackHome, rackSocket, rackDocked, spareRackRect, pushSpareRack } from "./game/spare-rack";
 import { mainFloorMap } from "./main-floor-map";
 import { expansionAt, expansionRoomAt, expansionFloors, type CampusFloor, type CampusPortal } from "./data/expansion";
@@ -1136,7 +1136,6 @@ function paintGadgetMarkers() {
     node.style.top = y - top + "px";
   }
 }
-const signalTrainer = {x:26.45,z:6.6};
 function showSignalTrainer() {
   const symbols = [
     localized("Circle","丸"), localized("Triangle","三角"), localized("Square","四角"),
@@ -1226,7 +1225,7 @@ function action() {
       run: () => useDoor(door.id),
     };
   if (state.stage >= 1 && !chase.contact && !state.campaign.flags.includes("patch-trainer") &&
-      roomAt(state.x,state.z)?.id === "mmr" && near(signalTrainer,1.42))
+      roomAt(state.x,state.z)?.id === "mmr" && near(patchTrainerPoint,1.42))
     return {label:localized("PATCH TRAINER","パッチ盤の訓練"),run:showSignalTrainer};
   if (state.stage === 1 && !chase.contact && !chase.maraSignalUsed && !chase.doors["door-5-9"] &&
       near(signalSwitch,.9)) return {label:localized("SIGNAL MARA","マーラに合図"),run:()=>{
@@ -1637,7 +1636,7 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   if(expandedMap) expandedMap.onclick=()=>expansionMap();
   const valley=modalRoot.querySelector<HTMLButtonElement>("#open-region");
   if(valley) valley.onclick=()=>showRegionalMap();
-  for (const [selector,target] of [["#mara-route",signalSwitch],["#patch-route",signalTrainer],["#rack-route",{x:42,z:11}]] as const) {
+  for (const [selector,target] of [["#mara-route",signalSwitch],["#patch-route",patchTrainerPoint],["#rack-route",{x:42,z:11}]] as const) {
     const button = modalRoot.querySelector<HTMLButtonElement>(selector);
     if (button) button.onclick = () => {
       path = pathfind([state.x,state.z],[target.x,target.z],chase.obstacles);
