@@ -65,6 +65,17 @@ SCORE = {
 }
 
 
+# Re-orchestrate the opening material for adjacent technical rooms.
+ADJACENT = [
+    ("room-hall-b", "room-hall", 101, "relay", "plucked", "pad"),
+    ("room-hall-c", "room-hall", 94, "air", "bell", "keys"),
+    ("room-freight", "room-crew", 104, "shuffle", "mallet", "pad"),
+]
+for name, parent, tempo, groove, lead, comp in ADJACENT:
+    source = SCORE[parent]
+    SCORE[name] = RoomScore(tempo, groove, lead, comp, source.chords, source.motif)
+
+
 def midi(text):
     m = re.fullmatch(r"([A-G])([b#]?)(\d)", text)
     name, accidental, octave = m.groups()
@@ -288,8 +299,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dest", type=Path, default=Path(__file__).resolve().parents[2] / "public/audio")
     args = parser.parse_args()
+    quieter = {name for name, *_ in ADJACENT}
     for key, piece in SCORE.items():
-        encode(args.dest / "music" / (key + ".m4a"), make_loop(piece), -20.5, "60k")
+        encode(args.dest / "music" / (key + ".m4a"), make_loop(piece), -22 if key in quieter else -20.5, "60k")
     encode(args.dest / "opening-music.m4a", film_score(), -21.8, "56k")
 
 

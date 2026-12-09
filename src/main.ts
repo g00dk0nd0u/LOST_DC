@@ -1,3 +1,5 @@
+import { beginMaraSignal, patchTrainerPoint, signalSwitch, tickMaraSignal } from "./game/mara-signal";
+import { rackHome, rackSocket, rackDocked, spareRackRect, pushSpareRack } from "./game/spare-rack";
 import { mainFloorMap } from "./main-floor-map";
 import { expansionAt, expansionRoomAt, expansionFloors, type CampusFloor, type CampusPortal } from "./data/expansion";
 import { travelerArt } from "./data/travelers";
@@ -1134,6 +1136,38 @@ function paintGadgetMarkers() {
     node.style.top = y - top + "px";
   }
 }
+function showSignalTrainer() {
+  const symbols = [
+    localized("Circle","丸"), localized("Triangle","三角"), localized("Square","四角"),
+  ];
+  const expected = [2,0,1];
+  let matched = 0;
+  panel(localized("Patch-panel trainer","パッチ盤の訓練台"),localized("Meet-Me Room","通信接続室"),
+    `<p>${localized("The shift card reads: square → circle → triangle. Tap the matching sockets.",
+      "引き継ぎカードには「四角 → 丸 → 三角」。同じ順にソケットを押してください。")}</p>
+    <p id="patch-progress" role="status">○ ○ ○</p>
+    <div class="menu-stack">${symbols.map((symbol,index)=>`<button data-patch="${index}">${symbol}</button>`).join("")}</div>`);
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-patch]").forEach(button=>{
+    button.onclick = () => {
+      if (Number(button.dataset.patch) !== expected[matched]) {
+        matched = 0;
+        $("#patch-progress").textContent = localized("Try again · ○ ○ ○","やり直し · ○ ○ ○");
+        return;
+      }
+      matched++;
+      $("#patch-progress").textContent = "● ".repeat(matched) + "○ ".repeat(3-matched);
+      audio.signal(matched,false);
+      if (matched !== expected.length) return;
+      state.campaign.flags.push("patch-trainer");
+      state.inventory.push(gadgetItems.radio.name);
+      persist();
+      close();
+      audio.openingCue("rack-powered");
+      notify(localized("The trainer drawer opened. Pocket radio acquired.", "訓練台の引き出しが開き、携帯ラジオを入手。"));
+    };
+  });
+}
+
 function action() {
   const expansion=expansionAt(state.x,state.z);
   if (expansion) return expansionAction(expansion);
@@ -1190,6 +1224,34 @@ function action() {
       label: chase.doors[door.id] ? "OPEN DOOR" : "SHUT DOOR",
       run: () => useDoor(door.id),
     };
+  if (state.stage >= 1 && !chase.contact && !state.campaign.flags.includes("patch-trainer") &&
+      roomAt(state.x,state.z)?.id === "mmr" && near(patchTrainerPoint,1.42))
+    return {label:localized("PATCH TRAINER","パッチ盤の訓練"),run:showSignalTrainer};
+  if (state.stage === 1 && !chase.contact && !chase.maraSignalUsed && !chase.doors["door-5-9"] &&
+      near(signalSwitch,.9)) return {label:localized("SIGNAL MARA","マーラに合図"),run:()=>{
+    chase.maraSignalUsed = true;
+    chase.maraSignal = beginMaraSignal();
+    audio.effect("handheld",.9,.32);
+    notify(localized("Mara will draw their attention to this doorway. Take the far side of the corridor.",
+      "マーラがこの入口へ注意を引きます。通路の反対側へ。"));
+  }};
+  if (chase.spareRack && near(chase.spareRack,1.22) && !state.campaign.flags.includes("spare-rack-cabinet")) {
+    if (rackDocked(chase.spareRack)) return {label:localized("OPEN LIT CABINET","点灯した棚を開ける"),run:()=>{
+      state.campaign.flags.push("spare-rack-cabinet");
+      state.battery = 100;
+      audio.effect("link");
+      notify(localized("Service cabinet powered. Flashlight recharged.", "保守棚が通電。ライトを充電しました。"));
+      persist();
+    }};
+    return {label:localized("RESET SPARE RACK","予備ラックを戻す"),run:()=>{
+      if (near(rackHome,1.05)) {
+        notify(localized("Stand clear of the striped reset bay.", "縞模様の初期位置から離れてください。"));
+        return;
+      }
+      chase.spareRack = {...rackHome};
+      notify(localized("Push the striped rack onto the lit floor socket.", "縞模様のラックを床の接続位置へ押してください。"));
+    }};
+  }
   if (state.stage === 1 && !state.relay && near(SIM.relay, 1.65))
     return {
       label: "TAKE TILE",
@@ -1515,6 +1577,12 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
        <br>${localized("Bay 2 open (green) · Bays 1 & 3 offline (red)", "中央の2番口は開放（緑）・1番口と3番口は停電閉鎖（赤）")}</div>` : ""}
      <div class="map-grid">${roomGrid}</div>
      ${connected && area === "ground" && state.stage === 1 && !state.relay ? `<button id="relay-route">${localized("Walk to the relay aisle", "中継器の通路へ歩く")}</button>` : ""}
+     ${connected && area === "ground" && state.stage === 1 && !chase.maraSignalUsed ?
+       `<button id="mara-route">${localized("Walk to Mara’s signal point","マーラの合図地点へ歩く")}</button>` : ""}
+     ${connected && area === "ground" && state.stage >= 1 && !state.campaign.flags.includes("patch-trainer") ?
+       `<button id="patch-route">${localized("Walk to the patch trainer","パッチ盤の訓練台へ歩く")}</button>` : ""}
+     ${connected && area === "ground" && state.stage >= 1 && !state.campaign.flags.includes("spare-rack-cabinet") ?
+       `<button id="rack-route">${localized("Walk to Hall A’s spare rack","ホールAの予備ラックへ歩く")}</button>` : ""}
      ${!connected && access ? '<button id="stairs-route" class="primary">Walk to the stairs</button>' : ""}
 `,
   );
@@ -1568,6 +1636,15 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   if(expandedMap) expandedMap.onclick=()=>expansionMap();
   const valley=modalRoot.querySelector<HTMLButtonElement>("#open-region");
   if(valley) valley.onclick=()=>showRegionalMap();
+  for (const [selector,target] of [["#mara-route",signalSwitch],["#patch-route",patchTrainerPoint],["#rack-route",{x:42,z:11}]] as const) {
+    const button = modalRoot.querySelector<HTMLButtonElement>(selector);
+    if (button) button.onclick = () => {
+      path = pathfind([state.x,state.z],[target.x,target.z],chase.obstacles);
+      close();
+      if (selector === "#rack-route") notify(localized("Push the striped rack east onto the green socket.",
+        "縞模様のラックを東の緑の接続位置へ押してください。"));
+    };
+  }
   const relay = modalRoot.querySelector<HTMLButtonElement>("#relay-route");
   if (relay)
     relay.onclick = () => {
@@ -2186,6 +2263,11 @@ function step(dt: number) {
       dz /= distance;
     }
   }
+  if (state.stage > 0 && !chase.spareRack && state.x >= 30 && state.x < 56 &&
+      state.z >= -13 && state.z < 13) {
+    const start = state.campaign.flags.includes("spare-rack-cabinet") ? rackSocket : rackHome;
+    if (!near(start,1)) chase.spareRack = {...start};
+  }
   const before = { x: state.x, z: state.z },
     len = Math.hypot(dx, dz);
   if (state.stamina <= 0.1) winded = true;
@@ -2193,12 +2275,17 @@ function step(dt: number) {
   const sprint = (sprinting || keys.has("shift") || (gamepadFrame?.run ?? false)) && !winded;
   if (len > 0.05) {
     const speed = Math.min(distance, (sprint ? SIM.run : SIM.walk) * dt);
-    move(
-      state,
-      (dx / Math.max(1, len)) * speed,
-      (dz / Math.max(1, len)) * speed,
-      chase.obstacles,
-    );
+    const delta = {x:(dx/Math.max(1,len))*speed,z:(dz/Math.max(1,len))*speed};
+    const rack = chase.spareRack;
+    const obstacle = rack && spareRackRect(rack);
+    const next = {x:state.x+delta.x,z:state.z+delta.z};
+    if (rack && obstacle && blocked(next.x,next.z,.24,[obstacle]) &&
+        !blocked(next.x,next.z,.24) && !path.length &&
+        pushSpareRack(rack,state,delta,chase.obstacles) && rackDocked(rack)) {
+      audio.openingCue("rack-powered");
+      notify(localized("The rack clicked into place. Check the lit cabinet.", "ラックが接続されました。点灯した棚を調べてください。"));
+    }
+    move(state,delta.x,delta.z, rack ? [...chase.obstacles,spareRackRect(rack)] : chase.obstacles);
     motion.heading = Math.atan2(dx, dz);
   }
   const moved = Math.hypot(before.x - state.x, before.z - state.z);
@@ -2220,9 +2307,21 @@ function step(dt: number) {
     feet = 0;
   }
   advance(state, dt, moved > 0.001, sprint);
+  if (chase.maraSignal) {
+    const result = tickMaraSignal(chase.maraSignal,chase,dt);
+    if (result === "signal") {
+      audio.effect("door",.82,.55);
+      rpgEvent(localized("Mara knocked at Reception. Go!", "マーラが受付の扉を叩いた。今だ！"), "talk");
+    } else if (result === "finished") delete chase.maraSignal;
+  }
   if (!state.campaign.finished)
     tickChase(chase, state, dt, motion.running, (cue) => {
-      if (cue === "arrival") {
+      if (cue === "light-tag-ready") {
+        audio.openingCue("wind-up");
+        rpgEvent(localized("The Collector is lining up a tag. Move or take cover!", "回収屋が狙っている。動くか、物陰へ！"), "talk");
+      } else if (cue === "light-tag-release") {
+        audio.openingCue("tag-pulse");
+      } else if (cue === "arrival") {
         audio.effect("notice", .72);
         rpgEvent(localized("Footsteps outside. Someone else is coming in.", "外で足音。また誰かが入ってくる。"), "talk");
       } else if (cue === "rally") {

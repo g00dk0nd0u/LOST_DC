@@ -1,3 +1,4 @@
+import { rackDocked, rackHeight, rackSocket } from "../game/spare-rack";
 import { apron, dockBays, dockFaceZ, plantGroups, technicalOpenings } from "../data/main-building";
 import { expansionAt, expansionFloors } from "../data/expansion";
 import { ExpansionView } from "./expansion";
@@ -225,6 +226,13 @@ export class View {
   private age = 0;
   private beamAge = 0;
 
+  private spareRack = new T.Group();
+  private tagTarget = new T.Mesh(
+    new T.RingGeometry(.49,.62,16).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({color:"#ffd279",transparent:true,opacity:.72,depthWrite:false}),
+  );
+  private spareLamp = new T.Mesh(new T.BoxGeometry(.56,.14,.48),new T.MeshBasicMaterial());
+
   constructor(public canvas: HTMLCanvasElement) {
     const rainCanvas = document.createElement("canvas");
     rainCanvas.className = "rain-sheet";
@@ -273,6 +281,19 @@ export class View {
     this.flushBoxes();
     this.flushDecorations();
     for (const part of [...this.scene.children]) if (!permanent.has(part)) this.campus.add(part);
+    this.solid(this.spareRack,0,rackHeight/2,0,.74,rackHeight,.72,"#687d8d");
+    for (const x of [-.28,.28]) {
+      this.solid(this.spareRack,x,.12,0,.13,.19,.61,"#3f465b");
+      this.solid(this.spareRack,x,1.04,.37,.13,.16,.035,"#efbd70");
+    }
+    this.spareRack.add(this.spareLamp);
+    this.spareLamp.position.y = rackHeight+.07;
+    this.spareRack.visible = false;
+    this.tagTarget.visible = false;
+    this.scene.add(this.spareRack,this.tagTarget);
+    this.scene.add(new T.Mesh(
+      new T.PlaneGeometry(1.04,1.04).rotateX(-Math.PI/2).translate(rackSocket.x,.046,rackSocket.z),
+      new T.MeshBasicMaterial({color:"#5a9c89"})));
     this.scene.add(this.campus, this.lead);
     this.lead.scale.set(.65,.65,1);
     this.regional = new DistrictView(this.scene, this.cubeGeometry, this.surfaces);
@@ -1243,6 +1264,15 @@ export class View {
     this.resize();
   }
   draw(s: State, c: Chase, m: Motion, dt: number, shot?: CinematicShot, party: readonly PartyPose[] = []) {
+    const aim = c.enemies.find(e=>e.lightTag)?.lightTag?.aim;
+    this.tagTarget.visible = Boolean(aim && !shot && elevation(s.x,s.z)===0);
+    if (aim) this.tagTarget.position.set(aim.x,.065,aim.z);
+    const rack = c.spareRack;
+    this.spareRack.visible = Boolean(rack && Math.hypot(s.x-rack.x,s.z-rack.z)<28);
+    if (rack && this.spareRack.visible) {
+      this.spareRack.position.set(rack.x,0,rack.z);
+      this.spareLamp.material.color.set(rackDocked(rack) ? "#abffbe" : "#d5904a");
+    }
     this.needsFrame = false;
     const floor = elevation(s.x, s.z);
     const district = districtAt(s.x, s.z);
@@ -1386,7 +1416,7 @@ export class View {
     );
     actors.forEach((a, i) => {
       const follower = party.find((p) => p.id === a.id);
-      const pose = follower ?? shot?.staff[a.id];
+      const pose = follower ?? shot?.staff[a.id] ?? (a.id === "mara" ? c.maraSignal : undefined);
       const f = this.people[i];
       f.mark!.visible = false;
       f.sprite.visible = f.shadow.visible = (!district && !interior && !expansion) || !!follower;
@@ -1607,7 +1637,10 @@ export class View {
     );
     f.sprite.material.color.set(this.tone === "visor" ? "#b4ccbb" :
       friendly ? "#f3d7b7" : danger ? "#f2c3b8" : "#b1a4ba");
-    if (follower?.joined) this.markAt(f, pose, 3, dog);
+    if (e.lightTag && !friendly) {
+      f.sprite.material.color.set("#ffe0a5");
+      this.markAt(f,e,0);
+    } else if (follower?.joined) this.markAt(f, pose, 3, dog);
     else if (!friendly && (warning || danger || search || e.distracted > 0))
       this.markAt(f, e, danger || e.mode === "alert" ? 1 : search || e.distracted > 0 ? 2 : 0, dog);
   }
