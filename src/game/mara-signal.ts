@@ -56,3 +56,39 @@ export function tickMaraSignal(signal: MaraSignal, chase: Chase, dt: number) {
   signal.speed = 2.5;
   return "walking";
 }
+
+export const crossoverPanel: Point = {x:12.4,z:7};
+export const maraCrossoverFlag = "mara-service-crossing";
+export const maraSignalFlag = "mara-reception-signal";
+const crossoverDoor: Point = {x:10,z:5};
+const crossoverArrival: Point = {x:11.2,z:5};
+const crossoverRoute = [
+  {x:8.7,z:5}, crossoverDoor, crossoverArrival, crossoverDoor,
+  {x:8.7,z:5}, actors[0],
+];
+
+export function beginMaraCrossover(): MaraSignal {
+  return {...beginMaraSignal(),timeout:20};
+}
+
+export function tickMaraCrossover(pose: MaraSignal, chase: Chase, dt: number) {
+  if ((pose.timeout -= dt) <= 0) return "finished";
+  const target = crossoverRoute[pose.leg];
+  if (!target) return "finished";
+  const x = target.x-pose.x, z = target.z-pose.z;
+  const distance = Math.hypot(x,z);
+  if (distance < .03) {
+    if (pose.leg === 2 && (pose.hold -= dt) > 0) {
+      pose.speed = 0;
+      return "waiting";
+    }
+    pose.leg++;
+    return pose.leg === 3 ? "crossed" : "walking";
+  }
+  pose.heading = Math.atan2(x,z);
+  const amount = Math.min(distance,2.5*dt)/distance;
+  const before = {x:pose.x,z:pose.z};
+  move(pose,x*amount,z*amount,chase.obstacles);
+  pose.speed = Math.hypot(pose.x-before.x,pose.z-before.z)/dt;
+  return "walking";
+}

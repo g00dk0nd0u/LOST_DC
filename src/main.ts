@@ -1,4 +1,4 @@
-import { beginMaraSignal, patchTrainerPoint, signalSwitch, tickMaraSignal } from "./game/mara-signal";
+import { beginMaraSignal, patchTrainerPoint, signalSwitch, tickMaraSignal, crossoverPanel, beginMaraCrossover, tickMaraCrossover, maraCrossoverFlag, maraSignalFlag } from "./game/mara-signal";
 import { rackBays, rackDocked, spareRackRect, pushSpareRack, resetSpareRacks, rackPowerRestored, rackPowerFlag, rackRewardFlag } from "./game/spare-rack";
 import { mainFloorMap } from "./main-floor-map";
 import { expansionAt, expansionRoomAt, expansionFloors, type CampusFloor, type CampusPortal } from "./data/expansion";
@@ -1168,6 +1168,38 @@ function showSignalTrainer() {
   });
 }
 
+function canReturnMaraFavor() {
+  return state.stage === 1 && state.campaign.flags.includes(maraSignalFlag) &&
+    !state.campaign.flags.includes(maraCrossoverFlag) && !chase.maraSignal && !chase.maraCrossover;
+}
+function openMaraCrossover() {
+  panel(localized("Staff crossover", "職員用連絡口"),localized("Network Operations","運用室"),
+    `<p>${localized("Mara is waiting on the Reception side with a spare cell. Light the guide before releasing the practice latch.",
+      "受付側でマーラが予備セルを持って待っています。案内灯をつけてから訓練用ラッチを開けます。")}</p>
+    <p id="crossover-status" role="status"></p>
+    <div class="menu-stack">
+      <button id="crossover-lamp" aria-pressed="false">${localized("Light the guide","案内灯をつける")}</button>
+      <button id="crossover-release">${localized("Release latch","ラッチを開ける")}</button>
+    </div>`);
+  let lit = false;
+  $("#crossover-lamp").onclick = () => {
+    lit = true;
+    $("#crossover-lamp").setAttribute("aria-pressed","true");
+    $("#crossover-status").textContent = localized("Guide lit. Mara can see the crossing.", "案内灯が点灯。マーラが通路を確認できました。");
+    audio.signal(1,false);
+  };
+  $("#crossover-release").onclick = () => {
+    if (!lit) {
+      $("#crossover-status").textContent = localized("Light the guide first.", "先に案内灯をつけてください。");
+      return;
+    }
+    chase.maraCrossover = beginMaraCrossover();
+    close();
+    audio.effect("door");
+    notify(localized("The crossing is ready. Watch the doorway.", "連絡口の準備ができました。入口に注目。"));
+  };
+}
+
 function action() {
   const expansion=expansionAt(state.x,state.z);
   if (expansion) return expansionAction(expansion);
@@ -1227,6 +1259,8 @@ function action() {
   if (state.stage >= 1 && !chase.contact && !state.campaign.flags.includes("patch-trainer") &&
       roomAt(state.x,state.z)?.id === "mmr" && near(patchTrainerPoint,1.42))
     return {label:localized("PATCH TRAINER","パッチ盤の訓練"),run:showSignalTrainer};
+  if (canReturnMaraFavor() && near(crossoverPanel,1.15))
+    return {label:localized("HELP MARA CROSS","マーラを通す"),run:openMaraCrossover};
   if (state.stage === 1 && !chase.contact && !chase.maraSignalUsed && !chase.doors["door-5-9"] &&
       near(signalSwitch,.9)) return {label:localized("SIGNAL MARA","マーラに合図"),run:()=>{
     chase.maraSignalUsed = true;
@@ -1588,6 +1622,8 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
      ${connected && area === "ground" && state.stage === 1 && !state.relay ? `<button id="relay-route">${localized("Walk to the relay aisle", "中継器の通路へ歩く")}</button>` : ""}
      ${connected && area === "ground" && state.stage === 1 && !chase.maraSignalUsed ?
        `<button id="mara-route">${localized("Walk to Mara’s signal point","マーラの合図地点へ歩く")}</button>` : ""}
+     ${connected && area === "ground" && state.stage === 1 && state.campaign.flags.includes(maraSignalFlag) && !state.campaign.flags.includes(maraCrossoverFlag) ?
+       `<button id="crossover-route">${localized("Walk to the staff crossover","職員用連絡口へ歩く")}</button>` : ""}
      ${connected && area === "ground" && state.stage >= 1 && !state.campaign.flags.includes("patch-trainer") ?
        `<button id="patch-route">${localized("Walk to the patch trainer","パッチ盤の訓練台へ歩く")}</button>` : ""}
      ${connected && area === "ground" && state.stage >= 1 && !state.campaign.flags.includes(rackRewardFlag) ?
@@ -1645,7 +1681,7 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
   if(expandedMap) expandedMap.onclick=()=>expansionMap();
   const valley=modalRoot.querySelector<HTMLButtonElement>("#open-region");
   if(valley) valley.onclick=()=>showRegionalMap();
-  for (const [selector,target] of [["#mara-route",signalSwitch],["#patch-route",patchTrainerPoint],["#rack-route",{x:42,z:11}]] as const) {
+  for (const [selector,target] of [["#mara-route",signalSwitch],["#crossover-route",crossoverPanel],["#patch-route",patchTrainerPoint],["#rack-route",{x:42,z:11}]] as const) {
     const button = modalRoot.querySelector<HTMLButtonElement>(selector);
     if (button) button.onclick = () => {
       path = pathfind([state.x,state.z],[target.x,target.z],chase.obstacles);
@@ -2332,9 +2368,23 @@ function step(dt: number) {
   if (chase.maraSignal) {
     const result = tickMaraSignal(chase.maraSignal,chase,dt);
     if (result === "signal") {
+      if (!state.campaign.flags.includes(maraSignalFlag)) {
+        state.campaign.flags.push(maraSignalFlag);
+        persist();
+      }
       audio.effect("door",.82,.55);
       rpgEvent(localized("Mara knocked at Reception. Go!", "マーラが受付の扉を叩いた。今だ！"), "talk");
     } else if (result === "finished") delete chase.maraSignal;
+  }
+  if (chase.maraCrossover) {
+    const result = tickMaraCrossover(chase.maraCrossover,chase,dt);
+    if (result === "crossed") {
+      state.campaign.flags.push(maraCrossoverFlag);
+      state.battery = Math.max(state.battery,90);
+      audio.openingCue("rack-powered");
+      notify(localized("Mara crossed and handed you a spare cell.", "マーラが連絡口を通り、予備セルを渡してくれました。"));
+      persist();
+    } else if (result === "finished") delete chase.maraCrossover;
   }
   if (!state.campaign.finished)
     tickChase(chase, state, dt, motion.running, (cue) => {

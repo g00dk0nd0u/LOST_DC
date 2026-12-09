@@ -1,3 +1,4 @@
+import { crossoverPanel, maraCrossoverFlag, maraSignalFlag } from "../game/mara-signal";
 import { rackBays, rackDocked, rackHeight, rackPowerRestored } from "../game/spare-rack";
 import { apron, dockBays, dockFaceZ, plantGroups, technicalOpenings } from "../data/main-building";
 import { expansionAt, expansionFloors } from "../data/expansion";
@@ -226,6 +227,10 @@ export class View {
   private age = 0;
   private beamAge = 0;
 
+  private readonly crossoverMarker = new T.Mesh(
+    new T.RingGeometry(.36,.49,12).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({color:"#e6c590"}),
+  );
   private readonly spareRacks = rackBays.map(()=>new T.Group());
   private readonly rackLamps = rackBays.map(()=>new T.Mesh(
     new T.BoxGeometry(.56,.14,.48),new T.MeshBasicMaterial()));
@@ -278,6 +283,9 @@ export class View {
     this.buildOutside();
     this.buildCampusDetails();
     this.buildHallArchitecture();
+    this.crossoverMarker.position.set(crossoverPanel.x,.057,crossoverPanel.z);
+    this.crossoverMarker.visible = false;
+    this.campus.add(this.crossoverMarker);
     this.buildStaffArchitecture();
     decorateLandmarks(this.box.bind(this), this.decal.bind(this));
     this.flushBoxes();
@@ -1280,6 +1288,9 @@ export class View {
     this.resize();
   }
   draw(s: State, c: Chase, m: Motion, dt: number, shot?: CinematicShot, party: readonly PartyPose[] = []) {
+    this.crossoverMarker.visible = !shot && s.stage === 1 && s.campaign.flags.includes(maraSignalFlag) &&
+      !s.campaign.flags.includes(maraCrossoverFlag);
+    this.crossoverMarker.material.color.set(c.maraCrossover ? "#9de7cb" : "#e6c590");
     const aim = c.enemies.find(e=>e.lightTag)?.lightTag?.aim;
     this.tagTarget.visible = Boolean(aim && !shot && elevation(s.x,s.z)===0);
     if (aim) this.tagTarget.position.set(aim.x,.065,aim.z);
@@ -1436,7 +1447,7 @@ export class View {
     );
     actors.forEach((a, i) => {
       const follower = party.find((p) => p.id === a.id);
-      const pose = follower ?? shot?.staff[a.id] ?? (a.id === "mara" ? c.maraSignal : undefined);
+      const pose = follower ?? shot?.staff[a.id] ?? (a.id === "mara" ? c.maraCrossover ?? c.maraSignal : undefined);
       const f = this.people[i];
       f.mark!.visible = false;
       f.sprite.visible = f.shadow.visible = (!district && !interior && !expansion) || !!follower;
