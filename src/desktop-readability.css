@@ -1,0 +1,173 @@
+/* Larger desktop UI without changing the touch layout at the same resolution. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  :root {
+    --desktop-ui: clamp(21px, 1.69vw, 29px);
+    --desktop-label: clamp(17px, 1.36vw, 24px);
+    --desktop-heading: clamp(31px, 2.5vw, 46px);
+  }
+
+  .game-shell {
+    grid-template-rows: clamp(60px, 5.3vw, 76px) minmax(0, 1fr) clamp(56px, 4.8vw, 68px);
+  }
+  .brand { font-size: clamp(28px, 2.45vw, 42px); }
+  .brand-icon { font-size: 1.15em; }
+  .shift-time { gap: 14px; font-size: var(--desktop-ui); }
+  .shift-time strong { font-size: 1.25em; }
+  .language { font-size: var(--desktop-label); min-width: 88px; }
+  .menu-button { min-width: 52px; height: 49px; }
+  .pause-bars { width: 15px; height: 21px; border-inline-width: 4px; }
+  .game-shell > footer nav { gap: clamp(18px, 3vw, 46px); }
+  .game-shell > footer nav button { gap: 9px; font-size: var(--desktop-ui); }
+  .game-shell > footer nav button span { font-size: var(--desktop-ui); }
+  .save-status { right: 21px; font-size: var(--desktop-label); }
+
+  /* Content-sized HUD rows keep a wrapped objective clear of the meter row. */
+  #world {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+  }
+  #scene { position: absolute; inset: 0; }
+  .top-hud {
+    position: relative;
+    inset: auto;
+    grid-area: 1 / 1 / 2 / -1;
+    margin: 14px 16px 0;
+    z-index: 2;
+  }
+  .location, .fuel { padding: 8px 11px; font-size: var(--desktop-ui); }
+  .location { max-width: 31%; overflow-wrap: anywhere; }
+  .fuel span { font-size: inherit; }
+  .objective, .resource-hud {
+    position: relative;
+    inset: auto;
+    align-self: start;
+    justify-self: start;
+    width: max-content;
+    max-width: min(calc(100% - 28px), 700px);
+    margin: 7px 0 0 16px;
+    z-index: 2;
+  }
+  .objective {
+    grid-area: 2 / 1 / 3 / 2;
+    padding: 7px 10px;
+  }
+  .objective p { font-size: var(--desktop-ui); }
+  .objective b { font-size: var(--desktop-label); }
+  .resource-hud {
+    grid-area: 3 / 1 / 4 / 2;
+    padding: 7px 9px;
+    gap: 13px;
+    flex-wrap: wrap;
+  }
+  .resource-hud > div { gap: 6px; font-size: var(--desktop-ui); }
+  .resource-hud small { font-size: var(--desktop-label); }
+  .resource-hud meter { width: clamp(44px, 4vw, 72px); height: 10px; }
+  .in-chase .resource-hud {
+    position: absolute;
+    grid-area: auto;
+    top: 14px;
+    left: 16px;
+    margin: 0;
+    max-width: 31%;
+  }
+  .in-chase #battery-row { display: none; }
+  .party-members {
+    top: calc(26px + 1.15 * var(--desktop-ui) + 16px);
+    right: 16px;
+    max-width: 30%;
+    font-size: var(--desktop-label);
+  }
+  #alert {
+    z-index: 3;
+    top: 14px;
+    width: max-content;
+    max-width: 34%;
+    padding: 9px 12px;
+    font-size: var(--desktop-ui);
+    white-space: normal;
+    text-align: center;
+  }
+
+  .controls { z-index: 2; }
+  .minor-controls button {
+    min-width: clamp(74px, 6.5vw, 100px);
+    height: 64px;
+  }
+  #interact {
+    min-width: clamp(111px, 10vw, 165px);
+    max-width: clamp(165px, 16vw, 245px);
+    min-height: 74px;
+    height: auto;
+  }
+  .minor-controls small, #interact small, html[lang="ja"] #interact small {
+    font-size: var(--desktop-label);
+    overflow-wrap: anywhere;
+  }
+  #rpg-event, #toast {
+    bottom: 132px;
+    max-width: min(54%, 650px);
+    padding: 7px 12px;
+    font-size: var(--desktop-ui);
+  }
+  #rpg-event.show ~ #toast { bottom: 213px; }
+
+  .title-card {
+    width: min(100%, 1260px);
+    grid-template-columns: minmax(0, 1.32fr) minmax(320px, 1fr);
+    min-height: min(560px, calc(100dvh - 24px));
+  }
+  .title-menu { padding: clamp(16px, 1.6vw, 26px); gap: 10px; }
+  .title-menu button, .film-controls button, .primary, .menu-stack > button {
+    min-height: 50px;
+    font-size: var(--desktop-ui);
+  }
+  .title-brand h1 { font-size: clamp(74px, 8vw, 126px); }
+  .title-brand p { font-size: var(--desktop-ui); }
+  .title-utilities .language, .film-controls .language { min-width: 93px; }
+  .film-caption { font-size: var(--desktop-ui); }
+
+  .panel, .dialogue {
+    width: min(100%, 920px);
+    padding: clamp(19px, 1.7vw, 29px);
+    font-size: var(--desktop-ui);
+  }
+  .panel h2, .dialogue h2 { font-size: var(--desktop-heading); }
+  .panel h2, .panel > .overline { padding-inline-end: 42px; }
+  .panel p, .dialogue-text, .choices button, .quest-list li,
+  .menu-stack label, .opening-settings label, .menu-stack select,
+  .opening-settings select, .menu-stack .language, .panel summary {
+    font-size: var(--desktop-ui);
+  }
+  .choices button { min-height: 47px; }
+  .overline, .dialogue-top small, .dialogue-foot, .checkpoint-stats,
+  .floor-tabs button, .plan-key, .pack-list small, .found-item small,
+  .map-room small, .map-room span, .map-corridor, .region-routes span,
+  .signal-grid small, .screen-caption {
+    font-size: var(--desktop-label);
+  }
+  .map-room, .region-node { font-size: var(--desktop-label); min-height: 74px; }
+  .region-node { min-height: 46px; }
+  .region-node small { font-size: .83em; }
+  .opening-settings button, .opening-settings select { font: inherit; }
+  .opening-settings select { font-size: var(--desktop-ui); }
+  .menu-stack:has(> #resume) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+  }
+  .menu-stack:has(> #resume) #resume { grid-column: 1 / -1; }
+  .menu-stack label:has(#motion) { justify-content: start; }
+  .pack-list img, .found-item img { width: 34px; height: 34px; flex-basis: 34px; }
+  .pack-list button, .pack-actions button { min-height: 46px; }
+  .floor-detail { font-size: var(--desktop-label); }
+}
+
+@media (min-width: 1024px) and (max-height: 620px) and (hover: hover) and (pointer: fine) {
+  .game-shell { grid-template-rows: 54px minmax(0, 1fr) 49px; }
+  .menu-button { height: 43px; }
+  #stick { width: 90px; height: 90px; }
+  .minor-controls button { height: 54px; }
+  #interact { min-height: 60px; }
+  #rpg-event, #toast { bottom: 111px; }
+  #rpg-event.show ~ #toast { bottom: 176px; }
+}

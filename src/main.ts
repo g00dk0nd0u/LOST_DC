@@ -14,6 +14,10 @@ import { regionalMap } from "./ui-region";
 import { discoveries, items, knownItem } from "./data/items";
 import { itemIcon } from "./render/item-icons";
 import { isDogSnack, useItem } from "./game/items";
+import { gadgetItems, gadgetKindForItem, gadgetStashes, gadgetStashFound, searchGadgetStash, type GadgetKind } from "./data/gadget-stashes";
+import { deployGadget, tickGadgets, GADGETS, type PlacedGadget } from "./game/gadget-effects";
+import { GamepadInput, type GamepadFrame } from "./game/gamepad";
+import { gadgetIcon } from "./render/gadget-icons";
 import { companions, type CompanionId } from "./data/companions";
 import { Party, enemyCompanion, isFriendly, storyParty } from "./game/party";
 declare const __BUILD_ID__: string;
@@ -21,9 +25,11 @@ import { experiment } from "./ui-experiment";
 import { facility, machineryLevel } from "./game/facility";
 import { finishEnding } from "./game/campaign";
 import "./style.css";
+import "./desktop-readability.css";
+import "./gadget-ui.css";
 import { View, type Motion } from "./render/scene";
 import { Opening, introPoster } from "./render/intro";
-import type { Track } from "./data/score";
+import { roomMusic, type Track } from "./data/score";
 import { enemyArt, portrait } from "./render/assets";
 import {
   rooms,
@@ -73,7 +79,7 @@ import {
 } from "./game/chase";
 import { SIM } from "./game/tuning";
 import { Audio } from "./game/audio";
-import { areaAt, floorNames, stairs, type Area } from "./data/campus";
+import { areaAt, elevation, floorNames, stairs, type Area } from "./data/campus";
 import { translate, translateInterface, type Language } from "./i18n";
 import { chapters, endings, taskWithPower } from "./data/campaign";
 import {
@@ -101,6 +107,8 @@ app.innerHTML = `<main class="game-shell">
     <div id="alert" role="status"></div>
     <div id="party-members" class="party-members" aria-label="Party" hidden></div>
     <div id="rpg-event" role="status" aria-live="polite"></div>
+    <div id="gadget-markers" aria-hidden="true"></div>
+    <button id="place-gadget" hidden><span></span><small>PLACE</small></button>
     <div class="controls">
       <div class="action-controls">
         <button id="interact"><span>✦</span><small id="interact-label">LOOK</small></button>
@@ -154,6 +162,13 @@ let chase = loadedExpansion ? expansionPatrol(loadedExpansion) : loadedDistrict 
   textTimer: number | undefined,
   textSpeed = Number(setting("last-shift.text-speed", "24"));
 const audio = new Audio();
+const gamepad = new GamepadInput();
+let gamepadFrame: GamepadFrame | undefined;
+let menuAxis = 0;
+let menuRepeat = 0;
+let equipped: GadgetKind | undefined;
+const placedGadgets: PlacedGadget[] = [];
+let gadgetChase = chase;
 audio.muted = setting("lost-dc.mute", "true") === "true";
 audio.volume = Number(setting("lost-dc.volume", ".48"));
 audio.setChannels(
@@ -358,6 +373,8 @@ function playOpening() {
 }
 function beginNewGame() {
   state = fresh(newGameDifficulty);
+  equipped = undefined;
+  placedGadgets.length = 0;
   chase = createChase();
   journeyRemarks.clear();
   resetParty();
@@ -1029,6 +1046,93 @@ function expansionMap(selected?: CampusFloor) {
     modalRoot.querySelectorAll<HTMLButtonElement>("[data-campus-portal]").forEach(button=>button.onclick=()=>walk(current.portals[Number(button.dataset.campusPortal)].point));
   };
 }
+function gadgetArea() {
+  return elevation(state.x, state.z) === 0 && !districtAt(state.x, state.z) &&
+    !interiorAt(state.x, state.z) && !expansionAt(state.x, state.z);
+}
+function availableDrawers() {
+  if (!gadgetArea() || state.stage < 1 || chase.contact || state.campaign.finished) return [];
+  const room = roomAt(state.x, state.z)?.id;
+  return gadgetStashes.filter(stash => stash.room === room && !gadgetStashFound(state, stash.id) &&
+    near(stash, 1.1) && clearLine(state, stash, chase.obstacles));
+}
+function lootDrawer(id: string) {
+  if (!availableDrawers().some(stash => stash.id === id)) return;
+  const kind = searchGadgetStash(state, id);
+  if (!kind) return;
+  if (!equipped) equipped = kind;
+  audio.effect("item");
+  rpgEvent(localized(`Found · ${gadgetItems[kind].label.en}`, `入手 · ${gadgetItems[kind].label.ja}`), "item");
+  persist();
+  updateGadgetHud();
+}
+function updateGadgetHud() {
+  const button = $("#place-gadget") as HTMLButtonElement;
+  if (equipped && !state.inventory.includes(gadgetItems[equipped].name)) equipped = undefined;
+  const ready = !!equipped && !onTitle && !modal && gadgetArea() && !state.campaign.finished;
+  button.hidden = !ready;
+  if (!equipped || !ready) return;
+  const name = gadgetItems[equipped].label[language];
+  const key = equipped + "_" + language;
+  if (button.dataset.label === key) return;
+  button.dataset.label = key;
+  button.setAttribute("aria-label", localized(`Place ${name}`, `${name}を置く`));
+  button.title = localized(`Place ${name} (G)`, `${name}を置く（G）`);
+  button.firstElementChild!.innerHTML = gadgetIcon(equipped);
+  button.lastElementChild!.textContent = localized("PLACE", "置く");
+}
+function placeEquipped() {
+  if (modal || capturePending || onTitle || state.campaign.finished || !equipped || !gadgetArea()) return;
+  const item = gadgetItems[equipped];
+  const slot = state.inventory.indexOf(item.name);
+  if (slot < 0) { equipped = undefined; updateGadgetHud(); return; }
+  if (blocked(state.x, state.z, .06, chase.obstacles) || !deployGadget(placedGadgets, equipped, state)) {
+    notify(localized("Can’t place it here. Try clear ground away from a refuge or another gadget.", "ここには置けない。安全地帯やほかの道具から少し離れて置こう。"));
+    return;
+  }
+  state.inventory.splice(slot, 1);
+  audio.effect("door", .82);
+  rpgEvent(equipped === "flash"
+    ? localized("Beacon armed · 5 sec", "ビーコン設置 · 5秒後に起動")
+    : localized(`Placed · ${item.label.en}`, `設置 · ${item.label.ja}`), "item");
+  persist();
+  updateGadgetHud();
+}
+$("#place-gadget").onclick = placeEquipped;
+const gadgetMarkers = new Map<string, HTMLElement>();
+function paintGadgetMarkers() {
+  const holder = $("#gadget-markers");
+  const { left, top } = $("#world").getBoundingClientRect();
+  const markers: { key: string; point: Point; html: string; style: string }[] = [];
+  if (gadgetArea() && !onTitle && !modal) {
+    const room = roomAt(state.x, state.z)?.id;
+    for (const stash of gadgetStashes) {
+      if (state.stage < 1 || stash.room !== room || gadgetStashFound(state, stash.id) ||
+          !near(stash, 3.5) || !clearLine(state, stash, chase.obstacles)) continue;
+      markers.push({ key: "stash:" + stash.id, point: stash, html: "▤", style: "drawer" });
+    }
+    for (const gadget of placedGadgets) {
+      if (!near(gadget, 15) || !clearLine(state, gadget, chase.obstacles)) continue;
+      const countdown = gadget.kind === "flash" ? `<small>${Math.max(1, Math.ceil(GADGETS.flashDelay - gadget.age))}</small>` : "";
+      markers.push({ key: "placed:" + gadget.id, point: gadget, html: gadgetIcon(gadget.kind) + countdown, style: "placed" });
+    }
+  }
+  const wanted = new Set(markers.map(m => m.key));
+  for (const [key, node] of gadgetMarkers) if (!wanted.has(key)) { node.remove(); gadgetMarkers.delete(key); }
+  for (const m of markers) {
+    let node = gadgetMarkers.get(m.key);
+    if (!node) {
+      node = document.createElement("span");
+      node.className = "gadget-marker " + m.style;
+      holder.append(node);
+      gadgetMarkers.set(m.key, node);
+    }
+    if (node.dataset.art !== m.html) { node.innerHTML = m.html; node.dataset.art = m.html; }
+    const [x, y] = view.screen(m.point, m.style === "drawer" ? .55 : .26);
+    node.style.left = x - left + "px";
+    node.style.top = y - top + "px";
+  }
+}
 function action() {
   const expansion=expansionAt(state.x,state.z);
   if (expansion) return expansionAction(expansion);
@@ -1152,6 +1256,8 @@ function action() {
         run: () => talkWithVisitor(id),
       };
     }
+    const drawer = availableDrawers()[0];
+    if (drawer) return { label: localized("SEARCH DRAWER", "引き出しを調べる"), run: () => lootDrawer(drawer.id) };
     const discovery = roomDiscoveries().find(({point: [x,z]}) => near({x,z}, 1.5));
     if (discovery) return { label: localized("INSPECT", "調べる"), run: () => inspectDiscovery(discovery) };
   }
@@ -1583,8 +1689,18 @@ function openPack() {
   }
   const nearby = roomDiscoveries();
   const walking = activeMembers();
+  const drawers = availableDrawers();
+  const gadgets = (Object.keys(gadgetItems) as GadgetKind[]).map(kind => ({
+    kind, count: state.inventory.filter(name => name === gadgetItems[kind].name).length,
+  })).filter(item => item.count);
   panel("What you carry.", "PACK", `
+    ${gadgets.length ? `<h3>${localized("Gadgets", "道具")}</h3><div class="gadget-grid">${gadgets.map(({kind,count}) => {
+      const item = gadgetItems[kind];
+      return `<button class="gadget-slot" data-equip-gadget="${kind}" aria-pressed="${equipped === kind}">${gadgetIcon(kind)}<small>×${count}</small><strong>${item.label[language]}</strong><span>${item.description[language]}</span><b>${equipped === kind ? localized("Equipped", "装備中") : localized("Equip", "装備")}</b></button>`;
+    }).join("")}</div><p class="muted">${localized("Equip now, then close the pack and press PLACE, G, or X / □.", "装備したら持ち物を閉じて「置く」、Gキー、または X / □ で設置。")}</p>` : ""}
+    ${drawers.length ? `<div class="pack-actions">${drawers.map(stash => `<button data-drawer="${stash.id}">${localized("Search", "調べる")} · ${stash.label[language]}</button>`).join("")}</div>` : ""}
     <ul class="pack-list">${state.inventory.map((name, i) => {
+      if (gadgetKindForItem(name)) return "";
       const item = knownItem(name) ? items[name] : undefined;
       const usable = item && item.kind !== "keepsake";
       return `<li>${knownItem(name) ? `<img alt="" src="${itemIcon(name)}">` : "<span>▣</span>"}
@@ -1597,6 +1713,18 @@ function openPack() {
       <div class="pack-actions">${nearby.map((entry, i) => `<button data-discovery="${i}">${words(entry.label, language)}</button>`).join("")}</div>` : ""}
     ${walking.length ? `<h3>${localized("Walking with you", "同行中")}</h3>
       <div class="pack-actions">${walking.map((id, i) => `<button data-companion="${i}">${companionText(id)}</button>`).join("")}</div>` : ""}`);
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-equip-gadget]").forEach(button => {
+    button.onclick = () => {
+      equipped = button.dataset.equipGadget as GadgetKind;
+      close();
+      audio.effect("item", .82);
+      updateGadgetHud();
+      rpgEvent(localized(`Equipped · ${gadgetItems[equipped].label.en}`, `装備 · ${gadgetItems[equipped].label.ja}`), "item");
+    };
+  });
+  modalRoot.querySelectorAll<HTMLButtonElement>("[data-drawer]").forEach(button => {
+    button.onclick = () => { const id = button.dataset.drawer!; close(); lootDrawer(id); };
+  });
   modalRoot.querySelectorAll<HTMLButtonElement>("[data-use]").forEach((button) => {
     button.onclick = () => {
       const name = state.inventory[Number(button.dataset.use)];
@@ -1808,10 +1936,14 @@ window.onkeydown = (e) => {
   path = [];
   if (!e.repeat && e.key.toLowerCase() === "e") interact();
   if (!e.repeat && e.key.toLowerCase() === "n") toggleNight();
+  if (!e.repeat && e.key.toLowerCase() === "g") placeEquipped();
 };
 window.onkeyup = (e) => keys.delete(e.key.toLowerCase());
 window.onblur = () => {
   inactive = true;
+  gamepad.reset();
+  gamepadFrame = undefined;
+  menuAxis = 0;
   filmPlayer?.pause();
   audio.pauseNow();
   resetInput();
@@ -1824,6 +1956,9 @@ window.onfocus = () => {
 document.addEventListener("visibilitychange", () => {
   inactive = document.hidden;
   if (inactive) {
+    gamepad.reset();
+    gamepadFrame = undefined;
+    menuAxis = 0;
     filmPlayer?.pause();
     audio.pauseNow();
     persist();
@@ -1894,6 +2029,7 @@ function campaignObjective() {
 }
 function updateHud() {
   const world = $("#world");
+  updateGadgetHud();
   const walking = path.length ? "true" : "false";
   if (world.dataset.walking !== walking) world.dataset.walking = walking;
   const goal =
@@ -2024,11 +2160,11 @@ function step(dt: number) {
     return;
   }
   const sx =
-    axis.x +
+    axis.x + (gamepadFrame?.axis.x ?? 0) +
     (keys.has("d") || keys.has("arrowright") ? 1 : 0) -
     (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
   const sy =
-    axis.y +
+    axis.y + (gamepadFrame?.axis.y ?? 0) +
     (keys.has("s") || keys.has("arrowdown") ? 1 : 0) -
     (keys.has("w") || keys.has("arrowup") ? 1 : 0);
   let dx = (sx + sy) * Math.SQRT1_2,
@@ -2053,7 +2189,7 @@ function step(dt: number) {
     len = Math.hypot(dx, dz);
   if (state.stamina <= 0.1) winded = true;
   if (winded && state.stamina >= SIM.sprintRestart) winded = false;
-  const sprint = (sprinting || keys.has("shift")) && !winded;
+  const sprint = (sprinting || keys.has("shift") || (gamepadFrame?.run ?? false)) && !winded;
   if (len > 0.05) {
     const speed = Math.min(distance, (sprint ? SIM.run : SIM.walk) * dt);
     move(
@@ -2096,6 +2232,23 @@ function step(dt: number) {
         rpgEvent(activeMembers().length ? localized("Everybody made it.", "みんな、逃げ切った。") :
           localized("That was close.", "危なかった。"), "relief");
     });
+  if (gadgetChase !== chase || !gadgetArea()) {
+    placedGadgets.length = 0;
+    gadgetChase = chase;
+  }
+  if (placedGadgets.length && !state.campaign.finished) tickGadgets(placedGadgets, chase, state, dt, cue => {
+    if (cue === "slip") {
+      audio.effect("recover", .86);
+      rpgEvent(localized("Someone slipped.", "敵が滑った。"), "talk");
+    } else if (cue === "flash") {
+      audio.effect("link", .9);
+      // No bright whole-screen flash: feedback stays confined to this notice.
+      rpgEvent(localized("The beacon went off. Now’s your chance!", "ビーコンが起動。今がチャンス！"), "talk");
+    } else {
+      audio.effect("notice", .57);
+      rpgEvent(localized("The radio crackled.", "ラジオが鳴った。"), "talk");
+    }
+  });
   party.step(state, activeMembers(), motion.heading, motion.running,
     chase.contact && !chase.pursuing && moved < .01, chase.obstacles, dt);
   if (moved > .01 && !chase.contact && party.travelled - lastRemarkAt > 17) {
@@ -2122,12 +2275,65 @@ function step(dt: number) {
     autosave = 0;
   }
 }
+function operateGamepad(now: number) {
+  gamepadFrame = inactive ? undefined : gamepad.poll();
+  if (!gamepadFrame?.connected || manualPause) return;
+  const { pressed, axis: stick } = gamepadFrame;
+  if (modal) {
+    if ((pressed.back || pressed.pause) && !capturePending) {
+      if (filmPlayer) filmPlayer.pause();
+      else {
+        const back = modalRoot.querySelector<HTMLButtonElement>("#title-settings-done, #credits-done, button.close:not([hidden])");
+        if (back) back.click();
+        else if (onTitle) showTitle();
+      }
+      return;
+    }
+    const controls = Array.from(modalRoot.querySelectorAll<HTMLElement>("button:not([disabled]), select:not([disabled]), input:not([disabled])"))
+      .filter(el => !el.hidden && !!el.getClientRects().length);
+    const active = document.activeElement as HTMLElement | null;
+    const index = controls.indexOf(active!);
+    const vertical = Math.abs(stick.y) >= Math.abs(stick.x);
+    const move = vertical ? stick.y : stick.x;
+    const dir = Math.abs(move) > .55 ? Math.sign(move) : 0;
+    if (!dir) menuAxis = 0;
+    else if (menuAxis !== dir || now > menuRepeat) {
+      menuRepeat = now + (menuAxis === dir ? 175 : 315);
+      menuAxis = dir;
+      if (!vertical && active instanceof HTMLSelectElement) {
+        const next = Math.max(0, Math.min(active.options.length - 1, active.selectedIndex + dir));
+        if (next !== active.selectedIndex) {
+          active.selectedIndex = next;
+          active.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      } else if (controls.length) {
+        const node = controls[(index + dir + controls.length) % controls.length];
+        node.focus();
+        node.scrollIntoView({ block: "nearest" });
+      }
+    }
+    if (pressed.interact) {
+      const target = controls.includes(document.activeElement as HTMLElement) ? document.activeElement as HTMLElement :
+        controls.find(el => el.classList.contains("primary")) ?? controls[0];
+      target?.click();
+    }
+    return;
+  }
+  menuAxis = 0;
+  if (capturePending) return;
+  if (pressed.pause || pressed.back) pause();
+  else if (pressed.pack) openPack();
+  else if (pressed.interact) interact();
+  else if (pressed.vision) toggleNight();
+  else if (pressed.gadget) placeEquipped();
+}
 let nextHud = 0;
 let drewPaused = false;
 function frame(now: number) {
   const elapsed = (now - last) / 1000;
   const dt = Math.min(0.15, elapsed);
   last = now;
+  operateGamepad(now);
   const paused = modal || inactive || manualPause;
   if (!paused) {
     // Render easing uses a short delta; the fixed-clock simulation retains slow frames.
@@ -2140,6 +2346,7 @@ function frame(now: number) {
   if (!paused) view.balanceResolution(elapsed);
   if (!inactive && (!paused || !drewPaused || view.needsFrame)) {
     view.draw(state, chase, motion, dt, undefined, party.poses);
+    paintGadgetMarkers();
     drewPaused = paused;
   }
   if (!filmPlayer) {
@@ -2180,7 +2387,7 @@ function frame(now: number) {
                       ? room === "bath-common" ? "light" : "beneath"
                       : outdoor
                         ? state.campaign.day >= 3 ? "people" : "rain"
-                        : room === "lounge" ? "light" : "corridors"
+                        : roomMusic(room) ?? "corridors"
               );
     audio.update(
       track,

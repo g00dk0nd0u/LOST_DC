@@ -489,13 +489,21 @@ it("shed loads at 72 hours, exhaust finite reserves, and restore supply only on 
   expect(decode(JSON.stringify(s))).toBeNull();
 });
 
-it("catalogues the nineteen mastered cues and the beat-matched pursuit suite", async () => {
-  const { soundtrack, sharesTempo } = await import("../src/data/score");
-  expect(Object.keys(soundtrack)).toHaveLength(19);
-  expect(new Set(Object.values(soundtrack)).size).toBe(19);
+it("catalogues the mastered and room cues without breaking the beat-matched pursuit suite", async () => {
+  const { soundtrack, roomMusic, sharesTempo } = await import("../src/data/score");
+  expect(Object.keys(soundtrack)).toHaveLength(26);
+  expect(new Set(Object.values(soundtrack)).size).toBe(26);
+  const rooms = ["reception", "lounge", "crew", "noc", "mmr", "electrical", "hall"];
+  const cues = rooms.map((id) => roomMusic(id));
+  expect(cues.every((cue) => cue !== undefined && cue in soundtrack)).toBe(true);
+  expect(new Set(cues).size).toBe(rooms.length);
+  expect(roomMusic("hall-d")).toBe(roomMusic("hall"));
+  expect(roomMusic("U-C")).toBe(roomMusic("electrical"));
+  expect(roomMusic(undefined)).toBeUndefined();
   expect(sharesTempo("corridors", "watching")).toBe(true);
   expect(sharesTempo("watching", "run")).toBe(true);
   expect(sharesTempo("run", "light")).toBe(false);
+  expect(sharesTempo("run", "room-lounge")).toBe(false);
 });
 
 it("keeps a delayed chapter at the next actual dawn and spends fuel only on the campus clock", async () => {

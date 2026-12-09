@@ -1,0 +1,34 @@
+#gadget-markers { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.gadget-marker {
+  position: absolute; display: grid; place-items: center; transform: translate(-50%, -72%);
+  width: 22px; height: 22px; line-height: 1; background: #27223be8; color: #ffe095;
+  text-shadow: 0 1px #191526; border: 1px solid #c7a47e;
+}
+.gadget-marker.drawer { border: 0; background: #30263bb5; font-size: 17px; }
+.gadget-marker svg { width: 17px; height: 17px; }
+.gadget-marker small { position: absolute; top: -11px; color: #fff4d0; font: bold 11px monospace; }
+#place-gadget {
+  position: absolute; left: 16px; bottom: 85px;
+  display: grid; place-items: center; align-content: center; gap: 1px;
+  min-width: 48px; height: 47px; border: 1px solid #c69d94;
+  color: #ffe3ae; background: #453957ed; box-shadow: inset 0 2px #7c6176, 0 3px #211a34;
+}
+#place-gadget svg { display: block; width: 22px; height: 22px; }
+#place-gadget small { font: bold 9px monospace; }
+.gadget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr)); gap: 8px; }
+.gadget-slot {
+  display: grid; justify-items: start; align-content: start; position: relative;
+  gap: 6px; padding: 9px; text-align: left; min-height: 90px;
+}
+.gadget-slot svg { width: 32px; height: 32px; }
+.gadget-slot small { position: absolute; right: 8px; top: 8px; font: bold 12px monospace; }
+.gadget-slot span { font-size: .87em; line-height: 1.35; }
+.gadget-slot b { color: #ffe4ab; }
+.gadget-slot[aria-pressed="true"] { border-color: #f4c784; background: #5f4c50; }
+@media (max-width: 600px) { #place-gadget { left: 13px; } }
+@media (max-height: 500px) and (min-width: 601px) { #place-gadget { left: 14px; bottom: 72px; } }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  #place-gadget { bottom: 118px; min-width: 62px; height: 57px; }
+  #place-gadget small, .gadget-slot small { font-size: var(--desktop-label, 16px); }
+  .gadget-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr)); }
+}
