@@ -92,6 +92,14 @@ export const cast = [
     notice: 1.35,
   },
 ] as const;
+// Each reserve approaches along an authored path from outdoors; their final
+// waypoints loop inside the fictional level instead of spawning by the player.
+export const arrivalWaves = [
+  { at: 2.5, actor: 1, route: [[-12, 11], [-3, 11], [1.5, 11], [7, 11], [16, 11]], loop: 2 },
+  { at: 11, actor: 3, route: [[43, -32], [43, -24], [43, -20], [42, -16], [39, -19]], loop: 2 },
+  { at: 21, actor: 2, route: [[-14, 11.5], [-3, 11.5], [2, 11], [11, 10.5], [18, 11.5]], loop: 2 },
+  { at: 32, actor: 1, route: [[43, -31], [43, -24], [43.5, -20], [44, -16], [39, -18]], loop: 2 },
+] as const;
 export type EnemyId = (typeof cast)[number]["id"];
 type Phase =
   "wander" | "pause" | "suspicious" | "investigate" | "alert" | "pursuit" | "search" | "exhausted" | "return" | "neutral" | "friendly";
@@ -120,6 +128,7 @@ export type Enemy = Point & {
   repath: number;
   speed: number;
   active: boolean;
+  wave?: number;
   surprised: number;
   distracted: number;
 };
@@ -134,7 +143,8 @@ export type Chase = {
   escaped: number;
   shield: number;
   cooldown: number;
-  alarm: { origin: Point; floor: number; ttl: number; caller: EnemyId; heard: EnemyId[] } | null;
+  alarm: { origin: Point; floor: number; ttl: number; caller: EnemyId; heard: string[] } | null;
+  arrivalAge: number;
 };
 export type Cue =
   | "wet-step"
@@ -150,7 +160,8 @@ export type Cue =
   | "link"
   | "item"
   | "dialogue"
-  | "recover";
+  | "recover"
+  | "arrival";
 export function createChase(shield = 0): Chase {
   return {
     enemies: cast.map((spec) => ({
@@ -192,6 +203,7 @@ export function createChase(shield = 0): Chase {
     shield,
     cooldown: 0,
     alarm: null,
+    arrivalAge: 0,
   };
 }
 
@@ -368,7 +380,7 @@ const loadingAisle = [
   [38.5, 6.3],
 ] as const;
 export function patrolRoute(e: Enemy, day: number) {
-  if (expansionAt(e.x,e.z)) return e.spec.route;
+  if (e.wave !== undefined || expansionAt(e.x,e.z)) return e.spec.route;
   if (districtAt(e.x, e.z)) return e.spec.route;
   if (e.spec.id === "grandpa" && day >= 4) return gateRounds;
   if (e.spec.id === "punk" && day >= 4) return nightWatch;
@@ -428,6 +440,7 @@ function patrol(e: Enemy, dt: number, obstacles: readonly Rect[], day: number) {
   const [x, z] = route[e.routeIndex % route.length];
   if (gap(e, { x, z }) < 0.24) {
     e.routeIndex++;
+    if (e.wave !== undefined && e.routeIndex >= route.length) e.routeIndex = arrivalWaves[e.wave].loop;
     e.patrolStops++;
     e.repath = 0;
     const pauseEvery = e.spec.id === "punk" ? 3 : e.spec.id === "thief" ? 2 : 2;
@@ -512,6 +525,22 @@ export function distractDog(c: Chase, s: State, preference?: string) {
   return true;
 }
 
+function updateArrivals(c: Chase, s: State, dt: number, cue: (kind: Cue) => void) {
+  if (s.difficulty !== "survival" || s.campaign.day !== 1 ||
+      expansionAt(s.x, s.z) || districtAt(s.x, s.z) || interiorAt(s.x, s.z) ||
+      elevation(s.x, s.z) !== 0) return;
+  c.arrivalAge += dt;
+  const wave = c.enemies.length - cast.length;
+  const next = arrivalWaves[wave];
+  if (!next || c.arrivalAge < next.at) return;
+  const [start, target] = next.route;
+  const heading = Math.atan2(target[0] - start[0], target[1] - start[1]);
+  const seed = createChase().enemies[next.actor];
+  c.enemies.push({ ...seed, spec: { ...seed.spec, route: next.route },
+    x: start[0], z: start[1], heading, facing: heading, active: true, wave });
+  cue("arrival");
+}
+
 export function tickChase(
   c: Chase,
   s: State,
@@ -535,13 +564,15 @@ export function tickChase(
   for (const i of [0, 1] as const)
     c.heat[i] = Math.max(0, c.heat[i] - dt * 0.035);
   const floor = elevation(s.x, s.z);
-  const safe = refuge(s) || s.stage === 0 || c.shield > 0;
+  const safe = refuge(s) || (s.stage === 0 && s.difficulty !== "survival") || c.shield > 0;
+  updateArrivals(c, s, dt, cue);
   c.exposed = false;
   const district = districtAt(s.x, s.z);
   for (const e of c.enemies) {
     e.speed = 0;
-    const allied = isFriendly(s, e.spec.id) ||
-      Boolean(district && e.spec.id === "punk" && s.campaign.flags.includes("passenger-list"));
+    const key = e.wave === undefined ? e.spec.id : `arrival-${e.wave}`;
+    const allied = e.wave === undefined && (isFriendly(s, e.spec.id) ||
+      Boolean(district && e.spec.id === "punk" && s.campaign.flags.includes("passenger-list")));
     if (allied || (district && e.spec.id !== district.patrol)) {
       e.active = false;
       e.mode = allied ? "friendly" : "neutral";
@@ -550,11 +581,11 @@ export function tickChase(
     if (e.mode === "friendly" || e.mode === "neutral") e.mode = "wander";
     // Calls travel only to characters close to the caller. They convey danger,
     // never the player's position or a path to the player's current location.
-    if (c.alarm && !c.alarm.heard.includes(e.spec.id) &&
+    if (c.alarm && !c.alarm.heard.includes(key) &&
         elevation(e.x,e.z) === c.alarm.floor &&
         gap(e,c.alarm.origin) < (c.alarm.caller === "shopper" ? 11.5 : 10) &&
         c.heat[region(e)] >= cfg.heat) {
-      c.alarm.heard.push(e.spec.id);
+      c.alarm.heard.push(key);
       e.active = true;
       if (e.mode === "wander" || e.mode === "pause" || e.mode === "return") {
         e.mode = "alert";
@@ -625,7 +656,7 @@ export function tickChase(
         c.heat[region(e)] = Math.min(1, c.heat[region(e)] + 0.58);
         cue(dog ? "bark" : "discover");
         c.alarm = { origin:{x:e.x,z:e.z}, floor:elevation(e.x,e.z), ttl:1.2,
-          caller:e.spec.id, heard:[e.spec.id] };
+          caller:e.spec.id, heard:[key] };
       }
       aim(e, Math.atan2(e.memory.x - e.x, e.memory.z - e.z), dt);
     } else {

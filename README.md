@@ -42,3 +42,11 @@
 ## Quick start in English
 
 Play a seven-chapter narrative RPG set in a fictional data center in Kyushu during a blackout. Use **EN / JP** to change the interface and dialogue language. Watch or skip the opening, choose **New Game**, then talk to **Mara** in Reception. Drag the left stick or tap the floor to move, tap the star to talk, and check **Journal** for your next objective. On a keyboard, use WASD or the arrow keys to move and E to interact. Progress saves in your browser.
+
+### Opening Survival mode
+
+New players start in Survival by default; **Settings → Difficulty for new games**
+still offers Story. Continuing a save keeps its saved difficulty. Day 1 Survival
+adds four staggered arrivals from the yard and delivery apron while on the main
+ground floor. They enter on foot and then patrol inside. Reception and the existing
+hiding and recovery spots remain safe; Story's opening has no extra arrivals.

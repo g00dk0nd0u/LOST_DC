@@ -37,6 +37,7 @@ import {
 import {
   beamPoint,
   cast,
+  arrivalWaves,
   flashlight,
   type Chase,
   type Enemy,
@@ -294,6 +295,8 @@ export class View {
       this.people.push(this.withMark(this.figure(atlas(i + 1))));
     for (let i = 0; i < cast.length; i++)
       this.enemies.push(this.withMark(this.figure(atlas(i + actors.length + 1))));
+    for (const wave of arrivalWaves)
+      this.enemies.push(this.withMark(this.figure(atlas(wave.actor + actors.length + 1))));
     this.dogCue = this.beam("#e8c9a7");
     const guestNames = Object.keys(campaignCast);
     const guestAtlas = spriteAtlas(Object.values(campaignCast));
@@ -1413,10 +1416,11 @@ export class View {
     const recompute = this.beamAge > 1 / 24;
     if (recompute) this.beamAge = 0;
     const lamps: SurfaceLight[] = [];
+    for (const f of this.enemies.slice(c.enemies.length)) f.sprite.visible = f.shadow.visible = f.mark!.visible = false;
     c.enemies.forEach((e, i) => {
-      const companion = enemyCompanion[e.spec.id];
+      const companion = e.wave === undefined ? enemyCompanion[e.spec.id] : undefined;
       const follower = companion && party.find((p) => p.id === companion);
-      this.updateEnemy(e, this.enemies[i], !district && !shot && isFriendly(s, e.spec.id), follower || undefined);
+      this.updateEnemy(e, this.enemies[i], e.wave === undefined && !district && !shot && isFriendly(s, e.spec.id), follower || undefined);
       if (e.spec.id === "dog") {
         this.dogCue.visible =
           floor === 0 &&
