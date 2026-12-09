@@ -1,7 +1,7 @@
 import { roomAt } from "../src/data/world";
 import { expect, it } from "vitest";
 import { createChase, tickChase, type Cue } from "../src/game/chase";
-import { beginMaraSignal, tickMaraSignal } from "../src/game/mara-signal";
+import { beginMaraSignal, tickMaraSignal, beginMaraCrossover, tickMaraCrossover } from "../src/game/mara-signal";
 import { rackBays, rackDocked, pushSpareRack, rackPowerRestored, resetSpareRacks, spareRackRect } from "../src/game/spare-rack";
 import { pathfind } from "../src/game/navigation";
 import { decode, fresh } from "../src/game/state";
@@ -125,4 +125,25 @@ it("cover blocks a committed light tag", () => {
   const hp = state.hp;
   tickChase(chase,state,1.21,false);
   expect(state.hp).toBe(hp);
+});
+
+it("Mara crosses from Reception into Operations on the shared walking geometry", () => {
+  const chase = createChase(0);
+  const pose = beginMaraCrossover();
+  let crossed = 0;
+  let finished = false;
+  for (let tick=0;tick<12*60;tick++) {
+    const result = tickMaraCrossover(pose,chase,1/60);
+    if (result === "crossed") {
+      crossed++;
+      expect(roomAt(pose.x,pose.z)?.id).toBe("noc");
+    }
+    if (result === "finished") {
+      finished = true;
+      break;
+    }
+  }
+  expect(crossed).toBe(1);
+  expect(finished).toBe(true);
+  expect(roomAt(pose.x,pose.z)?.id).toBe("reception");
 });

@@ -201,6 +201,7 @@ export type Chase = {
   lightTagCooldown?: number;
   spareRacks?: Point[];
   maraSignal?: MaraSignal;
+  maraCrossover?: MaraSignal;
   maraSignalUsed?: boolean;
 };
 export type Cue =
