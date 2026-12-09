@@ -491,9 +491,9 @@ it("shed loads at 72 hours, exhaust finite reserves, and restore supply only on 
 
 it("catalogues the mastered and room cues without breaking the beat-matched pursuit suite", async () => {
   const { soundtrack, roomMusic, sharesTempo } = await import("../src/data/score");
-  expect(Object.keys(soundtrack)).toHaveLength(26);
-  expect(new Set(Object.values(soundtrack)).size).toBe(26);
-  const rooms = ["reception", "lounge", "crew", "noc", "mmr", "electrical", "hall"];
+  expect(Object.keys(soundtrack)).toHaveLength(29);
+  expect(new Set(Object.values(soundtrack)).size).toBe(29);
+  const rooms = ["reception", "lounge", "crew", "noc", "mmr", "electrical", "hall", "hall-b", "hall-c", "freight"];
   const cues = rooms.map((id) => roomMusic(id));
   expect(cues.every((cue) => cue !== undefined && cue in soundtrack)).toBe(true);
   expect(new Set(cues).size).toBe(rooms.length);
