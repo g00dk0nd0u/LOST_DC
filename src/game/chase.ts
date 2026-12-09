@@ -198,7 +198,7 @@ export type Chase = {
   rally: RallyAlarm | null;
   rallyCooldown: number;
   lightTagCooldown?: number;
-  spareRack?: Point;
+  spareRacks?: Point[];
   maraSignal?: MaraSignal;
   maraSignalUsed?: boolean;
 };

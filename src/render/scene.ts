@@ -1,4 +1,4 @@
-import { rackDocked, rackHeight, rackSocket } from "../game/spare-rack";
+import { rackBays, rackDocked, rackHeight, rackPowerRestored } from "../game/spare-rack";
 import { apron, dockBays, dockFaceZ, plantGroups, technicalOpenings } from "../data/main-building";
 import { expansionAt, expansionFloors } from "../data/expansion";
 import { ExpansionView } from "./expansion";
@@ -226,12 +226,14 @@ export class View {
   private age = 0;
   private beamAge = 0;
 
-  private spareRack = new T.Group();
+  private readonly spareRacks = rackBays.map(()=>new T.Group());
+  private readonly rackLamps = rackBays.map(()=>new T.Mesh(
+    new T.BoxGeometry(.56,.14,.48),new T.MeshBasicMaterial()));
+  private readonly serviceLight = new T.PointLight("#90efbe",0,9,1.3);
   private tagTarget = new T.Mesh(
     new T.RingGeometry(.49,.62,16).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({color:"#ffd279",transparent:true,opacity:.72,depthWrite:false}),
   );
-  private spareLamp = new T.Mesh(new T.BoxGeometry(.56,.14,.48),new T.MeshBasicMaterial());
 
   constructor(public canvas: HTMLCanvasElement) {
     const rainCanvas = document.createElement("canvas");
@@ -281,19 +283,33 @@ export class View {
     this.flushBoxes();
     this.flushDecorations();
     for (const part of [...this.scene.children]) if (!permanent.has(part)) this.campus.add(part);
-    this.solid(this.spareRack,0,rackHeight/2,0,.74,rackHeight,.72,"#687d8d");
-    for (const x of [-.28,.28]) {
-      this.solid(this.spareRack,x,.12,0,.13,.19,.61,"#3f465b");
-      this.solid(this.spareRack,x,1.04,.37,.13,.16,.035,"#efbd70");
-    }
-    this.spareRack.add(this.spareLamp);
-    this.spareLamp.position.y = rackHeight+.07;
-    this.spareRack.visible = false;
+    rackBays.forEach((bay,index)=>{
+      const rack = this.spareRacks[index], lamp = this.rackLamps[index];
+      this.solid(rack,0,rackHeight/2,0,.74,rackHeight,.72,"#687d8d");
+      for (const x of [-.28,.28]) {
+        this.solid(rack,x,.12,0,.13,.19,.61,"#3f465b");
+        this.solid(rack,x,1.04,.37,.13,.16,.035,bay.color);
+      }
+      const badge = new T.Mesh(new T.PlaneGeometry(.55,.22),
+        new T.MeshBasicMaterial({map:sign(bay.id,bay.color)}));
+      badge.position.set(0,.98,.367);
+      rack.add(badge,lamp);
+      lamp.position.y = rackHeight+.07;
+      rack.visible = false;
+      this.scene.add(rack);
+      const socket = new T.Mesh(new T.PlaneGeometry(1.16,1.16).rotateX(-Math.PI/2),
+        new T.MeshBasicMaterial({color:bay.color}));
+      socket.position.set(bay.socket.x,.046,bay.socket.z);
+      this.campus.add(socket);
+      const label = new T.Mesh(new T.PlaneGeometry(.81,.29).rotateX(-Math.PI/2),
+        new T.MeshBasicMaterial({map:sign(bay.id,bay.color)}));
+      label.position.set(bay.socket.x,.05,bay.socket.z+.6);
+      this.campus.add(label);
+    });
     this.tagTarget.visible = false;
-    this.scene.add(this.spareRack,this.tagTarget);
-    this.scene.add(new T.Mesh(
-      new T.PlaneGeometry(1.04,1.04).rotateX(-Math.PI/2).translate(rackSocket.x,.046,rackSocket.z),
-      new T.MeshBasicMaterial({color:"#5a9c89"})));
+    this.serviceLight.position.set(48,2.3,11);
+    this.campus.add(this.serviceLight);
+    this.scene.add(this.tagTarget);
     this.scene.add(this.campus, this.lead);
     this.lead.scale.set(.65,.65,1);
     this.regional = new DistrictView(this.scene, this.cubeGeometry, this.surfaces);
@@ -1267,12 +1283,16 @@ export class View {
     const aim = c.enemies.find(e=>e.lightTag)?.lightTag?.aim;
     this.tagTarget.visible = Boolean(aim && !shot && elevation(s.x,s.z)===0);
     if (aim) this.tagTarget.position.set(aim.x,.065,aim.z);
-    const rack = c.spareRack;
-    this.spareRack.visible = Boolean(rack && Math.hypot(s.x-rack.x,s.z-rack.z)<28);
-    if (rack && this.spareRack.visible) {
-      this.spareRack.position.set(rack.x,0,rack.z);
-      this.spareLamp.material.color.set(rackDocked(rack) ? "#abffbe" : "#d5904a");
-    }
+    this.spareRacks.forEach((model,index)=>{
+      const rack = c.spareRacks?.[index];
+      model.visible = Boolean(rack && !shot && elevation(s.x,s.z)===0 &&
+        Math.hypot(s.x-rack.x,s.z-rack.z)<28);
+      if (rack && model.visible) {
+        model.position.set(rack.x,0,rack.z);
+        this.rackLamps[index].material.color.set(rackDocked(rack,rackBays[index])?"#abffbe":rackBays[index].color);
+      }
+    });
+    this.serviceLight.intensity = !shot && rackPowerRestored(s.campaign.flags) ? 4 : 0;
     this.needsFrame = false;
     const floor = elevation(s.x, s.z);
     const district = districtAt(s.x, s.z);

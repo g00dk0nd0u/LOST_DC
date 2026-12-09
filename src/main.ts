@@ -1,5 +1,5 @@
 import { beginMaraSignal, patchTrainerPoint, signalSwitch, tickMaraSignal } from "./game/mara-signal";
-import { rackHome, rackSocket, rackDocked, spareRackRect, pushSpareRack } from "./game/spare-rack";
+import { rackBays, rackDocked, spareRackRect, pushSpareRack, resetSpareRacks, rackPowerRestored, rackPowerFlag, rackRewardFlag } from "./game/spare-rack";
 import { mainFloorMap } from "./main-floor-map";
 import { expansionAt, expansionRoomAt, expansionFloors, type CampusFloor, type CampusPortal } from "./data/expansion";
 import { travelerArt } from "./data/travelers";
@@ -1235,21 +1235,30 @@ function action() {
     notify(localized("Mara will draw their attention to this doorway. Take the far side of the corridor.",
       "マーラがこの入口へ注意を引きます。通路の反対側へ。"));
   }};
-  if (chase.spareRack && near(chase.spareRack,1.22) && !state.campaign.flags.includes("spare-rack-cabinet")) {
-    if (rackDocked(chase.spareRack)) return {label:localized("OPEN LIT CABINET","点灯した棚を開ける"),run:()=>{
-      state.campaign.flags.push("spare-rack-cabinet");
+  if (chase.spareRacks?.some(rack=>near(rack,1.22)) && !state.campaign.flags.includes(rackRewardFlag)) {
+    if (rackPowerRestored(state.campaign.flags)) return {label:localized("OPEN LIT CABINET","点灯した棚を開ける"),run:()=>{
+      state.campaign.flags.push(rackRewardFlag);
+      state.inventory.push(gadgetItems.flash.name);
       state.battery = 100;
       audio.effect("link");
-      notify(localized("Service cabinet powered. Flashlight recharged.", "保守棚が通電。ライトを充電しました。"));
+      notify(localized("Service cabinet open. Flashlight charged and flash beacon acquired.",
+        "保守棚が開きました。ライトを充電し、フラッシュビーコンを入手。"));
       persist();
     }};
-    return {label:localized("RESET SPARE RACK","予備ラックを戻す"),run:()=>{
-      if (near(rackHome,1.05)) {
-        notify(localized("Stand clear of the striped reset bay.", "縞模様の初期位置から離れてください。"));
+    return {label:localized("RESET BOTH RACKS","ラック2台を戻す"),run:()=>{
+      if (rackBays.some(bay=>near(bay.home,1.05))) {
+        notify(localized("Stand clear of both starting bays.", "ラック2台の初期位置から離れてください。"));
         return;
       }
-      chase.spareRack = {...rackHome};
-      notify(localized("Push the striped rack onto the lit floor socket.", "縞模様のラックを床の接続位置へ押してください。"));
+      panel(localized("Reset both racks?", "ラック2台を戻しますか？"),localized("Data Hall A","データホールA"),
+        `<p>${localized("Both racks will return to their starting marks.","両方のラックを初期位置へ戻します。")}</p>
+        <button id="confirm-rack-reset">${localized("Reset racks","ラックを戻す")}</button>`);
+      $("#confirm-rack-reset").onclick = () => {
+        chase.spareRacks = resetSpareRacks();
+        close();
+        notify(localized("Both racks reset. Match A1 and A2 to the marked sockets.",
+          "ラックを戻しました。A1・A2をそれぞれ同じ番号の接続位置へ。"));
+      };
     }};
   }
   if (state.stage === 1 && !state.relay && near(SIM.relay, 1.65))
@@ -1581,8 +1590,8 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
        `<button id="mara-route">${localized("Walk to Mara’s signal point","マーラの合図地点へ歩く")}</button>` : ""}
      ${connected && area === "ground" && state.stage >= 1 && !state.campaign.flags.includes("patch-trainer") ?
        `<button id="patch-route">${localized("Walk to the patch trainer","パッチ盤の訓練台へ歩く")}</button>` : ""}
-     ${connected && area === "ground" && state.stage >= 1 && !state.campaign.flags.includes("spare-rack-cabinet") ?
-       `<button id="rack-route">${localized("Walk to Hall A’s spare rack","ホールAの予備ラックへ歩く")}</button>` : ""}
+     ${connected && area === "ground" && state.stage >= 1 && !state.campaign.flags.includes(rackRewardFlag) ?
+       `<button id="rack-route">${localized("Walk to Hall A rack A1","ホールAのラックA1へ歩く")}</button><button id="rack-route-two">${localized("Walk to Hall A rack A2","ホールAのラックA2へ歩く")}</button>` : ""}
      ${!connected && access ? '<button id="stairs-route" class="primary">Walk to the stairs</button>' : ""}
 `,
   );
@@ -1641,10 +1650,16 @@ function campusMap(area: Area = areaAt(state.x, state.z)) {
     if (button) button.onclick = () => {
       path = pathfind([state.x,state.z],[target.x,target.z],chase.obstacles);
       close();
-      if (selector === "#rack-route") notify(localized("Push the striped rack east onto the green socket.",
-        "縞模様のラックを東の緑の接続位置へ押してください。"));
+      if (selector === "#rack-route") notify(localized("Push A1 onto the amber socket and A2 onto the blue socket.",
+        "A1を橙色、A2を青色の接続位置へ押してください。"));
     };
   }
+  const secondRackRoute = modalRoot.querySelector<HTMLButtonElement>("#rack-route-two");
+  if (secondRackRoute) secondRackRoute.onclick = () => {
+    const target = rackBays[1].approach;
+    path = pathfind([state.x,state.z],[target.x,target.z],[...chase.obstacles,...(chase.spareRacks ?? []).map(spareRackRect)]);
+    close();
+  };
   const relay = modalRoot.querySelector<HTMLButtonElement>("#relay-route");
   if (relay)
     relay.onclick = () => {
@@ -2263,10 +2278,9 @@ function step(dt: number) {
       dz /= distance;
     }
   }
-  if (state.stage > 0 && !chase.spareRack && state.x >= 30 && state.x < 56 &&
-      state.z >= -13 && state.z < 13) {
-    const start = state.campaign.flags.includes("spare-rack-cabinet") ? rackSocket : rackHome;
-    if (!near(start,1)) chase.spareRack = {...start};
+  if (state.stage > 0 && !chase.spareRacks && roomAt(state.x,state.z)?.id === "hall") {
+    const racks = resetSpareRacks(rackPowerRestored(state.campaign.flags));
+    if (!racks.some(rack=>near(rack,.7))) chase.spareRacks = racks;
   }
   const before = { x: state.x, z: state.z },
     len = Math.hypot(dx, dz);
@@ -2276,16 +2290,24 @@ function step(dt: number) {
   if (len > 0.05) {
     const speed = Math.min(distance, (sprint ? SIM.run : SIM.walk) * dt);
     const delta = {x:(dx/Math.max(1,len))*speed,z:(dz/Math.max(1,len))*speed};
-    const rack = chase.spareRack;
-    const obstacle = rack && spareRackRect(rack);
+    const racks = chase.spareRacks ?? [];
     const next = {x:state.x+delta.x,z:state.z+delta.z};
-    if (rack && obstacle && blocked(next.x,next.z,.24,[obstacle]) &&
-        !blocked(next.x,next.z,.24) && !path.length &&
-        pushSpareRack(rack,state,delta,chase.obstacles) && rackDocked(rack)) {
-      audio.openingCue("rack-powered");
-      notify(localized("The rack clicked into place. Check the lit cabinet.", "ラックが接続されました。点灯した棚を調べてください。"));
+    const index = racks.findIndex(rack=>blocked(next.x,next.z,.24,[spareRackRect(rack)]));
+    if (index >= 0 && !blocked(next.x,next.z,.24) && !path.length) {
+      const rack = racks[index], bay = rackBays[index];
+      if (pushSpareRack(rack,bay,state,delta,chase.obstacles) && rackDocked(rack,bay)) {
+        if (racks.every((candidate,i)=>rackDocked(candidate,rackBays[i]))) {
+          state.campaign.flags.push(rackPowerFlag);
+          audio.openingCue("rack-powered");
+          notify(localized("Both racks docked. Open the lit cabinet.", "2台のラックが接続。点灯した保守棚を開けてください。"));
+          persist();
+        } else {
+          audio.signal(1,false);
+          notify(localized(`${bay.id} docked. One rack remains.`, `${bay.id} 接続。残り1台。`));
+        }
+      }
     }
-    move(state,delta.x,delta.z, rack ? [...chase.obstacles,spareRackRect(rack)] : chase.obstacles);
+    move(state,delta.x,delta.z,[...chase.obstacles,...racks.map(spareRackRect)]);
     motion.heading = Math.atan2(dx, dz);
   }
   const moved = Math.hypot(before.x - state.x, before.z - state.z);
