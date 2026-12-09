@@ -2,6 +2,22 @@ type Line = readonly [string, string];
 export type ItemKind = "meal" | "drink" | "health" | "cell" | "treat" | "keepsake";
 type Item = { name: Line; detail: Line; kind: ItemKind; icon: readonly string[] };
 export const items = {
+  "Handheld radio": {
+    name: ["Handheld radio", "業務用無線機"], detail: ["The crew's radio. Not a placeable decoy.", "クルーの無線機。床に置く誘導用ラジオとは別。"],
+    kind: "keepsake", icon: [".....4..","....4...",".444444.",".423334.",".422224.",".411224.",".444444."],
+  },
+  "Night-vision monocular": {
+    name: ["Night-vision monocular", "単眼暗視装置"], detail: ["Switch it with VISION or N.", "VISIONボタンかNキーで切り替え。"],
+    kind: "keepsake", icon: ["........","..4444..",".432234.","44333344","44111144",".433334.","..4444.."],
+  },
+  "Half a rice cracker": {
+    name: ["Half a rice cracker", "半分のせんべい"], detail: ["A little something for Mugi.", "ムギにあげられる小さなおやつ。"],
+    kind: "keepsake", icon: ["........","..444...",".43234..",".321124.",".332224.","..4444..","........"],
+  },
+  "Relay tile": {
+    name: ["Relay tile", "中継タイル"], detail: ["Bring this to Iman in Auxiliary Power.", "補助電源室のイマンに持っていこう。"],
+    kind: "keepsake", icon: ["..4444..",".431134.","43133334","43123234","43333334",".433334.","..4444.."],
+  },
   "Plum jelly": {
     name: ["Plum jelly", "梅ゼリー"], detail: ["Restores 24 food and 12 stamina.", "食料を24、スタミナを12回復。"],
     kind: "meal", icon: ["..444...", ".44444..", ".12224..", ".13324..", ".12224..", "..4444.."],

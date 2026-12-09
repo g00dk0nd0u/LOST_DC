@@ -26,6 +26,7 @@
 | 会話・調べる | 左下の星ボタン | E |
 | 走る | 左側の **RUN** を押しながら移動 | Shiftを押しながら移動 |
 | 暗視 | 左側の **VISION** | N |
+| 装備した道具を置く | 左下の **PLACE** | G |
 | 一時停止 | 右上の一時停止ボタン | Esc |
 | ズーム | ピンチ | マウスホイール |
 
@@ -58,3 +59,29 @@ outdoor approaches; they are cover, not safe rooms. Reception and the existing
 recovery spots remain safe. In Survival, when an enemy spots you, nearby
 enemies converge on the call and can relay it. They don't learn where you move
 after breaking sight. Story's opening has no extra arrivals.
+
+### Drawers and gadgets
+
+After Mara’s briefing, look for drawer markers near furniture or use **Pack** to
+search a nearby drawer. Each drawer can be searched once. Equip a gadget in the
+icon grid, close the pack, and place it on clear ground outside safe rooms on the
+main floor. Banana peels briefly stop the first enemy who steps on one. An
+invented flash beacon activates after five unpaused seconds, without flashing
+the screen. A pocket radio briefly lures nearby foes toward itself. Unused gear
+and searched drawers persist; already placed devices are not saved.
+
+### Desktop controllers
+
+Pair a standard-layout controller with your Mac or PC in the OS Bluetooth
+settings (USB is fine too). In a foreground browser tab, press a controller
+button to start. Move with the left stick or D-pad. A / × interacts or confirms;
+B / ○ goes back. Hold RB / R1 to sprint, LB / L1 opens Pack, Y / △ toggles night
+vision, X / □ places a gadget, and Menu / Options pauses. Use a stick or D-pad
+to select in menus. Keyboard and phone touch controls remain available.
+
+### Soundtrack
+
+An original opening and title score and seven short arrangements bring out
+the character of the reception, lounge, crew room, network operations,
+meet-me room, power spaces and data halls. Nearby rooms with the same feel
+share a cue. The priority for pursuit music and the ambient sound is unchanged.
